@@ -439,7 +439,7 @@ function flashCone(o, p, hidden) {
   return Math.min(1, lum * 1.15) * Math.min(1, (maxD + 0.3 - d) / 0.5);
 }
 function lightPoly(s, ox, oy, dir, hidden, sc = 1) {
-  const pts = [], N = 160;
+  const pts = [], N = SET.gfx === 0 ? 90 : SET.gfx === 1 ? 120 : 160;
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2;
     const maxD = (hidden ? 2.4 : 2.2 + 4.8 * clamp((0.72 - Math.abs(angDiff(a, dir))) / 0.2, 0, 1)) * sc;

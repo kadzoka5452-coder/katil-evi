@@ -8,10 +8,10 @@ const darkC = document.createElement('canvas'), dctx = darkC.getContext('2d');
 const ART = {};
 let dpr = 1, ppt = 50, camX = 0, camY = 0, flashT = 0, sprayFx = [];
 function resize() {
-  dpr = Math.min(2, devicePixelRatio || 1);
+  dpr = Math.min([1, 1.5, 2][SET.gfx] ?? 2, devicePixelRatio || 1);
   cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
   darkC.width = cv.width; darkC.height = cv.height;
-  ppt = clamp(Math.min(innerWidth, innerHeight) / 10.5, 30, 90);
+  ppt = clamp(Math.min(innerWidth, innerHeight) / [8.5, 10.5, 13][SET.view ?? 1], 22, 100);
   const dk = $('desk'); dk.width = cv.width; dk.height = cv.height;
 }
 addEventListener('resize', resize);
@@ -42,6 +42,7 @@ function render(dt) {
   if (s.h <= h / S) tcy = s.h / 2 - h / S / 2; else tcy = clamp(tcy, -1, s.h + 1 - h / S);
   camX += (tcx - camX) * Math.min(1, dt * 10); camY += (tcy - camY) * Math.min(1, dt * 10);
   if (Math.abs(tcx - camX) > 5 || Math.abs(tcy - camY) > 5) { camX = tcx; camY = tcy; }
+  if (shakeT > 0 && !SET.shake) shakeT = 0;
   if (shakeT > 0) { shakeT -= dt; camX += (Math.random() - 0.5) * 0.08; camY += (Math.random() - 0.5) * 0.08; }
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(S / R, 0, 0, S / R, -camX * S, -camY * S); ctx.drawImage(sceneArt(s), 0, 0);

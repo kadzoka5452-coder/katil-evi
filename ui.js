@@ -19,7 +19,8 @@ function saveGame() {
     localStorage.setItem(SAVE_KEY, js); localStorage.setItem(SAVE_KEY + '_b' + (SAVE.n % 3), js);
   } catch (e) { }
 }
-const SET = Object.assign({ bright: 0.5, vib: true, names: true, mic: false, ptt: false, vvol: 1 }, (() => { try { return JSON.parse(localStorage.getItem('ke_set') || '{}'); } catch (e) { return {}; } })());
+const SET_DEF = { bright: 0.5, vib: true, names: true, mic: false, ptt: false, vvol: 1, vol: 0.9, sfxv: 1, ambv: 1, gfx: 2, view: 1, shake: true, fps: false, ui: 1, autofs: true };
+const SET = Object.assign({ ...SET_DEF }, (() => { try { return JSON.parse(localStorage.getItem('ke_set') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('ke_set', JSON.stringify(SET)); } catch (e) { } };
 let myName = SAVE.name || 'Dedektif';
 function myLook(id) {
@@ -378,7 +379,72 @@ buildQMenu();
 /* ---------------- KONSOL ---------------- */
 let conTab = 'case';
 function openConsole(tab) { if (tab) conTab = tab; $('console').classList.remove('hidden'); renderConsole(); sfx.click(); }
-function closeOverlays() { $('console').classList.add('hidden'); $('rackUI').classList.add('hidden'); }
+function closeOverlays() { $('console').classList.add('hidden'); $('rackUI').classList.add('hidden'); $('setUI').classList.add('hidden'); }
+function conStatus() {
+  const d = new Date(); $('conClock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const n = G ? G.players.filter(p => p && !p.gone).length : 1;
+  $('conNet').textContent = role === 'solo' ? '● Tek kişilik' : `● Çevrimiçi · ${n} kişi`; $('conNet').style.color = role === 'solo' ? '#9fb5ad' : '#5fe0b0';
+}
+
+/* ---------------- AYARLAR (oyunda ve ana menüde ortak) ---------------- */
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function setFullscreen(on) {
+  const el = document.documentElement;
+  try {
+    if (on) { const rq = el.requestFullscreen || el.webkitRequestFullscreen; if (!rq) { toast('📱 iPhone\'da: Paylaş → Ana Ekrana Ekle ile tam ekran açılır.'); return; } const r = rq.call(el, { navigationUI: 'hide' }); if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }).catch(() => { }); }
+    else { const ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex && fsOn()) ex.call(document); }
+  } catch (e) { }
+}
+document.addEventListener('fullscreenchange', () => document.querySelectorAll('#sFs').forEach(c => c.checked = fsOn()));
+const pct = v => Math.round(v * 100) + '%';
+function settingsHTML(inGame) {
+  const rng = (id, k, min, max, st, lb, sub) => `<label class="setrow"><span class="lb">${lb}${sub ? `<small>${sub}</small>` : ''}</span><span class="ctl"><input type="range" data-set="${k}" min="${min}" max="${max}" step="${st}" value="${SET[k]}"><span class="val" data-val="${k}">${pct(SET[k])}</span></span></label>`;
+  const tg = (k, lb, sub, dis) => `<label class="setrow"><span class="lb">${lb}${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="tgl" data-set="${k}" ${SET[k] ? 'checked' : ''} ${dis ? 'disabled' : ''}></label>`;
+  const sg = (k, lb, sub, opts) => `<div class="setrow"><span class="lb">${lb}${sub ? `<small>${sub}</small>` : ''}</span><span class="seg2">${opts.map((o, i) => `<button data-seg="${k}" data-v="${o[0]}" class="${SET[k] === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</span></div>`;
+  return `<div class="setgrp">🖥️ Görüntü</div>
+    <label class="setrow"><span class="lb">Tam ekran<small>Telefonda yatay kilitlenir</small></span><input type="checkbox" class="tgl" id="sFs" ${fsOn() ? 'checked' : ''}></label>
+    ${tg('autofs', 'Oyuna girince tam ekran', 'Sadece dokunmatik cihazlarda')}
+    ${rng('bright', 'bright', 0, 1, 0.05, 'Parlaklık', 'Karanlığın koyuluğu')}
+    ${sg('gfx', 'Grafik kalitesi', 'Düşük = daha akıcı, pil dostu', [[0, 'Düşük'], [1, 'Orta'], [2, 'Yüksek']])}
+    ${sg('view', 'Görüş mesafesi', 'Kamera ne kadar uzağı gösterir', [[0, 'Yakın'], [1, 'Normal'], [2, 'Uzak']])}
+    ${sg('ui', 'Arayüz boyutu', '', [[0.85, 'Küçük'], [1, 'Normal'], [1.15, 'Büyük']])}
+    ${tg('shake', 'Ekran sarsıntısı')}
+    ${tg('names', 'İsim etiketleri')}
+    ${tg('fps', 'FPS sayacı')}
+    <div class="setgrp">🔊 Ses</div>
+    ${rng('vol', 'vol', 0, 1, 0.05, 'Ana ses')}
+    ${rng('sfxv', 'sfxv', 0, 1, 0.05, 'Efektler', 'Adımlar, kapılar, çığlıklar')}
+    ${rng('ambv', 'ambv', 0, 1, 0.05, 'Ortam', 'Uğultu ve karavan motoru')}
+    ${tg('vib', 'Titreşim')}
+    <div class="setgrp">🎙️ Sesli sohbet</div>
+    ${tg('mic', 'Mikrofon', inGame && role !== 'solo' ? 'Yakınındakiler seni duyar' : 'Online odada açılır', inGame && role === 'solo')}
+    ${tg('ptt', 'Bas-konuş', '🎙️ düğmesini ya da V tuşunu basılı tut')}
+    ${rng('vvol', 'vvol', 0, 1.5, 0.05, 'Arkadaşların sesi', 'Duvar arkası boğuk; 📟 telsizle uzaktan net')}
+    <button class="pbtn wide" id="bSetReset">↺ Varsayılana dön</button>`;
+}
+function bindSettings(root) {
+  root.querySelectorAll('input[data-set]').forEach(el => {
+    const k = el.dataset.set;
+    el[el.type === 'range' ? 'oninput' : 'onchange'] = () => {
+      SET[k] = el.type === 'range' ? +el.value : el.checked; saveSet();
+      const v = root.querySelector(`[data-val="${k}"]`); if (v) v.textContent = pct(SET[k]);
+      applySettings(k);
+    };
+  });
+  root.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { const k = b.dataset.seg; SET[k] = +b.dataset.v; saveSet(); root.querySelectorAll(`[data-seg="${k}"]`).forEach(x => x.classList.toggle('on', x === b)); applySettings(k); sfx.click(); });
+  const fs = root.querySelector('#sFs'); if (fs) fs.onchange = () => setFullscreen(fs.checked);
+  const rs = root.querySelector('#bSetReset'); if (rs) rs.onclick = () => { const mic = SET.mic; Object.assign(SET, SET_DEF); SET.mic = mic; saveSet(); applySettings(); root === $('setBody') ? openSettings() : renderConsole(); toast('↺ Ayarlar sıfırlandı'); };
+}
+function applySettings(k) {
+  if (!k || k === 'gfx' || k === 'view') resize();
+  if (!k || k === 'ui') document.documentElement.style.setProperty('--ui', SET.ui);
+  if (!k || k === 'fps') $('hFps').classList.toggle('hidden', !SET.fps);
+  if (!k || ['vol', 'sfxv', 'ambv'].includes(k)) applyAudio();
+  if (k === 'mic' && typeof setMic === 'function') setMic(SET.mic);
+  if (k === 'ptt' && typeof updateMicUI === 'function') updateMicUI();
+}
+function openSettings() { audioInit(); const b = $('setBody'); b.innerHTML = settingsHTML(false); bindSettings(b); $('setUI').classList.remove('hidden'); }
+$('mSet').onclick = () => { openSettings(); sfx.click(); };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { closeOverlays(); sfx.click(); });
 document.querySelectorAll('#conTabs button').forEach(b => b.onclick = () => { conTab = b.dataset.t; renderConsole(); sfx.click(); });
 const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -439,15 +505,7 @@ function renderConsole() {
       h += '</div>';
     }
   } else if (conTab === 'set') {
-    h = `<h3>⚙️ Ayarlar</h3>
-      <label class="setrow">🔆 Parlaklık <input type="range" id="sBright" min="0" max="1" step="0.05" value="${SET.bright}"></label>
-      <label class="setrow">📳 Titreşim <input type="checkbox" id="sVib" ${SET.vib ? 'checked' : ''}></label>
-      <label class="setrow">🏷️ İsim etiketleri <input type="checkbox" id="sNames" ${SET.names ? 'checked' : ''}></label>
-      <h4>🎙️ Sesli sohbet</h4>
-      <label class="setrow">Mikrofon ${role === 'solo' ? '<small class="dim">(online odada çalışır)</small>' : ''} <input type="checkbox" id="sMic" ${SET.mic ? 'checked' : ''} ${role === 'solo' ? 'disabled' : ''}></label>
-      <label class="setrow">Bas-konuş (🎙️ düğmesini basılı tut) <input type="checkbox" id="sPtt" ${SET.ptt ? 'checked' : ''}></label>
-      <label class="setrow">Arkadaşların sesi <input type="range" id="sVol" min="0" max="1.5" step="0.05" value="${SET.vvol}"></label>
-      <p class="dim">Yakınlık sesi: uzaklaştıkça ses kısılır, duvar arkasından boğuk gelir. İkinizin de envanterinde 📟 telsiz varsa uzaktan da net duyarsınız. Konuşmak şüpheliye ses verir!</p>
+    h = `<h3>⚙️ Ayarlar</h3>${settingsHTML(true)}
       ${role !== 'solo' ? `<h4>Oda</h4><p>Kod: <b class="codeTxt">${roomCode}</b> <button class="pbtn sm" id="bShare">📤 Paylaş</button></p>` : ''}
       <button class="pbtn wide" id="bQuit">🚪 Ana menüye dön</button>`;
   }
@@ -459,15 +517,12 @@ function renderConsole() {
   B.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { doAction('setdiff', { v: +b.dataset.diff }); setTimeout(renderConsole, 80); });
   const bs = $('bStart'); if (bs) bs.onclick = () => { doAction('start'); closeOverlays(); };
   const bc = $('bClose'); if (bc) bc.onclick = () => { doAction('close'); setTimeout(() => { if (G.phase === 'result') closeOverlays(); }, 100); };
-  const sb = $('sBright'); if (sb) sb.oninput = () => { SET.bright = +sb.value; saveSet(); };
-  const sv = $('sVib'); if (sv) sv.onchange = () => { SET.vib = sv.checked; saveSet(); };
-  const sn = $('sNames'); if (sn) sn.onchange = () => { SET.names = sn.checked; saveSet(); };
   const sh = $('bShare'); if (sh) sh.onclick = shareCode;
   const bq = $('bQuit'); if (bq) bq.onclick = quitToMenu;
   B.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(b.dataset.buy));
-  const sm = $('sMic'); if (sm) sm.onchange = () => { SET.mic = sm.checked; saveSet(); setMic(SET.mic); };
-  const sp = $('sPtt'); if (sp) sp.onchange = () => { SET.ptt = sp.checked; saveSet(); updateMicUI(); };
-  const sv2 = $('sVol'); if (sv2) sv2.oninput = () => { SET.vvol = +sv2.value; saveSet(); };
+  bindSettings(B);
+  const TT = { case: 'Vaka Dosyası', report: 'Rapor', guide: 'Rehber', map: 'Harita ve Zorluk', shop: 'Mağaza', set: 'Ayarlar' };
+  $('conTitle').textContent = '— ' + TT[conTab]; conStatus();
 }
 function shareCode() {
   const url = location.href.split('#')[0] + '#' + roomCode, txt = `Katil Evi'ne gel! Oda kodu: ${roomCode}\n${url}`;
@@ -481,7 +536,7 @@ function showResult(r) {
   if (!SAVE.paid.includes(r.caseId)) { SAVE.paid.push(r.caseId); SAVE.paid = SAVE.paid.slice(-20); SAVE.money += r.total; SAVE.cases = (SAVE.cases || 0) + 1; if (!r.failed && r.lines.some(l => l[0].startsWith('✅ Şüpheli'))) SAVE.solved = (SAVE.solved || 0) + 1; saveGame(); }
   const solved = r.lines.some(l => l[0].startsWith('✅ Şüpheli'));
   $('resTitle').textContent = r.failed ? 'EKİP YOK OLDU' : solved ? 'VAKA ÇÖZÜLDÜ' : 'VAKA KAPANDI';
-  $('resTitle').style.color = r.failed ? '#ff4d4d' : solved ? '#7dff9a' : '#ffd27d';
+  $('resTitle').style.color = r.failed ? '#a81e1e' : solved ? '#1e7a3a' : '#8a5a10';
   $('resLines').innerHTML = r.lines.map(([t, v]) => `<div class="rl"><span>${t}</span><b>${v ? '₺' + v : ''}</b></div>`).join('') + `<div class="rl tot"><span>Toplam (× ${r.mult}${r.failed ? ', ekip yok oldu ¼' : ''})</span><b>₺${r.total}</b></div><p class="dim">Şüpheli: ${SUSPECTS[r.type].e} ${SUSPECTS[r.type].n} · Kasandaki para: ₺${SAVE.money}</p>`;
   $('bNewCase').classList.toggle('hidden', myId !== 0);
   $('result').classList.remove('hidden');
@@ -520,23 +575,26 @@ $('hCode').addEventListener('click', e => { e.stopPropagation(); shareCode(); })
 buildEmoteMenu();
 
 /* ---------------- SES ---------------- */
-let AC = null, master = null, droneG = null, engineG = null, noiseBuf = null;
+let AC = null, master = null, sfxBus = null, ambBus = null, droneG = null, engineG = null, noiseBuf = null;
+function applyAudio() { if (!AC) return; const t = AC.currentTime; master.gain.setTargetAtTime(SET.vol, t, 0.05); sfxBus.gain.setTargetAtTime(SET.sfxv, t, 0.05); ambBus.gain.setTargetAtTime(SET.ambv, t, 0.05); }
 function audioInit() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+    master = AC.createGain(); master.gain.value = SET.vol; master.connect(AC.destination);
+    sfxBus = AC.createGain(); sfxBus.gain.value = SET.sfxv; sfxBus.connect(master);
+    ambBus = AC.createGain(); ambBus.gain.value = SET.ambv; ambBus.connect(master);
     noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    droneG = AC.createGain(); droneG.gain.value = 0; droneG.connect(master);
+    droneG = AC.createGain(); droneG.gain.value = 0; droneG.connect(ambBus);
     const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.connect(droneG);
     for (const f of [55, 58.2, 82.4]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(); }
-    engineG = AC.createGain(); engineG.gain.value = 0; engineG.connect(master);
+    engineG = AC.createGain(); engineG.gain.value = 0; engineG.connect(ambBus);
     const es = AC.createBufferSource(); es.buffer = noiseBuf; es.loop = true; const ef = AC.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 120; es.connect(ef); ef.connect(engineG); es.start();
     const eo = AC.createOscillator(); eo.type = 'triangle'; eo.frequency.value = 38; const eg = AC.createGain(); eg.gain.value = 0.3; eo.connect(eg); eg.connect(engineG); eo.start();
   } catch (e) { AC = null; }
 }
-function env(node, vol, a, d) { const g = AC.createGain(), t = AC.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); node.connect(g); g.connect(master); return t + a + d + 0.05; }
+function env(node, vol, a, d) { const g = AC.createGain(), t = AC.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); node.connect(g); g.connect(sfxBus); return t + a + d + 0.05; }
 function osc(type, f0, f1, vol, a, d) { if (!AC) return; const o = AC.createOscillator(); o.type = type; const t = AC.currentTime; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + a + d); const end = env(o, vol, a, d); o.start(t); o.stop(end); }
 function noise(vol, a, d, fType, fFreq) { if (!AC) return; const s = AC.createBufferSource(); s.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = fType; f.frequency.value = fFreq; s.connect(f); const end = env(f, vol, a, d); s.start(); s.stop(end); }
 const sfx = {
@@ -664,7 +722,7 @@ function hudTick(dt) {
   else if (C && C.K.state === 'chase' && C.K.target === myId && G.hunt) st = '🔪 KOVALIYOR!';
   else if (me.cr && me.scene === 'house') st = lowAt(s, me.x, me.y) ? '🫣 Eşyanın altındasın' : '';
   $('status').textContent = st;
-  if (!$('console').classList.contains('hidden') && (conTab === 'case' || conTab === 'report') && Math.random() < 0.1) renderConsole();
+  if (!$('console').classList.contains('hidden')) { if ((conTab === 'case' || conTab === 'report') && Math.random() < 0.1) renderConsole(); else if (Math.random() < 0.02) conStatus(); }
 }
 
 /* ---------------- EKRANLAR / ANA MENÜ ---------------- */
@@ -684,7 +742,7 @@ function enterGame() {
   $('emoteMenu').classList.add('hidden'); buildInv();
   const me = G.players[myId]; camX = me.x - 5; camY = me.y - 5;
   fear = 100; bat = 1; if (SET.mic && role !== 'solo' && !micStream) setMic(true); else updateMicUI();
-  try { if (matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
+  try { if (SET.autofs && matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
   setTimeout(() => toast(G.phase === 'lobby' ? (myId === 0 ? '🖥️ Konsola dokun: vaka seç ve başlat.' : '🚐 Karavana bindin. Oda sahibi vakayı başlatacak.') : '🚐 Karavandasın.'), 400);
 }
 function startLocal(mode) {
@@ -701,8 +759,10 @@ $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('mJoin
 
 /* ---------------- ANA DÖNGÜ ---------------- */
 let lastT = performance.now();
+let fpsAcc = 60, fpsN = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  const rdt = (now - lastT) / 1000, dt = Math.min(0.05, rdt); lastT = now;
+  if (SET.fps) { fpsAcc = fpsAcc * 0.95 + (rdt > 0 ? 1 / rdt : 60) * 0.05; if ((fpsN = (fpsN + 1) % 20) === 0) $('hFps').textContent = Math.round(fpsAcc) + ' FPS'; }
   if (G && running) {
     G.t += dt;
     localControl(dt);
@@ -715,7 +775,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function boot() {
-  resize(); showMenu();
+  resize(); applySettings(); showMenu();
   const m = /^#([A-Za-z0-9]{4})$/.exec(location.hash);
   if (m) { $('joinCode').value = m[1].toUpperCase(); $('menuMsg').textContent = '🔗 Davet linki: adını yaz ve "Katıl"a bas.'; }
   requestAnimationFrame(frame);

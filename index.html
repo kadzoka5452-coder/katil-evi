@@ -9,7 +9,7 @@
 <title>Katil Evi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=VT323&family=Special+Elite&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Pixelify Sans",ui-monospace,monospace;color:#e8e2d6;touch-action:none}
@@ -116,6 +116,112 @@ canvas{display:block}
 .rl{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed #2a2018;font-size:15px}
 .rl.tot{font-size:19px;color:#ffd27d;border-bottom:0;margin-top:6px}
 #resTitle{font-size:30px;margin:4px 0 10px;text-align:center;letter-spacing:3px}
+
+/* ---------- ortak kontroller ---------- */
+input[type=range]{-webkit-appearance:none;appearance:none;width:min(220px,46vw);height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:var(--trk,#2a3a36);border-radius:3px}
+input[type=range]::-moz-range-track{height:6px;background:var(--trk,#2a3a36);border-radius:3px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--acc,#5fe0b0);border:3px solid var(--bg2,#0c1412)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--acc,#5fe0b0);border:3px solid var(--bg2,#0c1412)}
+.tgl{appearance:none;-webkit-appearance:none;width:44px;height:24px;border-radius:12px;background:var(--trk,#2a3a36);position:relative;cursor:pointer;flex:none;transition:background .15s;margin:0}
+.tgl::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#cfd8d4;transition:left .15s}
+.tgl:checked{background:var(--acc,#5fe0b0)}.tgl:checked::after{left:23px;background:#fff}
+.tgl:disabled{opacity:.35}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line,#1e2a27)}
+.setrow .lb{display:flex;flex-direction:column}.setrow .lb small{font-size:11px;opacity:.6}
+.setrow .val{min-width:38px;text-align:right;font-family:VT323,monospace;font-size:18px;color:var(--acc,#5fe0b0)}
+.setrow .ctl{display:flex;align-items:center;gap:8px}
+.setgrp{margin:14px 0 2px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--acc,#5fe0b0);opacity:.85}
+
+/* ---------- bilgisayar (konsol) ---------- */
+#console{background:rgba(0,0,0,.72);padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+.monitor{width:min(900px,100%);height:min(600px,100%);display:flex;flex-direction:column;background:linear-gradient(#3a3d40,#26282b);border-radius:14px;padding:12px 12px 0;box-shadow:0 0 0 2px #111,0 18px 40px rgba(0,0,0,.8),inset 0 1px 0 #5a5e62}
+.bezel{height:26px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:10px;letter-spacing:3px;color:#8a8e92}
+.led{width:8px;height:8px;border-radius:50%;background:#3dff8a;box-shadow:0 0 6px #3dff8a}
+.screen{--acc:#5fe0b0;--bg2:#0c1412;--trk:#22302c;--line:#1a2522;flex:1;min-height:0;display:flex;flex-direction:column;background:#0a100f;border-radius:6px;overflow:hidden;position:relative;color:#d6e4de;box-shadow:inset 0 0 0 2px #000,inset 0 0 40px rgba(0,0,0,.9);animation:crtOn .35s ease-out}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.45));z-index:3}
+@keyframes crtOn{0%{transform:scaleY(.01) scaleX(.6);filter:brightness(4)}60%{transform:scaleY(1.02) scaleX(1);filter:brightness(1.6)}100%{transform:none;filter:none}}
+.osbar{display:flex;align-items:center;gap:10px;padding:5px 8px 5px 12px;background:linear-gradient(#16211e,#101816);border-bottom:1px solid #1f2d29;font-family:VT323,monospace;font-size:19px;white-space:nowrap}
+.oslogo{color:var(--acc);letter-spacing:1px}
+.ostitle{color:#9fb5ad;overflow:hidden;text-overflow:ellipsis}
+.osstat{margin-left:auto;color:#9fb5ad}.osstat~.osstat{margin-left:0}
+#conMoney{color:#ffd27d}
+.osx{font-family:inherit;width:30px;height:26px;border:0;border-radius:4px;background:#2a1414;color:#ff8a7a;font-size:15px;cursor:pointer;flex:none}
+.osx:hover,.osx:active{background:#7a1a14;color:#fff}
+.osmain{flex:1;min-height:0;display:flex}
+#conTabs{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:8px 6px;background:#0d1513;border-right:1px solid #1a2522;overflow-y:auto;flex:none}
+#conTabs button{font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;width:68px;padding:7px 2px;border:0;border-radius:6px;background:transparent;color:#8ea49c;font-size:12px;cursor:pointer;position:relative}
+#conTabs button i{font-style:normal;font-size:22px;filter:saturate(.8)}
+#conTabs button:hover{background:#15211e}
+#conTabs button.on{background:#17302a;color:#e6fff6}
+#conTabs button.on::before{content:"";position:absolute;left:-6px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--acc)}
+#console .pbody{flex:1;background:#0a100f;background-image:none;padding:12px 16px 18px;font-size:15px}
+#console .pbody h3{color:#e6fff6;font-size:20px;margin:0 0 4px;font-weight:600}
+#console .pbody h4{color:var(--acc);border-bottom:1px solid #1d2b27;font-size:13px;letter-spacing:2px;text-transform:uppercase;margin:16px 0 8px;padding-bottom:4px;font-weight:600}
+#console .note{background:#0f1a17;border:1px solid #1d2b27;border-left:3px solid var(--acc);border-radius:4px}
+#console .pcard{background:#0f1a17;border:1px solid #1d2b27;border-radius:6px}
+#console .pcard canvas{border:2px solid #2a3a36;border-radius:3px}
+#console .pbtn{background:#13201d;border:1px solid #23332f;border-radius:6px;box-shadow:none;color:#d6e4de}
+#console .pbtn:hover{border-color:var(--acc)}
+#console .pbtn.on{background:#17302a;border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+#console .pbtn.red{background:#5a1612;border-color:#8a2a22;color:#fff}
+#console .pbtn em{color:#ffd27d}
+#console .scard{background:#0f1a17;border:1px solid #1d2b27;border-radius:6px;color:#d6e4de}
+#console .scard.on{background:#1b3a32;box-shadow:inset 0 0 0 2px var(--acc)}
+#console .chip{background:#13201d;border:1px solid #23332f;border-radius:10px;padding:1px 7px}
+#console .chip.on{background:#174a36;box-shadow:none;border-color:#3dbf86}
+#console .seg button{background:#13201d;border:1px solid #23332f;color:#9fb5ad}
+#console .seg button:first-child{border-radius:5px 0 0 5px}#console .seg button:last-child{border-radius:0 5px 5px 0}
+#console .seg button.on{background:#17302a;color:#fff;border-color:var(--acc)}
+#console .rrow,#console .tbl td{border-color:#1a2522}
+#console .tasks li{padding:3px 0}
+#console .pbody::-webkit-scrollbar,#conTabs::-webkit-scrollbar{width:8px}
+#console .pbody::-webkit-scrollbar-thumb{background:#1f2d29;border-radius:4px}
+.seg2{display:flex}.seg2 button{font-family:inherit;font-size:13px;padding:5px 10px;cursor:pointer;background:var(--bg3,#13201d);border:1px solid var(--line2,#23332f);color:inherit;margin-left:-1px}
+.seg2 button:first-child{border-radius:5px 0 0 5px;margin:0}.seg2 button:last-child{border-radius:0 5px 5px 0}
+.seg2 button.on{background:var(--acc);color:var(--onacc,#06120e);border-color:var(--acc);font-weight:600}
+@media (max-height:440px){.monitor{border-radius:8px;padding:6px 6px 0}.bezel{height:14px;font-size:8px}.osbar{font-size:17px;padding:3px 6px 3px 10px}#conTabs button{width:56px;padding:4px 2px;font-size:11px}#conTabs button i{font-size:18px}#console .pbody{padding:8px 12px 12px;font-size:14px}}
+@media (max-width:560px){.ostitle,#conNet{display:none}#conTabs button{width:50px}}
+
+/* ---------- raf ---------- */
+.locker{background:linear-gradient(#2c2f33,#1e2124);border-radius:10px;border:1px solid #0b0c0d;box-shadow:0 18px 40px rgba(0,0,0,.8),inset 0 1px 0 #4a4e53;overflow:hidden;--acc:#ffcc55}
+.ptop{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-bottom:1px solid #0b0c0d;background:rgba(0,0,0,.25)}
+.ptitle{font-size:17px;font-weight:600}
+.locker .pbody{background:repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 2px,transparent 2px 6px),#1a1c1f}
+.locker .pbtn{background:linear-gradient(#34383d,#2a2d31);border:1px solid #111;border-radius:8px;box-shadow:inset 0 1px 0 #4a4f55}
+.locker .pbtn:hover{border-color:#ffcc55}
+.locker .pbtn.dim{opacity:1;background:linear-gradient(#3a3420,#2c2716);border-color:#8a7030}
+
+/* ---------- rapor kağıdı ---------- */
+.paperRep{background:#efe6d0;color:#2a2018;border-radius:3px;box-shadow:0 18px 40px rgba(0,0,0,.8);transform:rotate(-.6deg);font-family:"Special Elite",monospace}
+.paperRep .pbody{background:repeating-linear-gradient(0deg,transparent 0 27px,rgba(80,110,160,.18) 27px 28px),#efe6d0;color:#2a2018}
+.repHd{display:flex;justify-content:space-between;font-size:11px;letter-spacing:2px;color:#8a2a1a;border-bottom:2px solid #8a2a1a;padding-bottom:4px;margin-bottom:6px}
+.paperRep #resTitle{display:inline-block;border:4px solid currentColor;padding:2px 14px;transform:rotate(-4deg);margin:10px auto 14px;font-size:26px}
+.paperRep .pbody{text-align:left}.paperRep .pbody>#resTitle{display:block;width:max-content;max-width:100%}
+.paperRep .rl{border-bottom:1px dashed #b8a888}.paperRep .rl.tot{color:#8a2a1a}
+.paperRep .pbtn{background:#2a2018;color:#f0e6d0;border:0;border-radius:3px;box-shadow:0 3px 0 #000}
+.paperRep .pbtn.red{background:#8a2a1a}
+
+/* ---------- ana menü ayarları (dosya klasörü) ---------- */
+.p4{background:#c8d8e0;transform:rotate(-2deg);--r:-2deg}
+.folder{--acc:#8a2a1a;--bg2:#e8dcc0;--trk:#c8b896;--line:#cbbd9c;--onacc:#fff;--bg3:#e2d4b4;--line2:#b8a888;width:min(620px,100%);background:#d9c69a;color:#2a2018;border-radius:4px 10px 10px 10px;box-shadow:0 18px 40px rgba(0,0,0,.85);position:relative;margin-top:22px;font-family:"Special Elite",monospace;overflow:visible}
+.ftab{position:absolute;top:-24px;left:0;background:#d9c69a;padding:4px 22px 2px;border-radius:8px 8px 0 0;font-size:13px;letter-spacing:3px;color:#5a4030}
+.folder .ptop{background:transparent;border-bottom:2px solid #b8a070}
+.folder .pbody{background:#efe6d0;margin:0 10px 10px;border-radius:3px;box-shadow:inset 0 0 0 1px #c8b896;color:#2a2018}
+.folder .setgrp{color:#8a2a1a}.folder .setrow .val{color:#8a2a1a}
+.folder .osx{background:#8a2a1a;color:#fff}
+.folder .pbtn{background:#2a2018;color:#f0e6d0;border:0;border-radius:3px;box-shadow:0 3px 0 #000}
+
+/* ---------- oyun içi küçük menüler ---------- */
+#emoteMenu,#qMenu{background:rgba(14,18,17,.94);border:1px solid #2a3a36;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.7)}
+#emoteMenu button,#qMenu button{background:#16201d;border:1px solid #23332f;border-radius:7px;box-shadow:none}
+#emoteMenu button:hover,#qMenu button:hover{border-color:#5fe0b0}
+.pill{border-radius:6px;border:1px solid rgba(0,0,0,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);backdrop-filter:blur(3px)}
+#toast{border-radius:8px;border:1px solid #000;box-shadow:inset 0 0 0 1px rgba(255,210,120,.35),0 6px 20px rgba(0,0,0,.6)}
+.slot{border-radius:7px;border:2px solid rgba(0,0,0,.85)}
+#dev{border-radius:8px}
+#hud{zoom:var(--ui,1)}
+@media (max-height:500px){#menu{padding-top:54px;padding-bottom:10px}#notes{display:grid;grid-template-columns:repeat(2,minmax(0,200px));gap:12px}.paper{width:auto;font-size:17px;padding:9px 11px}.paper small{font-size:11px}#joinCode{width:80px;font-size:18px}#menuMsg{grid-column:1/-1}#help{display:none}}
 </style>
 </head>
 <body>
@@ -142,6 +248,7 @@ canvas{display:block}
       <div class="row"><input id="joinCode" maxlength="4" placeholder="KOD"><button id="mJoin">Katıl ›</button></div>
     </div>
     <button class="paper p3" id="mSolo">🕯️ Tek Başına<small>Vakayı yalnız çöz</small></button>
+    <button class="paper p4" id="mSet">⚙️ Ayarlar<small>Ses, görüntü, grafik, tam ekran</small></button>
     <div id="menuMsg"></div>
   </div>
   <div id="help">Dokun = yürü · eşyaya dokun = kullan · basılı tut = takip et · çift dokun = koş · Eğil = sessiz, masaların altına gir — PC: WASD, Shift, E, C eğil, F cihaz kullan, 1-4 envanter, Q ifadeler</div>
@@ -156,6 +263,7 @@ canvas{display:block}
     <span class="pill" id="hPhase">—</span>
     <span class="pill" id="hRoom">—</span>
     <span class="pill" id="hGoal"></span>
+    <span class="pill hidden" id="hFps">60</span>
   </div>
   <div id="fearBox"><span>😨</span><div id="fearBar"><div id="fearFill"></div></div><span id="boosts"></span></div>
   <div id="toast"></div>
@@ -170,29 +278,51 @@ canvas{display:block}
 </div>
 
 <div id="console" class="ov hidden">
-  <div class="panel px">
-    <div class="ptop">
-      <div id="conTabs">
-        <button data-t="case">📁 Vaka</button><button data-t="report">📝 Rapor</button><button data-t="guide">📖 Rehber</button>
-        <button data-t="map">🗺️ Harita</button><button data-t="shop">🛒 Mağaza</button><button data-t="set">⚙️ Ayarlar</button>
+  <div class="monitor">
+    <div class="screen">
+      <div class="osbar">
+        <span class="oslogo">◈ KE-OS</span>
+        <span class="ostitle" id="conTitle">Vaka Dosyası</span>
+        <span class="osstat" id="conNet">● Çevrimdışı</span>
+        <span class="osstat" id="conMoney">₺0</span>
+        <span class="osstat" id="conClock">00:00</span>
+        <button class="osx" data-close aria-label="Kapat">✕</button>
       </div>
-      <span class="pill" id="conMoney" style="margin-left:auto">₺0</span>
-      <button class="pbtn sm" data-close>✕</button>
+      <div class="osmain">
+        <nav id="conTabs">
+          <button data-t="case"><i>📁</i><span>Vaka</span></button>
+          <button data-t="report"><i>📝</i><span>Rapor</span></button>
+          <button data-t="guide"><i>📖</i><span>Rehber</span></button>
+          <button data-t="map"><i>🗺️</i><span>Harita</span></button>
+          <button data-t="shop"><i>🛒</i><span>Mağaza</span></button>
+          <button data-t="set"><i>⚙️</i><span>Ayarlar</span></button>
+        </nav>
+        <div class="pbody" id="conBody"></div>
+      </div>
     </div>
-    <div class="pbody" id="conBody"></div>
+    <div class="bezel"><span class="brand">KADİR · DEDEKTİF TERMİNALİ</span><span class="led"></span></div>
+  </div>
+</div>
+
+<div id="setUI" class="ov hidden">
+  <div class="panel folder">
+    <div class="ftab">AYARLAR</div>
+    <div class="ptop"><span class="ptitle">⚙️ Ayarlar</span><button class="osx x" data-close aria-label="Kapat">✕</button></div>
+    <div class="pbody" id="setBody"></div>
   </div>
 </div>
 
 <div id="rackUI" class="ov hidden">
-  <div class="panel px" style="width:min(620px,100%)">
-    <div class="ptop"><b>🎒 Ekipman Rafı</b> <small class="dim">— en fazla 4 eşya</small><button class="pbtn sm x" data-close>✕</button></div>
+  <div class="panel locker" style="width:min(640px,100%)">
+    <div class="ptop"><span class="ptitle">🎒 Ekipman Rafı</span><small class="dim">Envanter: en fazla 4 eşya</small><button class="osx x" data-close aria-label="Kapat">✕</button></div>
     <div class="pbody"><div id="rackBody"></div></div>
   </div>
 </div>
 
 <div id="result" class="ov hidden">
-  <div class="panel px" style="width:min(520px,100%)">
+  <div class="panel paperRep" style="width:min(540px,100%)">
     <div class="pbody">
+      <div class="repHd"><span>KAYIP KİŞİLER BÜROSU</span><span>VAKA RAPORU</span></div>
       <div id="resTitle">—</div>
       <div id="resLines"></div>
       <button class="pbtn wide red" id="bNewCase">🚐 Yeni Vaka</button>
@@ -202,14 +332,14 @@ canvas{display:block}
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="char.js?v=2"></script>
-<script src="data.js?v=2"></script>
-<script src="core.js?v=2"></script>
-<script src="draw.js?v=2"></script>
-<script src="game.js?v=2"></script>
-<script src="render.js?v=2"></script>
-<script src="ui.js?v=2"></script>
-<script src="net.js?v=2"></script>
+<script src="char.js?v=3"></script>
+<script src="data.js?v=3"></script>
+<script src="core.js?v=3"></script>
+<script src="draw.js?v=3"></script>
+<script src="game.js?v=3"></script>
+<script src="render.js?v=3"></script>
+<script src="ui.js?v=3"></script>
+<script src="net.js?v=3"></script>
 <script>boot();</script>
 </body>
 </html>

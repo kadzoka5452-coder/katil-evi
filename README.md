@@ -19,3 +19,7 @@ Dosyalar: `data.js` (harita, şüpheliler, kanıtlar), `core.js` (çarpışma, y
 - 😨 Korku göstergesi ve korkuya bağlı av döngüsü
 - 🏅 Her vakada 2 yan görev
 - 💬 Hızlı mesajlar, 📍 işaret, 🎙️ yakınlık tabanlı sesli sohbet (Ayarlar → Sesli sohbet; PC'de bas-konuş tuşu V)
+
+## Menüler ve ayarlar
+- 🖥️ Karavan konsolu bilgisayar arayüzü (KE-OS): yan menü, başlık çubuğu, saat, CRT efekti
+- ⚙️ Ana menüde ve konsolda ayarlar: tam ekran, parlaklık, grafik kalitesi, görüş mesafesi, arayüz boyutu, ekran sarsıntısı, FPS sayacı, ana ses / efekt / ortam sesi, titreşim, sesli sohbet

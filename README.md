@@ -1,8 +1,14 @@
 # Katil Evi
 
-Arkadaşınla oynanan 2D online saklambaç + kaçış oyunu. Karanlık bir evdesiniz, katil dolaşıyor.
-Çekmeceleri arayıp 3 anahtarı bulun, ön kapıdan kaçın. Görülürseniz koşun ya da dolaba / yatağın altına saklanın.
+Arkadaşlarınla (en fazla 4 kişi) oynanan 2D online korku–soruşturma oyunu.
+Karavanla olay yerine gidin, kayıp insanları bulun (diriyse kurtarın, ölüyse kayda geçirin),
+cihazlarla kanıt toplayıp şüphelinin ne olduğunu (insan, ruh ya da canavar) bulun, raporu doldurun ve para kazanın.
 
 - Telefondan ve bilgisayardan tarayıcıda oynanır, kurulum yok.
-- Online: biri **Oda Kur** der, diğeri 4 harfli kodla **Katıl**ır (PeerJS, eşler arası).
-- Kontroller Yeşiltepe gibi: dokun = yürü / kullan, basılı tut = takip et, iki kez dokun = koş, 😊 = ifadeler.
+- Online: biri **Oda Kur** der, diğerleri 4 harfli kodla ya da `…/#KOD` linkiyle **Katıl**ır (PeerJS, eşler arası).
+- Kontroller Yeşiltepe gibi: dokun = yürü / kullan, basılı tut = takip et, iki kez dokun = koş, Eğil düğmesi, 😊 = ifadeler.
+  PC: WASD, Shift koş, E etkileşim, C eğil, F cihaz kullan, 1-4 envanter, Q ifadeler.
+
+Dosyalar: `data.js` (harita, şüpheliler, kanıtlar), `core.js` (çarpışma, yol bulma, vaka üretimi), `draw.js` (piksel çizimler),
+`game.js` (şüpheli yapay zekâsı ve oyun kuralları), `render.js` (kamera, ışık, ana menü masası), `ui.js` (kontroller, konsol, sesler),
+`net.js` (online), `char.js` (Yeşiltepe karakter çizimi). Fikir listesi ve plan: `FIKIRLER.md`.

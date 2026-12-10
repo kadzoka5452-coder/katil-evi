@@ -34,9 +34,19 @@ function playerLook(color) { return PLOOK[color] || (PLOOK[color] = { shirt: col
 // görünüm anahtarı: JSON'a çevirmek pahalı, aynı nesne için 0,4 sn'de bir yenilenir (karakter düzenleyici yerinde değiştirse de yakalanır)
 const LOOK_KEY = new WeakMap();
 function lookKey(look) { const now = performance.now(), c = LOOK_KEY.get(look); if (c && now - c[1] < 400) return c[0]; const k = JSON.stringify(look); LOOK_KEY.set(look, [k, now]); return k; }
+// Kare kodları: 0/1/2 eski Yeşiltepe adımları · 10–17 yürüme döngüsü (8 kare) · 20–27 koşu döngüsü (8 kare)
+function frameInfo(frame) {
+  if (frame >= 10 && frame < 30) {
+    const run = frame >= 20, i = frame % 10, s = Math.sin(i / 8 * Math.PI * 2);
+    if (!run) return { ph: s, lu: s > 0.35 ? 1 : 0, ru: s < -0.35 ? 1 : 0, sw: Math.round(s * 1.6), run: false };
+    return { ph: s * 1.7, lu: s > 0.15 ? 2 : s > -0.15 ? 1 : 0, ru: s < -0.15 ? 2 : s < 0.15 ? 1 : 0, sw: Math.round(s * 3), run: true };
+  }
+  return { ph: frame === 1 ? 1 : frame === 2 ? -1 : 0, lu: frame === 1 ? 1 : 0, ru: frame === 2 ? 1 : 0, sw: frame === 1 ? 1 : frame === 2 ? -1 : 0, run: false };
+}
 function charSpr(look, dir, frame) {
   const key = (look && typeof look === 'object' ? lookKey(look) : JSON.stringify(look)) + dir + frame; if (PCACHE[key]) return PCACHE[key];
   if (dir === 2) return PCACHE[key] = mirror(charSpr(look, 1, frame));
+  const FR = frameInfo(frame);
   // 32×48 yüksek çözünürlüklü karakter (oyunda 16×24 alana çizilir)
   const c = cnv(32, 48), g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   const skin = look.skin || '#f3c391', skinD = shade(skin, -28), skinDD = shade(skin, -55);
@@ -68,12 +78,12 @@ function charSpr(look, dir, frame) {
   // ---------- bacaklar ve ayakkabılar ----------
   const shoe = (x, y, w, toeLeft) => { r(x, y, w, 3, shoeC); r(x, y + 2, w, 1, shoeD); if (!boot) { r(x + 1, y, w - 3, 1, shoeK); r(toeLeft ? x : x + w - 2, y + 1, 2, 1, '#ffffff'); } else r(x, y, w, 1, shoeK); };
   if (side) {
-    const ph = frame === 1 ? 1 : frame === 2 ? -1 : 0, fx = 13 - ph * 3, bx = 15 + ph * 3;
+    const ph = FR.ph, fx = 13 - Math.round(ph * 3), bx = 15 + Math.round(ph * 3), lift = FR.run ? 1 : 0;
     if (!skirt) { r(bx, 36, 5, 8, pantsD); r(fx, 36, 5, 8, pants); r(fx + 4, 37, 1, 6, pantsD); r(fx + 1, 39, 1, 4, pantsL); }
     else { r(bx + 1, 39, 3, 5, skinD); r(fx + 1, 39, 3, 5, skin); }
-    shoe(bx - 1, 43, 6, true); shoe(fx - 1, 43, 6, true);
+    shoe(bx - 1, 43 - (ph < -0.5 ? lift : 0), 6, true); shoe(fx - 1, 43 - (ph > 0.5 ? lift : 0), 6, true);
   } else {
-    const lu = frame === 1 ? 1 : 0, ru = frame === 2 ? 1 : 0;
+    const lu = FR.lu, ru = FR.ru;
     if (!skirt) {
       r(10, 35, 5, 9 - lu, pants); r(17, 35, 5, 9 - ru, pants); r(14, 35, 4, 3, pants);
       r(10, 35, 1, 9 - lu, pantsL); r(21, 35, 1, 9 - ru, pantsD); r(13, 38, 1, 5 - lu, pantsD); r(18, 39, 1, 4 - ru, pantsD); r(15, 37, 2, 1, pantsD);
@@ -107,8 +117,9 @@ function charSpr(look, dir, frame) {
     if (side) { r(11, 24, 10, 9, a); r(11, 24, 10, 1, aL); r(18, 25, 3, 8, aD); r(14, 22, 7, 4, a); r(15, 22, 4, 1, aL); }
     else { r(9, 24, 14, 9, a); r(10, 25, 5, 1, aL); r(20, 25, 2, 8, aD); if (!back) { r(15, 25, 2, 7, aD); r(11, 28, 3, 1, aD); r(18, 28, 3, 1, aD); } r(6, 22, 5, 4, a); r(21, 22, 5, 4, a); r(6, 22, 5, 1, aL); r(21, 22, 5, 1, aL); r(9, 32, 14, 2, '#5a3a1a'); r(15, 32, 2, 2, '#e8bf62'); }
   }
-  const sw = frame === 1 ? 1 : frame === 2 ? -1 : 0;
-  if (look.noArm) { } else if (side) { const ax = 14 - sw * 2; r(ax, 24, 4, 10, shD); r(ax, 24, 1, 10, sh); r(ax, 33, 4, 1, shDD); r(ax, 34, 4, 2, skin); r(ax, 35, 4, 1, skinD); }
+  const sw = FR.sw;
+  if (look.noArm) { } else if (side && FR.run) { const ax = 14 - sw * 2, fw = sw > 0 ? -1 : 1; r(ax, 24, 4, 6, shD); r(ax, 24, 1, 6, sh); r(ax + fw * 3, 28, 4, 3, shD); r(ax + fw * 3, 28, 4, 1, sh); r(ax + fw * 3 + (fw < 0 ? -1 : 3), 28, 2, 3, skin); }
+  else if (side) { const ax = 14 - sw * 2; r(ax, 24, 4, 10, shD); r(ax, 24, 1, 10, sh); r(ax, 33, 4, 1, shDD); r(ax, 34, 4, 2, skin); r(ax, 35, 4, 1, skinD); }
   else { arm(6, 24 + sw, sh, shD, skin); arm(23, 24 - sw, shD, shDD, skin); }
   // ---------- üst kıyafet tipleri ----------
   const top = look.top || 'hoodie', t2 = look.top2 || '#f6f0e2';

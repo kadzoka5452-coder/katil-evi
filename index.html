@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Katil Evi</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e8e2e2;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at center,#1a0606 0%,#050202 70%);z-index:10;overflow:auto}
+.card{width:min(420px,100%);text-align:center;margin:auto}
+.ov{align-items:flex-start}
+h1{font-size:44px;letter-spacing:6px;margin:0 0 4px;color:#c81e1e;text-shadow:0 0 18px #8b0000,0 0 2px #ff4d4d;font-weight:900}
+.sub{opacity:.7;margin:0 0 22px;font-size:14px}
+input{width:100%;padding:14px;border-radius:12px;border:1px solid #4a1f1f;background:#140808;color:#fff;font-size:17px;text-align:center;margin-bottom:12px;user-select:text;-webkit-user-select:text}
+.btn{display:block;width:100%;padding:15px;margin:9px 0;border:0;border-radius:12px;font-size:17px;font-weight:700;color:#fff;background:#7a1010;box-shadow:0 3px 0 #3d0606;cursor:pointer}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #3d0606}
+.btn.alt{background:#2a2228;box-shadow:0 3px 0 #120e11}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.msg{min-height:22px;color:#ff8a80;font-size:14px;margin-top:6px}
+.code{font-size:46px;letter-spacing:10px;font-weight:900;color:#fff;background:#140808;border:2px dashed #7a1010;border-radius:14px;padding:10px;margin:10px 0}
+.how{font-size:13px;line-height:1.55;opacity:.75;text-align:left;background:#0d0505;border-radius:12px;padding:12px 14px;margin-top:16px}
+.how b{color:#ff6b6b}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#topbar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:6px 12px;font-size:14px;font-weight:600;white-space:nowrap}
+#toast{position:absolute;top:calc(52px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(20,0,0,.82);border:1px solid #7a1010;padding:9px 16px;border-radius:12px;font-size:15px;font-weight:600;max-width:90vw;text-align:center;opacity:0;transition:opacity .25s}
+#toast.on{opacity:1}
+#status{position:absolute;bottom:calc(150px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:16px;font-weight:700;text-shadow:0 2px 6px #000;text-align:center;white-space:nowrap}
+.cbtn{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.25);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;touch-action:none}
+#act{right:calc(22px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:104px;height:104px;font-size:16px;--p:0;background:conic-gradient(#ffcc33 calc(var(--p)*1turn),rgba(122,16,16,.85) 0)}
+#act.off{background:rgba(40,40,40,.6);color:#aaa}
+#act span{background:rgba(0,0,0,.35);border-radius:50%;width:86px;height:86px;display:flex;align-items:center;justify-content:center;padding:4px}
+#emoteBtn{pointer-events:auto;font-size:19px;padding:4px 12px;cursor:pointer}
+#emoteMenu{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(50px + env(safe-area-inset-top));z-index:7;display:grid;grid-template-columns:repeat(4,68px);gap:5px;padding:9px;background:rgba(15,6,6,.92);border:1px solid #5a1a1a;border-radius:12px;pointer-events:auto;max-height:75vh;overflow-y:auto}
+#emoteMenu button{background:#2a1a1a;border:1px solid #6a2a2a;border-radius:8px;color:#eee;padding:5px 2px;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
+#emoteMenu button span{font-size:22px}
+#emoteMenu button:active{background:#4a2020}
+#emoteMenu button.loud{border-color:#c0392b}
+#emoteMenu .emoH{grid-column:1/-1;font-size:11px;opacity:.7;text-align:center}
+#endTitle{font-size:40px;margin:0 0 8px;font-weight:900}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <span class="pill" id="emoteBtn">😊</span>
+    <span class="pill" id="hKeys">🔑 0/3</span>
+    <span class="pill" id="hRoom">—</span>
+    <span class="pill" id="hMate"></span>
+  </div>
+  <div id="toast"></div>
+  <div id="status"></div>
+  <div class="cbtn" id="act"><span id="actL">—</span></div>
+  <div id="emoteMenu" class="hidden"></div>
+</div>
+
+<div id="menu" class="ov">
+  <div class="card">
+    <h1>KATİL EVİ</h1>
+    <p class="sub">Arkadaşınla evden kaç. Saklan. Sessiz ol.</p>
+    <input id="name" maxlength="12" placeholder="Adın">
+    <button class="btn" id="bHost">🏠 Oda Kur</button>
+    <div class="row">
+      <input id="joinCode" maxlength="4" placeholder="KOD" style="margin:9px 0;text-transform:uppercase;letter-spacing:4px">
+      <button class="btn alt" id="bJoin">Katıl</button>
+    </div>
+    <button class="btn alt" id="bSolo">🕯️ Tek Başına Oyna</button>
+    <div class="msg" id="menuMsg"></div>
+    <div class="how">
+      <b>Amaç:</b> Ön kapı kilitli. Evdeki çekmeceleri ara, <b>3 anahtarı</b> bul ve ön kapıdan kaç.<br>
+      <b>Katil</b> evde dolaşıyor. Koşmak ve çekmece aramak <b>ses çıkarır</b>, duyarsa gelir.<br>
+      Görürse <b>KOŞ</b> ya da <b>dolaba / yatağın altına</b> saklan. Ama saklanırken seni görürse açar!<br>
+      Yakalanırsan arkadaşın gelip <b>ipini çözebilir</b>.<br>
+      <b>Kontrol (Yeşiltepe gibi):</b> bir yere dokun = oraya yürü · yanındaki eşyaya dokun = kullan · basılı tut = parmağını takip et · <b>iki kez dokun (ve basılı tut) = koş</b>. 😊 ile ifade yap (gülmek, dans ses çıkarır!).<br>
+      Bilgisayarda WASD / tıkla, Shift = koş, E = etkileşim, Q = ifadeler.
+    </div>
+  </div>
+</div>
+
+<div id="lobby" class="ov hidden">
+  <div class="card">
+    <h1 style="font-size:32px">ODA</h1>
+    <div id="lobbyHost">
+      <p class="sub">Bu kodu arkadaşına gönder:</p>
+      <div class="code" id="lobbyCode">····</div>
+    </div>
+    <p id="lobbyList" style="font-size:17px;line-height:1.8"></p>
+    <button class="btn" id="bStart">▶ Başlat</button>
+    <button class="btn alt" id="bLeave">Çık</button>
+    <div class="msg" id="lobbyMsg"></div>
+  </div>
+</div>
+
+<div id="end" class="ov hidden" style="background:rgba(0,0,0,.82)">
+  <div class="card">
+    <p id="endTitle">—</p>
+    <p id="endText" class="sub" style="font-size:16px"></p>
+    <button class="btn" id="bAgain">↻ Tekrar Oyna</button>
+    <button class="btn alt" id="bMenu">Menü</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="char.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ======================= HARİTA =======================
+   #  duvar      .  zemin     D  ön kapı (çıkış)
+   W  dolap (saklan)   B  yatak (altına saklan)
+   C  çekmece/dolap (ara)     T  masa/koltuk (engel)        */
+const MAP = [
+'########################################',
+'#..........#.........#.......#.........#',
+'#.B......W.#.C.....C.#.C...W.#.W.....B.#',
+'#..........#....TT...#.......#.........#',
+'#..........#....TT...#..C....#.........#',
+'#....C.....#.........#.......#....C....#',
+'#..........#.........#.......#.........#',
+'###.####.#######.#########.#####.#######',
+'#......................................#',
+'#....T..............W.................C#',
+'####.#######.##########.#####.#####.####',
+'#...............#..........#...........#',
+'#..TTT.......W..#C.C....C..#..W.....C..#',
+'#...............#..........#...........#',
+'#......T...........TT..................#',
+'#...............#....TT....#...B.......#',
+'#.C.............#.........C#...........#',
+'#...............#..........#...........#',
+'######.#######.#######.##########.######',
+'#..........#................#..........#',
+'#..TT......#..W..........C..#..C....W..#',
+'#..TT..........................C.......#',
+'#..TT......#....TT....TT....#..........#',
+'#.......C..#................#......B...#',
+'#..........#..C..........W..#..........#',
+'#..W.......#................#..C.......#',
+'#..........#................#..........#',
+'###################D####################'
+];
+const MH = MAP.length, MW = MAP[0].length;
+const ROOMS = [
+  ['Yatak Odası', 1, 1, 10, 6, 'carpet'], ['Çalışma Odası', 12, 1, 20, 6, 'wood'], ['Banyo', 22, 1, 28, 6, 'tile'],
+  ['Misafir Odası', 30, 1, 38, 6, 'carpet2'], ['Koridor', 1, 8, 38, 9, 'wood2'], ['Salon', 1, 11, 15, 17, 'wood'],
+  ['Mutfak', 17, 11, 26, 17, 'tile'], ['Kiler', 28, 11, 38, 17, 'wood2'], ['Garaj', 1, 19, 10, 26, 'concrete'],
+  ['Giriş Holü', 12, 19, 27, 26, 'wood'], ['Çamaşırhane', 29, 19, 38, 26, 'tile2']
+];
+const roomIdx = (x, y) => { x = Math.floor(x); y = Math.floor(y); for (let i = 0; i < ROOMS.length; i++) { const r = ROOMS[i]; if (x >= r[1] && x <= r[3] && y >= r[2] && y <= r[4]) return i; } return -1; };
+const SPOTS = [], SPOT_AT = {}, FLOORS = [];
+let DOOR = { x: 19, y: 27 };
+for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+  const c = MAP[y][x];
+  if (c === 'W' || c === 'B') { SPOT_AT[y * MW + x] = SPOTS.length; SPOTS.push({ x, y, k: c, type: 'hide' }); }
+  else if (c === 'C') { SPOT_AT[y * MW + x] = SPOTS.length; SPOTS.push({ x, y, k: c, type: 'search' }); }
+  else if (c === 'D') DOOR = { x, y };
+  else if (c === '.') FLOORS.push({ x, y });
+}
+const SPAWN_P = [{ x: 4.5, y: 3.5 }, { x: 7.5, y: 3.5 }];
+const SPAWN_K = { x: 33.5, y: 14.5 };
+const NEED = 3;
+const PR = 0.3, KR = 0.36;
+const COLORS = ['#4fc3f7', '#ffb74d'];
+// Yeşiltepe'de yaptığın karakter (aynı sitedeysen) otomatik gelir
+const DEFAULT_LOOKS = [
+  { g: 'm', skin: '#f3c391', hs: 'short', hair: '#5a3418', shirt: '#3498db', pants: '#3d5a8a', hat: null },
+  { g: 'f', skin: '#e8b48a', hs: 'pony', hair: '#2a1a10', shirt: '#e67e22', pants: '#4a3a5a', hat: null }
+];
+const KILLER_LOOK = { g: 'm', skin: '#e9e4da', hs: 'bald', hair: '#111111', shirt: '#1c1a1f', pants: '#141216', hat: 'beanie', hatCol: '#1d1d1d', es: 'dot', ms: 'flat', top: 'jacket', top2: '#2a1414', scar: true };
+function myLook(id) {
+  try { const pr = JSON.parse(localStorage.getItem('dc_prof_v1') || 'null'); if (pr && pr.look && typeof pr.look === 'object') return pr.look; } catch (e) { }
+  return DEFAULT_LOOKS[id] || DEFAULT_LOOKS[0];
+}
+let looks = [];
+
+/* ======================= YARDIMCI ======================= */
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+const lerpAng = (a, b, t) => a + angDiff(b, a) * Math.min(1, t);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const r2 = v => Math.round(v * 100) / 100;
+
+function solidAt(tx, ty, killer) {
+  if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true;
+  const c = MAP[ty][tx];
+  if (c === '.') return false;
+  if (c === 'D') return killer || !(G && G.doorOpen);
+  return true;
+}
+function opaque(tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true;
+  const c = MAP[ty][tx];
+  return c === '#' || (c === 'D' && !(G && G.doorOpen));
+}
+function hits(x, y, r, killer) {
+  const x0 = Math.floor(x - r), x1 = Math.floor(x + r), y0 = Math.floor(y - r), y1 = Math.floor(y + r);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    if (!solidAt(tx, ty, killer)) continue;
+    const cx = Math.max(tx, Math.min(x, tx + 1)), cy = Math.max(ty, Math.min(y, ty + 1));
+    if ((cx - x) ** 2 + (cy - y) ** 2 < r * r) return true;
+  }
+  return false;
+}
+function moveC(e, dx, dy, r, killer) {
+  const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 0.1) || 1;
+  dx /= steps; dy /= steps;
+  for (let i = 0; i < steps; i++) {
+    if (dx) { e.x += dx; if (hits(e.x, e.y, r, killer)) e.x -= dx; }
+    if (dy) { e.y += dy; if (hits(e.x, e.y, r, killer)) e.y -= dy; }
+  }
+}
+function los(x0, y0, x1, y1) {
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 0.2);
+  for (let i = 1; i < n; i++) { const t = i / n; if (opaque(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t))) return false; }
+  return true;
+}
+function walkLine(x0, y0, x1, y1, r) {
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 0.15);
+  for (let i = 1; i <= n; i++) { const t = i / n; if (hits(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r, true)) return false; }
+  return true;
+}
+const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function bfs(sx, sy, gx, gy, k = true) {
+  if (solidAt(gx, gy, k)) return null;
+  const N = MW * MH, prev = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  let h = 0, t = 0; const s = sy * MW + sx, g = gy * MW + gx;
+  prev[s] = s; q[t++] = s;
+  while (h < t) {
+    const c = q[h++]; if (c === g) break;
+    const cx = c % MW, cy = (c / MW) | 0;
+    for (const [dx, dy] of DIRS8) {
+      const nx = cx + dx, ny = cy + dy;
+      if (solidAt(nx, ny, k)) continue;
+      if (dx && dy && (solidAt(cx + dx, cy, k) || solidAt(cx, cy + dy, k))) continue;
+      const n = ny * MW + nx; if (prev[n] !== -1) continue;
+      prev[n] = c; q[t++] = n;
+    }
+  }
+  if (prev[g] === -1) return null;
+  const path = [];
+  for (let c = g; c !== s; c = prev[c]) path.push({ x: c % MW + 0.5, y: ((c / MW) | 0) + 0.5 });
+  return path.reverse();
+}
+function castRay(ox, oy, a, maxD) {
+  const dx = Math.cos(a), dy = Math.sin(a);
+  let mx = Math.floor(ox), my = Math.floor(oy);
+  const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+  const ddx = Math.abs(1 / dx), ddy = Math.abs(1 / dy);
+  let tx = dx > 0 ? (mx + 1 - ox) * ddx : (ox - mx) * ddx;
+  let ty = dy > 0 ? (my + 1 - oy) * ddy : (oy - my) * ddy;
+  let d = 0;
+  for (let i = 0; i < 64; i++) {
+    if (tx < ty) { d = tx; tx += ddx; mx += sx; } else { d = ty; ty += ddy; my += sy; }
+    if (d >= maxD) return maxD;
+    if (opaque(mx, my)) return Math.min(maxD, d + 0.35);
+  }
+  return maxD;
+}
+const adjFloor = (s, from) => {
+  let best = null, bd = 1e9;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = s.x + dx, y = s.y + dy; if (solidAt(x, y, true)) continue;
+    const p = { x: x + 0.5, y: y + 0.5 }, d = dist(p, from); if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+};
+
+/* ======================= DURUM ======================= */
+let G = null, role = 'solo', myId = 0, running = false;
+let myName = localStorage.getItem('ke_name') || ('Oyuncu' + Math.floor(Math.random() * 90 + 10));
+let names = [myName];
+const active = p => p && !p.down && !p.esc && !p.gone;
+
+function newGame(n, nm, lk) {
+  const players = [];
+  for (let i = 0; i < n; i++) players.push({ id: i, name: nm[i] || ('Oyuncu ' + (i + 1)), look: (lk && lk[i]) || DEFAULT_LOOKS[i], col: COLORS[i], x: SPAWN_P[i].x, y: SPAWN_P[i].y, dir: Math.PI / 2, hid: -1, down: false, esc: false, gone: false, run: false, srch: false, nt: 0, emote: null });
+  return {
+    players, t: 0, keys: 0, doorOpen: false, over: false, searched: new Set(), keySpots: new Set(), evq: [], noises: [],
+    K: { x: SPAWN_K.x, y: SPAWN_K.y, dir: Math.PI, state: 'patrol', goal: null, path: null, repath: 0, seenT: -99, lastSeen: null, target: -1, checkSpot: -1, timer: 0, stun: 2, hc: 4, stuck: 0, moving: false }
+  };
+}
+function pickKeys() {
+  const cand = SPOTS.map((s, i) => ({ s, i })).filter(o => o.s.type === 'search' && roomIdx(o.s.x, o.s.y) !== 0);
+  for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+  const out = [], usedRooms = new Set();
+  for (const o of cand) { const r = roomIdx(o.s.x, o.s.y); if (usedRooms.has(r)) continue; usedRooms.add(r); out.push(o.i); if (out.length === NEED) break; }
+  return out;
+}
+
+/* ======================= KATİL (ev sahibinde çalışır) ======================= */
+function kSees(K, p) {
+  const d = dist(K, p);
+  if (d > 8.5) return false;
+  const diff = Math.abs(angDiff(Math.atan2(p.y - K.y, p.x - K.x), K.dir));
+  const ok = diff < 0.95 || d < 1.7 || (K.state === 'chase' && d < 5);
+  return ok && los(K.x, K.y, p.x, p.y);
+}
+function pickPatrol(far) {
+  const K = G.K;
+  const alive = G.players.filter(active);
+  if (!far && alive.length && Math.random() < 0.35) {
+    const p = pick(alive); const near = FLOORS.filter(f => Math.abs(f.x - p.x) < 6 && Math.abs(f.y - p.y) < 6);
+    if (near.length) { const f = pick(near); return { x: f.x + 0.5, y: f.y + 0.5 }; }
+  }
+  for (let i = 0; i < 30; i++) { const f = pick(FLOORS); const g = { x: f.x + 0.5, y: f.y + 0.5 }; if (dist(g, K) > (far ? 12 : 6)) return g; }
+  const f = pick(FLOORS); return { x: f.x + 0.5, y: f.y + 0.5 };
+}
+function randomNear(c, r) {
+  const near = FLOORS.filter(f => Math.abs(f.x + 0.5 - c.x) < r && Math.abs(f.y + 0.5 - c.y) < r);
+  const f = near.length ? pick(near) : pick(FLOORS); return { x: f.x + 0.5, y: f.y + 0.5 };
+}
+function kGo(K, goal, spd, dt) {
+  if (!goal) { K.moving = false; return; }
+  let tx = goal.x, ty = goal.y;
+  if (!walkLine(K.x, K.y, goal.x, goal.y, KR)) {
+    K.repath -= dt;
+    if (!K.path || K.repath <= 0 || K.path.goal !== goal) {
+      K.path = bfs(Math.floor(K.x), Math.floor(K.y), Math.floor(goal.x), Math.floor(goal.y)); K.repath = 0.35;
+      if (K.path) K.path.goal = goal;
+    }
+    const P = K.path;
+    if (P && P.length) {
+      for (let i = 0; i < 4 && P.length > 1 && walkLine(K.x, K.y, P[1].x, P[1].y, KR); i++) P.shift();
+      if (P.length && Math.hypot(P[0].x - K.x, P[0].y - K.y) < 0.15) P.shift();
+      if (P.length) { tx = P[0].x; ty = P[0].y; }
+    }
+  }
+  const dx = tx - K.x, dy = ty - K.y, d = Math.hypot(dx, dy);
+  if (d < 0.02) { K.moving = false; return; }
+  const step = Math.min(d, spd * dt), ox = K.x, oy = K.y;
+  moveC(K, dx / d * step, dy / d * step, KR, true);
+  K.dir = lerpAng(K.dir, Math.atan2(dy, dx), dt * 8);
+  const moved = Math.hypot(K.x - ox, K.y - oy);
+  K.moving = moved > 0.002;
+  if (moved < step * 0.3) { K.stuck += dt; if (K.stuck > 0.6) K.path = null; if (K.stuck > 2) { K.stuck = 0; if (K.state === 'patrol' || K.state === 'search') K.goal = null; } }
+  else K.stuck = 0;
+}
+function kUpdate(dt) {
+  const K = G.K, P = G.players;
+  if (K.stun > 0) { K.stun -= dt; K.moving = false; G.noises.length = 0; return; }
+  let best = null, bd = 1e9;
+  for (const p of P) { if (!active(p) || p.hid >= 0) continue; if (kSees(K, p)) { const d = dist(K, p); if (d < bd) { bd = d; best = p; } } }
+  if (best) {
+    if (K.state !== 'chase' || K.target !== best.id) hostEvent({ e: 'spot', id: best.id });
+    K.state = 'chase'; K.target = best.id; K.lastSeen = { x: best.x, y: best.y }; K.seenT = G.t;
+  } else if (K.state !== 'chase' && K.state !== 'check') {
+    for (const n of G.noises) if (dist(K, n) < n.r) { K.state = 'investigate'; K.goal = { x: n.x, y: n.y }; K.path = null; }
+  }
+  G.noises.length = 0;
+  switch (K.state) {
+    case 'chase': {
+      const goal = best ? { x: best.x, y: best.y } : K.lastSeen;
+      if (!best && dist(K, goal) < 0.5) { K.state = 'search'; K.timer = 6; K.goal = null; break; }
+      kGo(K, goal, 3.45 + 0.12 * G.keys, dt);
+      break;
+    }
+    case 'investigate':
+      kGo(K, K.goal, 2.6, dt);
+      if (dist(K, K.goal) < 0.6 || K.stuck > 1.5) { K.state = 'look'; K.timer = 1.8; }
+      break;
+    case 'search':
+      K.timer -= dt;
+      if (!K.goal || dist(K, K.goal) < 0.5) K.goal = randomNear(K.lastSeen || K, 4);
+      kGo(K, K.goal, 2.2, dt);
+      if (K.timer <= 0) { K.state = 'patrol'; K.goal = null; }
+      break;
+    case 'check': {
+      const s = SPOTS[K.checkSpot];
+      if (!K.goal) K.goal = adjFloor(s, K);
+      if (K.timer < 0) {
+        kGo(K, K.goal, 2.9, dt);
+        if (dist(K, K.goal) < 0.45 || K.stuck > 1.5) { K.timer = 0.8; K.moving = false; hostEvent({ e: 'open', i: K.checkSpot }); }
+      } else {
+        K.dir = lerpAng(K.dir, Math.atan2(s.y + 0.5 - K.y, s.x + 0.5 - K.x), dt * 10);
+        K.timer -= dt;
+        if (K.timer <= 0) {
+          const occ = P.find(p => p.hid === K.checkSpot && active(p));
+          if (occ) { occ.hid = -1; catchPlayer(occ, 'found'); }
+          else { K.state = 'look'; K.timer = 1.2; K.goal = null; }
+        }
+      }
+      break;
+    }
+    case 'look':
+      K.moving = false; K.timer -= dt; K.dir += dt * 2.2 * Math.sin(G.t * 1.7);
+      if (K.timer <= 0) { K.state = 'patrol'; K.goal = null; }
+      break;
+    default: { // patrol
+      if (!K.goal || dist(K, K.goal) < 0.5) K.goal = pickPatrol(false);
+      kGo(K, K.goal, 1.9, dt);
+      K.hc -= dt;
+      if (K.hc <= 0) {
+        K.hc = 3;
+        const near = SPOTS.map((s, i) => ({ s, i })).filter(o => o.s.type === 'hide' && Math.hypot(o.s.x + 0.5 - K.x, o.s.y + 0.5 - K.y) < 3 && los(K.x, K.y, o.s.x + 0.5, o.s.y + 0.5));
+        if (near.length && Math.random() < 0.22) { K.state = 'check'; K.checkSpot = pick(near).i; K.goal = null; K.timer = -1; }
+      }
+    }
+  }
+  for (const p of P) if (active(p) && p.hid < 0 && dist(K, p) < 0.62) catchPlayer(p, 'caught');
+}
+function catchPlayer(p, how) {
+  const K = G.K;
+  p.down = true; p.run = false; p.srch = false;
+  hostEvent({ e: 'down', id: p.id, how });
+  K.stun = 1.6; K.state = 'patrol'; K.goal = pickPatrol(true); K.path = null; K.target = -1;
+}
+
+/* ======================= EV SAHİBİ MANTIĞI ======================= */
+function hostEvent(e) { G.evq.push(e); handleEvent(e); }
+function addNoise(x, y, r) { G.noises.push({ x, y, r }); }
+function hostAct(pid, a, i) {
+  const p = G.players[pid]; if (!p || G.over) return;
+  if (a === 'hide') {
+    if (!active(p) || p.hid >= 0) return;
+    const s = SPOTS[i]; if (!s || s.type !== 'hide' || G.players.some(q => q.hid === i)) return;
+    const K = G.K;
+    const seen = kSees(K, p) || (K.state === 'chase' && K.target === pid && G.t - K.seenT < 1.2);
+    p.hid = i;
+    if (seen) { K.state = 'check'; K.checkSpot = i; K.goal = null; K.timer = -1; K.path = null; }
+  } else if (a === 'unhide') { p.hid = -1; }
+  else if (a === 'search') {
+    if (!active(p) || G.searched.has(i) || !SPOTS[i] || SPOTS[i].type !== 'search') return;
+    G.searched.add(i);
+    if (G.keySpots.has(i)) { G.keys++; hostEvent({ e: 'key', by: pid, n: G.keys }); }
+    else hostEvent({ e: 'empty', by: pid });
+  } else if (a === 'rescue') {
+    const t = G.players[i]; if (!active(p) || !t || !t.down || t.esc) return;
+    t.down = false; hostEvent({ e: 'rescue', id: i, by: pid });
+  } else if (a === 'door') {
+    if (!active(p) || G.keys < NEED || G.doorOpen) return;
+    G.doorOpen = true; addNoise(DOOR.x + 0.5, DOOR.y, 14); hostEvent({ e: 'door', by: pid });
+  }
+}
+function hostUpdate(dt) {
+  for (const p of G.players) {
+    if (!active(p)) continue;
+    p.nt -= dt;
+    if (p.nt <= 0 && (p.run || p.srch)) { addNoise(p.x, p.y, p.run ? 6 : 4.5); p.nt = 0.3; }
+    else if (p.nt <= 0 && p.emote && EMO[p.emote.k] && EMO[p.emote.k].loud) { addNoise(p.x, p.y, EMO[p.emote.k].loud); p.nt = 0.8; }
+    if (G.doorOpen && p.y > DOOR.y + 0.2 && Math.abs(p.x - (DOOR.x + 0.5)) < 0.9) { p.esc = true; p.hid = -1; hostEvent({ e: 'esc', id: p.id }); }
+  }
+  if (!G.over) kUpdate(dt);
+  if (!G.over && !G.players.some(active)) {
+    G.over = true;
+    hostEvent({ e: 'end', esc: G.players.filter(p => p.esc).map(p => p.id), t: Math.round(G.t) });
+  }
+}
+
+/* ======================= OLAYLAR (herkeste) ======================= */
+function pname(id) { const p = G && G.players[id]; return p ? p.name : '?'; }
+function handleEvent(e) {
+  switch (e.e) {
+    case 'key': toast(`🔑 ${e.by === myId ? 'Anahtar buldun' : pname(e.by) + ' anahtar buldu'}! (${e.n}/${NEED})${e.n >= NEED ? ' — Ön kapıya git!' : ''}`); sfx.chime(); vib(60); break;
+    case 'empty': if (e.by === myId) { toast('Boş…'); sfx.thud(); } break;
+    case 'spot': if (e.id === myId) { toast('⚠️ SENİ GÖRDÜ! KAÇ!'); sfx.sting(); vib([80, 40, 80]); } else toast(`⚠️ Katil ${pname(e.id)}'i kovalıyor!`); break;
+    case 'open': sfx.creak(); break;
+    case 'down':
+      sfx.scream(); vib([200, 60, 200]);
+      if (e.id === myId) toast(G.players.filter(active).length ? '🪢 YAKALANDIN! Arkadaşın gelip ipini çözebilir…' : '🪢 YAKALANDIN!');
+      else toast(`🪢 ${pname(e.id)} yakalandı! Git ipini çöz!`);
+      break;
+    case 'rescue': toast(e.id === myId ? `🙌 ${pname(e.by)} seni kurtardı!` : `🙌 ${pname(e.id)} kurtarıldı!`); sfx.chime(); break;
+    case 'door': toast('🚪 KAPI AÇILDI! KAÇ!'); sfx.door(); vib(150); break;
+    case 'esc': toast(e.id === myId ? '🌙 Evden kaçtın!' : `🌙 ${pname(e.id)} evden kaçtı!`); break;
+    case 'end': setTimeout(() => showEnd(e), 1400); break;
+  }
+}
+
+/* ======================= AĞ (PeerJS) ======================= */
+const PFX = 'katilevi-k7-';
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
+let peer = null, conn = null, roomCode = '', netAcc = 0;
+const genCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
+function send(o) { if (conn && conn.open) try { conn.send(o); } catch (e) { } }
+function cleanupNet() { try { conn && conn.close(); } catch (e) { } try { peer && peer.destroy(); } catch (e) { } conn = null; peer = null; }
+
+function hostRoom() {
+  if (typeof Peer === 'undefined') { $('menuMsg').textContent = 'Online için internet gerekli (PeerJS yüklenemedi).'; return; }
+  cleanupNet(); role = 'host'; myId = 0; roomCode = genCode(); names = [myName];
+  $('menuMsg').textContent = 'Oda kuruluyor…';
+  peer = new Peer(PFX + roomCode, { config: ICE, debug: 0 });
+  peer.on('open', () => { $('menuMsg').textContent = ''; showLobby(); });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') return hostRoom();
+    if (!running) { $('menuMsg').textContent = 'Bağlantı hatası: ' + e.type; $('lobbyMsg').textContent = 'Bağlantı hatası: ' + e.type; }
+  });
+  peer.on('connection', c => {
+    if (conn && conn.open) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 400); }); return; }
+    conn = c;
+    c.on('data', onHostData);
+    c.on('close', () => {
+      conn = null; names = [myName];
+      if (running && G && G.players[1]) { G.players[1].gone = true; G.players[1].hid = -1; toast('📴 Arkadaşın bağlantıdan düştü.'); }
+      updateLobby();
+    });
+  });
+}
+function onHostData(d) {
+  if (d.t === 'hi') { names = [myName, String(d.name || 'Arkadaş').slice(0, 12)]; looks = [myLook(0), d.look && typeof d.look === 'object' ? d.look : DEFAULT_LOOKS[1]]; updateLobby(); send({ t: 'lobby', names }); if (running && G) { send({ t: 'start', n: G.players.length, names: G.players.map(p => p.name), looks: G.players.map(p => p.look), late: 1 }); } }
+  else if (d.t === 'p' && G && G.players[1]) {
+    const p = G.players[1];
+    if (!p.down && !p.esc && p.hid < 0) { p.x = d.x; p.y = d.y; p.dir = d.d; }
+    p.run = !!d.r && active(p); p.srch = !!d.s && active(p);
+    setRemoteEmote(p, active(p) && p.hid < 0 ? d.e : 0);
+  }
+  else if (d.t === 'req' && G) hostAct(1, d.a, d.i);
+}
+function joinRoom(code) {
+  if (typeof Peer === 'undefined') { $('menuMsg').textContent = 'Online için internet gerekli (PeerJS yüklenemedi).'; return; }
+  code = code.toUpperCase().trim();
+  if (code.length !== 4) { $('menuMsg').textContent = '4 harfli kodu yaz.'; return; }
+  cleanupNet(); role = 'guest'; myId = 1; roomCode = code;
+  $('menuMsg').textContent = 'Bağlanılıyor…';
+  const fail = setTimeout(() => { if (!conn || !conn.open) { $('menuMsg').textContent = 'Bağlanamadı. Kod doğru mu? Arkadaşın odayı açık tutuyor mu?'; cleanupNet(); } }, 14000);
+  peer = new Peer({ config: ICE, debug: 0 });
+  peer.on('error', e => { clearTimeout(fail); if (!running) $('menuMsg').textContent = e.type === 'peer-unavailable' ? 'Bu kodla açık oda yok.' : 'Bağlantı hatası: ' + e.type; });
+  peer.on('open', () => {
+    conn = peer.connect(PFX + code, { reliable: true });
+    conn.on('open', () => { clearTimeout(fail); $('menuMsg').textContent = ''; conn.send({ t: 'hi', name: myName, look: myLook(1) }); });
+    conn.on('data', onGuestData);
+    conn.on('close', () => { if (role === 'guest') { running = false; G = null; showScreen('menu'); $('menuMsg').textContent = '📴 Oda sahibiyle bağlantı koptu.'; cleanupNet(); } });
+  });
+}
+function onGuestData(d) {
+  if (d.t === 'lobby') { names = d.names; showLobby(); }
+  else if (d.t === 'full') { $('menuMsg').textContent = 'Oda dolu.'; cleanupNet(); }
+  else if (d.t === 'start') { G = newGame(d.n, d.names, d.looks); beginPlay(); }
+  else if (d.t === 's' && G) applyState(d);
+  else if (d.t === 'tolobby') { running = false; G = null; showLobby(); }
+}
+const KSN = ['patrol', 'chase', 'investigate', 'search', 'check', 'look'];
+function packState() {
+  const K = G.K;
+  const o = {
+    t: 's', K: [r2(K.x), r2(K.y), r2(K.dir), KSN.indexOf(K.state), K.moving ? 1 : 0, K.state === 'chase' ? K.target : -1],
+    P: G.players.map(p => [r2(p.x), r2(p.y), r2(p.dir), p.hid, p.down ? 1 : 0, p.esc ? 1 : 0, p.run ? 1 : 0, p.gone ? 1 : 0, p.emote ? p.emote.k : 0]),
+    S: [...G.searched], k: G.keys, d: G.doorOpen ? 1 : 0, o: G.over ? 1 : 0
+  };
+  if (G.evq.length) { o.ev = G.evq; G.evq = []; }
+  return o;
+}
+function applyState(d) {
+  const K = G.K;
+  [K.x, K.y, K.dir] = d.K; K.state = KSN[d.K[3]] || 'patrol'; K.moving = !!d.K[4]; K.target = d.K[5];
+  d.P.forEach((a, i) => {
+    const p = G.players[i]; if (!p) return;
+    const [x, y, dir, hid, down, esc, run, gone, em] = a;
+    if (i === myId) { if ((down && !p.down) || (esc && !p.esc)) { p.x = x; p.y = y; } p.hid = hid; p.down = !!down; p.esc = !!esc; if (p.down || p.hid >= 0) p.emote = null; }
+    else { p.x = x; p.y = y; p.dir = dir; p.hid = hid; p.down = !!down; p.esc = !!esc; p.run = !!run; p.gone = !!gone; setRemoteEmote(p, em); }
+  });
+  G.searched = new Set(d.S); G.keys = d.k; G.doorOpen = !!d.d; G.over = !!d.o;
+  if (d.ev) d.ev.forEach(handleEvent);
+}
+function netTick(dt) {
+  netAcc += dt; if (netAcc < 0.05) return; netAcc = 0;
+  if (role === 'host') { if (conn && conn.open) send(packState()); else G.evq = []; }
+  else if (role === 'guest') { const me = G.players[myId]; send({ t: 'p', x: r2(me.x), y: r2(me.y), d: r2(me.dir), r: me.run ? 1 : 0, s: me.srch ? 1 : 0, e: me.emote ? me.emote.k : 0 }); }
+  else G.evq = [];
+}
+function doAction(a, i) { if (role === 'guest') send({ t: 'req', a, i }); else hostAct(myId, a, i); }
+
+/* ======================= GİRDİ (Yeşiltepe tarzı) =======================
+   Dokun = oraya yürü · yanındaki eşyaya dokun = kullan · basılı tut = parmağı takip et
+   Aynı yere hızlıca iki kez dokun (ve basılı tut) = koş
+   PC: WASD / ok tuşları, Shift koş, E / Boşluk etkileşim, Q ifadeler, fare ile tıkla-yürü */
+const keys = {};
+let actDown = false, actPressed = false;
+const ptr = { id: null, sx: 0, sy: 0, hx: 0, hy: 0, t0: 0, mv: 0, hold: false, run: false, mouse: false };
+let lastTap = { t: 0, x: -9, y: -9 }, walk = null, tapMark = null;
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  keys[e.code] = true;
+  if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat) { actDown = true; actPressed = true; }
+  if (e.code === 'KeyQ' && !e.repeat && running) toggleEmotes();
+  if (e.code === 'Escape') $('emoteMenu').classList.add('hidden');
+  if (e.code === 'Space') e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE' || e.code === 'Space') actDown = false; });
+const cv = $('c'), ctx = cv.getContext('2d');
+const screenToWorld = (cx, cy) => ({ x: cx / ppt + camX, y: cy / ppt + camY });
+cv.addEventListener('pointerdown', e => {
+  audioInit();
+  $('emoteMenu').classList.add('hidden');
+  if (!running || !G || ptr.id !== null) return;
+  const now = performance.now(), w = screenToWorld(e.clientX, e.clientY);
+  Object.assign(ptr, { id: e.pointerId, sx: e.clientX, sy: e.clientY, hx: e.clientX, hy: e.clientY, t0: now, mv: 0, hold: false, mouse: e.pointerType === 'mouse' });
+  ptr.run = now - lastTap.t < 400 && Math.abs(Math.floor(w.x) - lastTap.x) <= 1 && Math.abs(Math.floor(w.y) - lastTap.y) <= 1;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+});
+cv.addEventListener('pointermove', e => { if (e.pointerId !== ptr.id) return; ptr.hx = e.clientX; ptr.hy = e.clientY; ptr.mv = Math.max(ptr.mv, Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy)); });
+cv.addEventListener('pointerup', e => {
+  if (e.pointerId !== ptr.id) return;
+  if (!ptr.hold && ptr.mv < (ptr.mouse ? 8 : 30) && performance.now() - ptr.t0 < 700 && G && running) tapAt(ptr.sx, ptr.sy, ptr.run);
+  ptr.id = null; ptr.hold = false;
+});
+cv.addEventListener('pointercancel', e => { if (e.pointerId === ptr.id) { ptr.id = null; ptr.hold = false; } });
+function bindHold(el, on, off) {
+  el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); on(); }, { passive: false });
+  el.addEventListener('touchend', e => { e.preventDefault(); off(); }, { passive: false });
+  el.addEventListener('touchcancel', off);
+  el.addEventListener('mousedown', e => { e.preventDefault(); on(); });
+  el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
+}
+bindHold($('act'), () => { actDown = true; actPressed = true; audioInit(); }, () => { actDown = false; });
+addEventListener('contextmenu', e => e.preventDefault());
+
+function keyVec() {
+  let vx = 0, vy = 0;
+  if (keys.KeyW || keys.ArrowUp) vy -= 1; if (keys.KeyS || keys.ArrowDown) vy += 1;
+  if (keys.KeyA || keys.ArrowLeft) vx -= 1; if (keys.KeyD || keys.ArrowRight) vx += 1;
+  if (vx || vy) { const m = Math.hypot(vx, vy); return [vx / m, vy / m]; }
+  return null;
+}
+// basılı tutunca karakter parmağın altındaki noktaya yürür
+function holdDir(me) {
+  if (ptr.id === null || ptr.mouse) return null;
+  if (!ptr.hold) { if (performance.now() - ptr.t0 < 220 && ptr.mv < 30) return null; ptr.hold = true; walk = null; tapMark = null; }
+  const w = screenToWorld(ptr.hx, ptr.hy), dx = w.x - me.x, dy = w.y + 0.4 - me.y, d = Math.hypot(dx, dy);
+  return d < 0.35 ? null : [dx / d, dy / d];
+}
+
+/* ======================= HEDEFLER ve EYLEMLER ======================= */
+function targetAt(w) {
+  const tx = Math.floor(w.x), ty = Math.floor(w.y);
+  for (const p of G.players) if (p.id !== myId && p.down && !p.esc && !p.gone && Math.abs(w.x - p.x) < 0.6 && w.y > p.y - 0.9 && w.y < p.y + 0.5) return { kind: 'mate', id: p.id };
+  if (tx === DOOR.x && ty === DOOR.y) return { kind: 'door' };
+  const si = SPOT_AT[ty * MW + tx];
+  if (si !== undefined) return { kind: 'spot', i: si };
+  return null;
+}
+function tgtPoint(t) {
+  if (t.kind === 'mate') { const p = G.players[t.id]; return { x: p.x, y: p.y }; }
+  if (t.kind === 'door') return { x: DOOR.x + 0.5, y: DOOR.y + 0.5 };
+  const s = SPOTS[t.i]; return { x: s.x + 0.5, y: s.y + 0.5 };
+}
+function targetCtx(me, t) {
+  if (!t) return null;
+  const pt = tgtPoint(t), d = Math.hypot(me.x - pt.x, me.y - pt.y);
+  if (t.kind === 'mate') { const p = G.players[t.id]; return p && p.down && !p.esc && !p.gone && d < 1.3 ? { a: 'rescue', i: p.id, label: 'İpi Çöz', need: 2.5, tgt: t } : null; }
+  if (t.kind === 'door') {
+    if (d > 1.5 || G.doorOpen) return null;
+    return G.keys >= NEED ? { a: 'door', i: 0, label: 'Kilidi Aç', need: 2.2, tgt: t } : { a: null, label: `Kilitli<br>${G.keys}/${NEED}`, tgt: t };
+  }
+  if (d > 1.3) return null;
+  const s = SPOTS[t.i];
+  if (s.type === 'hide') return G.players.some(p => p.hid === t.i) ? { a: null, label: 'Dolu', tgt: t } : { a: 'hide', i: t.i, label: s.k === 'B' ? 'Altına<br>Gir' : 'Dolaba<br>Gir', instant: 1, tgt: t };
+  return G.searched.has(t.i) ? { a: null, label: 'Boş', tgt: t } : { a: 'search', i: t.i, label: 'Ara', need: 1.6, tgt: t };
+}
+function getCtx(me) {
+  if (!me || me.esc || me.gone) return null;
+  if (me.down) return { a: null, label: 'Yakalandın' };
+  if (me.hid >= 0) return { a: 'unhide', i: me.hid, label: 'Çık', instant: 1 };
+  const mate = G.players.find(p => p !== me && p.down && !p.esc && !p.gone && dist(p, me) < 1.3);
+  if (mate) return targetCtx(me, { kind: 'mate', id: mate.id });
+  const dc = targetCtx(me, { kind: 'door' }); if (dc) return dc;
+  let bi = -1, bd = 1.25;
+  for (let i = 0; i < SPOTS.length; i++) { const s = SPOTS[i], d = Math.hypot(me.x - (s.x + 0.5), me.y - (s.y + 0.5)); if (d < bd) { bd = d; bi = i; } }
+  return bi < 0 ? null : targetCtx(me, { kind: 'spot', i: bi });
+}
+function startCtx(me, c, auto) {
+  if (!c || !c.a || G.over) return;
+  if (c.tgt) { const pt = tgtPoint(c.tgt); me.dir = Math.atan2(pt.y - me.y, pt.x - me.x); }
+  me.emote = null;
+  if (c.instant) doAction(c.a, c.i);
+  else hold = { a: c.a, i: c.i, tgt: c.tgt, t: 0, need: c.need, auto };
+}
+function tapAt(cx, cy, run) {
+  const me = G.players[myId]; if (!me || G.over) return;
+  if (me.hid >= 0) { doAction('unhide', me.hid); return; }
+  if (!active(me)) return;
+  const w = screenToWorld(cx, cy), tx = Math.floor(w.x), ty = Math.floor(w.y);
+  lastTap = { t: run ? 0 : performance.now(), x: tx, y: ty };
+  const tgt = targetAt(w);
+  if (tgt) { const c = targetCtx(me, tgt); if (c) { walk = null; if (c.a) startCtx(me, c, true); else toast(c.label.replace('<br>', ' ')); return; } }
+  let goal;
+  if (!tgt) { if (solidAt(tx, ty, false)) return; goal = { x: tx, y: ty }; }
+  else if (tgt.kind === 'mate') { const p = G.players[tgt.id]; goal = { x: Math.floor(p.x), y: Math.floor(p.y) }; }
+  else if (tgt.kind === 'door') goal = G.doorOpen ? { x: DOOR.x, y: DOOR.y } : { x: DOOR.x, y: DOOR.y - 1 };
+  else { const a = adjFloor(SPOTS[tgt.i], me); if (!a) return; goal = { x: Math.floor(a.x), y: Math.floor(a.y) }; }
+  const path = bfs(Math.floor(me.x), Math.floor(me.y), goal.x, goal.y, false);
+  if (!path) return;
+  if (!path.length) path.push({ x: goal.x + 0.5, y: goal.y + 0.5 });
+  if (!tgt && !path.length) return;
+  if (!tgt) path[path.length - 1] = { x: Math.max(tx + 0.25, Math.min(tx + 0.75, w.x)), y: Math.max(ty + 0.3, Math.min(ty + 0.7, w.y + 0.4)) };
+  walk = { path, tgt, run, lx: me.x, ly: me.y, ts: performance.now() };
+  tapMark = { x: tx + 0.5, y: ty + 0.5, t: performance.now() };
+}
+function walkStep(me) {
+  const w = walk, now = performance.now(), P = w.path;
+  if (Math.hypot(me.x - w.lx, me.y - w.ly) > 0.03) { w.lx = me.x; w.ly = me.y; w.ts = now; } else if (now - w.ts > 900) { walk = null; return null; }
+  if (w.tgt) { const c = targetCtx(me, w.tgt); if (c && P.length <= 2) { walk = null; if (c.a) startCtx(me, c, true); return null; } }
+  for (let i = 0; i < 4 && P.length > 1 && walkLine(me.x, me.y, P[1].x, P[1].y, PR); i++) P.shift();
+  while (P.length && Math.hypot(P[0].x - me.x, P[0].y - me.y) < 0.12) P.shift();
+  if (!P.length) { walk = null; if (w.tgt) { const c = targetCtx(me, w.tgt); if (c && c.a) startCtx(me, c, true); } return null; }
+  const dx = P[0].x - me.x, dy = P[0].y - me.y, d = Math.hypot(dx, dy);
+  return [dx / d, dy / d];
+}
+
+/* ======================= YEREL OYUNCU ======================= */
+let stamina = 1, tired = false, hold = null, curCtx = null;
+function localControl(dt) {
+  const me = G.players[myId]; if (!me) return;
+  const c = getCtx(me);
+  if (actPressed && c && c.a && !G.over) { walk = null; startCtx(me, c, false); }
+  actPressed = false;
+  let v = keyVec(), src = 'key';
+  if (v) walk = null;
+  if (!v) { v = holdDir(me); src = 'hold'; }
+  if (!v && walk && !hold) { v = walkStep(me); src = 'walk'; }
+  if (hold) {
+    const c2 = targetCtx(me, hold.tgt);
+    if (!c2 || c2.a !== hold.a || (!hold.auto && !actDown) || (v && src !== 'walk')) hold = null;
+    else { hold.t += dt; if (hold.t >= hold.need) { doAction(hold.a, hold.i); hold = null; } }
+  }
+  curCtx = hold ? targetCtx(me, hold.tgt) : c;
+  me.srch = !!(hold && hold.a === 'search');
+  let [vx, vy] = v || [0, 0];
+  if (me.hid >= 0 || me.down || me.esc || me.gone || hold || G.over) { vx = vy = 0; walk = null; }
+  const mag = Math.hypot(vx, vy);
+  const runReq = keys.ShiftLeft || keys.ShiftRight || (src === 'hold' && ptr.run) || (src === 'walk' && walk && walk.run);
+  const wantRun = runReq && mag > 0.1 && !tired;
+  if (wantRun) { stamina -= dt / 3.2; if (stamina <= 0) { stamina = 0; tired = true; } }
+  else { stamina = Math.min(1, stamina + dt / (mag > 0.1 ? 6 : 4)); if (tired && stamina > 0.4) tired = false; }
+  me.run = wantRun;
+  if (mag > 0.1) {
+    if (me.emote) me.emote = null;
+    const spd = wantRun ? 4.4 : 2.9;
+    moveC(me, vx * spd * dt, vy * spd * dt, PR, false);
+    me.dir = lerpAng(me.dir, Math.atan2(vy, vx), dt * 12);
+  }
+  if (me.emote) { const E = EMO[me.emote.k]; if (!E || !active(me) || me.hid >= 0 || (E.dur && Date.now() - me.emote.t > E.dur)) me.emote = null; }
+}
+
+/* ======================= İFADELER (emote) ======================= */
+const EMO = {
+  wave: { e: '👋', n: 'El salla', dur: 2500, face: ['normal', 'grin'] },
+  come: { e: '👉', n: 'Buraya gel', dur: 2500, face: ['normal', 'grin'] },
+  shh: { e: '🤫', n: 'Sus!', dur: 2500, face: ['sharp', 'flat'] },
+  question: { e: '❓', n: 'Ne?', dur: 2500, face: ['normal', 'smirk'] },
+  scared: { e: '😱', n: 'Kork', dur: 2500, face: ['round', 'o'] },
+  love: { e: '❤️', n: 'Kalp', dur: 2500, face: ['happy', 'smile'] },
+  hug: { e: '🤗', n: 'Sarıl', dur: 3500, face: ['happy', 'smile'] },
+  sit: { e: '🪑', n: 'Otur', dur: 0, face: null },
+  laugh: { e: '😂', n: 'Gül', dur: 3000, loud: 5, face: ['happy', 'grin'] },
+  cry: { e: '😢', n: 'Ağla', dur: 3000, loud: 4, face: ['sleepy', 'sad'] },
+  angry: { e: '😡', n: 'Kız', dur: 2500, loud: 4, face: ['sharp', 'flat'] },
+  dance: { e: '💃', n: 'Dans', dur: 5000, loud: 6, face: ['happy', 'grin'] }
+};
+function buildEmoteMenu() {
+  const m = $('emoteMenu'); m.innerHTML = '';
+  const add = k => { const E = EMO[k], b = document.createElement('button'); if (E.loud) b.className = 'loud'; b.innerHTML = `<span>${E.e}</span>${E.n}${E.loud ? ' 🔊' : ''}`; b.onclick = e => { e.stopPropagation(); setEmote(k); }; m.appendChild(b); };
+  const h = t => { const d = document.createElement('div'); d.className = 'emoH'; d.textContent = t; m.appendChild(d); };
+  h('Sessiz'); Object.keys(EMO).filter(k => !EMO[k].loud).forEach(add);
+  h('🔊 Ses çıkarır — katil duyabilir!'); Object.keys(EMO).filter(k => EMO[k].loud).forEach(add);
+}
+function toggleEmotes() { $('emoteMenu').classList.toggle('hidden'); }
+function setEmote(k) {
+  $('emoteMenu').classList.add('hidden');
+  const me = G && G.players[myId]; if (!me || !active(me) || me.hid >= 0) return;
+  if (k === 'hug') {
+    const o = G.players.find(p => p !== me && active(p) && p.hid < 0 && dist(p, me) < 1.8);
+    if (!o) { toast('Sarılmak için arkadaşına yaklaş 🤗'); return; }
+    me.dir = Math.atan2(o.y - me.y, o.x - me.x);
+  }
+  if (k === 'sit') me.dir = Math.PI / 2;
+  hold = null; walk = null;
+  me.emote = { k, t: Date.now() };
+}
+function setRemoteEmote(p, k) { if (!k || !EMO[k]) p.emote = null; else if (!p.emote || p.emote.k !== k) p.emote = { k, t: Date.now() }; }
+$('emoteBtn').addEventListener('click', e => { e.stopPropagation(); audioInit(); toggleEmotes(); });
+buildEmoteMenu();
+
+/* ======================= SES ======================= */
+let AC = null, master = null, droneG = null, noiseBuf = null;
+function audioInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    droneG = AC.createGain(); droneG.gain.value = 0; droneG.connect(master);
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.connect(droneG);
+    for (const f of [55, 58.2, 82.4]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(); }
+  } catch (e) { AC = null; }
+}
+function env(node, vol, a, d) { const g = AC.createGain(), t = AC.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); node.connect(g); g.connect(master); return t + a + d + 0.05; }
+function osc(type, f0, f1, vol, a, d) { if (!AC) return; const o = AC.createOscillator(); o.type = type; const t = AC.currentTime; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + a + d); const end = env(o, vol, a, d); o.start(t); o.stop(end); }
+function noise(vol, a, d, fType, fFreq) { if (!AC) return; const s = AC.createBufferSource(); s.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = fType; f.frequency.value = fFreq; s.connect(f); const end = env(f, vol, a, d); s.start(); s.stop(end); }
+const sfx = {
+  thump: v => osc('sine', 70, 38, v, 0.01, 0.14),
+  heart: v => { sfx.thump(v); setTimeout(() => sfx.thump(v * 0.7), 170); },
+  step: v => noise(v, 0.005, 0.08, 'lowpass', 380),
+  chime: () => { osc('triangle', 880, 880, 0.25, 0.01, 0.2); setTimeout(() => osc('triangle', 1320, 1320, 0.22, 0.01, 0.35), 110); },
+  thud: () => osc('square', 120, 60, 0.12, 0.005, 0.12),
+  sting: () => { osc('sawtooth', 220, 110, 0.25, 0.02, 0.7); osc('sawtooth', 233, 117, 0.2, 0.02, 0.7); noise(0.15, 0.01, 0.4, 'highpass', 2000); },
+  creak: () => osc('sawtooth', 160, 90, 0.12, 0.05, 0.5),
+  scream: () => { osc('sawtooth', 900, 250, 0.22, 0.02, 0.6); noise(0.3, 0.01, 0.5, 'bandpass', 1200); },
+  door: () => { osc('sawtooth', 70, 50, 0.3, 0.05, 1.0); osc('triangle', 440, 660, 0.2, 0.05, 0.8); }
+};
+function vib(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
+let hbT = 0, stT = 0;
+function audioTick(dt) {
+  if (!AC || !G) return;
+  const v = viewer(), K = G.K, d = v ? dist(v, K) : 99;
+  const near = !G.over && d < 9;
+  hbT -= dt;
+  if (near && hbT <= 0) { const k = 1 - d / 9; sfx.heart(0.2 + 0.6 * k); hbT = 0.38 + (1 - k) * 0.9; if (d < 3.5) vib(25); }
+  stT -= dt;
+  if (K.moving && d < 13 && stT <= 0) { sfx.step(0.45 * (1 - d / 13)); stT = K.state === 'chase' ? 0.3 : 0.52; }
+  const target = (!G.over && K.state === 'chase' && d < 12) ? 0.1 : (!G.over && d < 7 ? 0.035 : 0.0);
+  droneG.gain.setTargetAtTime(target, AC.currentTime, 0.4);
+}
+
+/* ======================= ÇİZİM ======================= */
+const MT = 48; // harita ön-çizim pikseli / karo
+const mapC = document.createElement('canvas'), darkC = document.createElement('canvas'), dctx = darkC.getContext('2d');
+const hash = (x, y) => { let h = x * 374761393 + y * 668265263; h = (h ^ (h >> 13)) * 1274126177; return ((h ^ (h >> 16)) >>> 0) / 4294967296; };
+function buildMap() {
+  mapC.width = MW * MT; mapC.height = MH * MT;
+  const m = mapC.getContext('2d'), T = MT;
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const c = MAP[y][x]; if (c === '#') continue;
+    const ri = roomIdx(x, y), f = ri >= 0 ? ROOMS[ri][5] : 'wood2', px = x * T, py = y * T, h = hash(x, y);
+    if (f === 'wood' || f === 'wood2') {
+      const base = f === 'wood' ? [74, 52, 36] : [58, 42, 32];
+      for (let k = 0; k < 4; k++) {
+        const hh = hash(x * 4 + k, y * 7), v = (hh - 0.5) * 16;
+        m.fillStyle = `rgb(${base[0] + v},${base[1] + v * 0.8},${base[2] + v * 0.6})`; m.fillRect(px, py + k * T / 4, T, T / 4);
+        m.fillStyle = 'rgba(0,0,0,.35)'; m.fillRect(px, py + k * T / 4, T, 1);
+        m.fillRect(px + ((hh * T) | 0), py + k * T / 4, 1, T / 4);
+      }
+    } else if (f === 'tile' || f === 'tile2') {
+      const a = f === 'tile' ? ['#6b6f75', '#585c62'] : ['#5f6a66', '#4e5854'];
+      for (let k = 0; k < 4; k++) { m.fillStyle = a[((x * 2 + (k & 1)) + (y * 2 + (k >> 1))) & 1]; m.fillRect(px + (k & 1) * T / 2, py + (k >> 1) * T / 2, T / 2, T / 2); }
+      m.strokeStyle = 'rgba(0,0,0,.25)'; m.lineWidth = 1; m.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1);
+    } else if (f === 'carpet' || f === 'carpet2') {
+      m.fillStyle = f === 'carpet' ? '#3d2a40' : '#2c3a44'; m.fillRect(px, py, T, T);
+      for (let k = 0; k < 10; k++) { m.fillStyle = `rgba(255,255,255,${0.02 + hash(x * 13 + k, y * 17) * 0.03})`; m.fillRect(px + hash(x + k, y) * T, py + hash(x, y + k) * T, 2, 2); }
+    } else {
+      m.fillStyle = '#3e3e40'; m.fillRect(px, py, T, T);
+      for (let k = 0; k < 14; k++) { m.fillStyle = `rgba(0,0,0,${hash(x * 7 + k, y * 3) * 0.3})`; m.fillRect(px + hash(x + k * 3, y) * T, py + hash(x, y + k * 5) * T, 2, 2); }
+    }
+    if (h < 0.06 && c === '.') { m.fillStyle = 'rgba(90,0,0,.45)'; m.beginPath(); m.ellipse(px + T * 0.5, py + T * 0.5, T * 0.22, T * 0.14, h * 50, 0, 7); m.fill(); }
+  }
+  // duvarlar
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    if (MAP[y][x] !== '#') continue;
+    const px = x * T, py = y * T;
+    m.fillStyle = '#1d1820'; m.fillRect(px, py, T, T);
+    m.fillStyle = '#2a2330'; m.fillRect(px + 2, py + 2, T - 4, T - 4);
+    if (y + 1 < MH && MAP[y + 1][x] !== '#') { m.fillStyle = '#4a3c4a'; m.fillRect(px, py + T * 0.62, T, T * 0.38); m.fillStyle = '#5a4a58'; m.fillRect(px, py + T * 0.62, T, 3); m.fillStyle = 'rgba(0,0,0,.4)'; m.fillRect(px, py + T - 3, T, 3); }
+  }
+  // eşyalar
+  const isT = (x, y) => MAP[y] && MAP[y][x] === 'T';
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const c = MAP[y][x], px = x * T, py = y * T, ri = roomIdx(x, y), f = ri >= 0 ? ROOMS[ri][5] : '';
+    if (c === 'W') {
+      m.fillStyle = 'rgba(0,0,0,.4)'; m.fillRect(px + 4, py + 6, T - 6, T - 6);
+      m.fillStyle = '#5b3a22'; m.fillRect(px + 3, py + 2, T - 6, T - 6);
+      m.fillStyle = '#6e4a2e'; m.fillRect(px + 6, py + 5, T / 2 - 7, T - 12); m.fillRect(px + T / 2 + 1, py + 5, T / 2 - 7, T - 12);
+      m.fillStyle = '#2e1d10'; m.fillRect(px + T / 2 - 1, py + 4, 2, T - 10);
+      m.fillStyle = '#d4b06a'; m.fillRect(px + T / 2 - 5, py + T / 2 - 4, 3, 6); m.fillRect(px + T / 2 + 2, py + T / 2 - 4, 3, 6);
+    } else if (c === 'B') {
+      m.fillStyle = 'rgba(0,0,0,.4)'; m.fillRect(px + 4, py + 5, T - 4, T - 4);
+      m.fillStyle = '#5a3b2b'; m.fillRect(px + 2, py + 2, T - 4, T - 4);
+      m.fillStyle = '#7d86a8'; m.fillRect(px + 5, py + 14, T - 10, T - 18);
+      m.fillStyle = '#666f92'; m.fillRect(px + 5, py + 14, T - 10, 4);
+      m.fillStyle = '#ddd8cc'; m.fillRect(px + 8, py + 5, T - 16, 8);
+    } else if (c === 'C') {
+      const kitchen = f === 'tile' || f === 'tile2';
+      m.fillStyle = 'rgba(0,0,0,.4)'; m.fillRect(px + 5, py + 7, T - 8, T - 8);
+      m.fillStyle = kitchen ? '#8a8f96' : '#6a4a30'; m.fillRect(px + 4, py + 4, T - 8, T - 8);
+      m.fillStyle = kitchen ? '#a9aeb5' : '#7d5a3c'; m.fillRect(px + 4, py + 4, T - 8, 6);
+      m.fillStyle = 'rgba(0,0,0,.35)'; m.fillRect(px + 7, py + 18, T - 14, 1); m.fillRect(px + 7, py + 30, T - 14, 1);
+      m.fillStyle = '#d4b06a'; m.fillRect(px + T / 2 - 3, py + 22, 6, 3); m.fillRect(px + T / 2 - 3, py + 34, 6, 3);
+    } else if (c === 'T') {
+      const l = isT(x - 1, y) ? 0 : 4, r = isT(x + 1, y) ? 0 : 4, u = isT(x, y - 1) ? 0 : 4, d = isT(x, y + 1) ? 0 : 4;
+      m.fillStyle = 'rgba(0,0,0,.35)'; m.fillRect(px + l + 2, py + u + 4, T - l - r, T - u - d);
+      m.fillStyle = '#5a4030'; m.fillRect(px + l, py + u, T - l - r, T - u - d);
+      m.fillStyle = '#6b4d3a'; m.fillRect(px + l + 2, py + u + 2, T - l - r - 4, T - u - d - 4);
+    } else if (c === 'D') {
+      m.fillStyle = '#1d1820'; m.fillRect(px, py, T, T);
+      m.fillStyle = '#6b1d1d'; m.fillRect(px + 3, py + 2, T - 6, T - 4);
+      m.fillStyle = '#541414'; m.fillRect(px + 7, py + 6, T - 14, T - 12);
+      m.fillStyle = '#c9a14a'; for (let k = 0; k < 3; k++) m.fillRect(px + T - 13, py + 10 + k * 10, 5, 5);
+    }
+  }
+}
+let dpr = 1, ppt = 50, camX = 0, camY = 0;
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+  darkC.width = cv.width; darkC.height = cv.height;
+  ppt = Math.max(30, Math.min(90, Math.min(innerWidth, innerHeight) / 10.5));
+}
+addEventListener('resize', resize); resize(); buildMap();
+
+function viewer() {
+  if (!G) return null;
+  const me = G.players[myId];
+  if (me && me.esc) { const m = G.players.find(p => active(p)); if (m) return m; }
+  return me;
+}
+const R = new Map(); // çizim için yumuşatılmış konumlar
+function rpos(e, key, dt, smooth) {
+  let r = R.get(key);
+  if (!r || Math.hypot(r.x - e.x, r.y - e.y) > 3) { r = { x: e.x, y: e.y, dir: e.dir, anim: 0, mov: false, still: 0 }; R.set(key, r); }
+  const ox = r.x, oy = r.y;
+  if (smooth) { const k = Math.min(1, dt * 14); r.x += (e.x - r.x) * k; r.y += (e.y - r.y) * k; r.dir = lerpAng(r.dir, e.dir, k); }
+  else { r.x = e.x; r.y = e.y; r.dir = e.dir; }
+  const moved = Math.hypot(r.x - ox, r.y - oy);
+  r.anim += moved * 4.2;
+  if (moved > 0.004) { r.mov = true; r.still = 0; } else if ((r.still += dt) > 0.12) r.mov = false;
+  return r;
+}
+function lightAt(o, p, hidden) {
+  const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy); if (d < 0.05) return 1;
+  const a = Math.atan2(dy, dx), R = hidden ? 2.6 : 7;
+  const maxD = hidden ? 2.6 : 2.4 + 4.6 * Math.max(0, Math.min(1, (0.72 - Math.abs(angDiff(a, o.dir))) / 0.2));
+  if (d > maxD + 0.3 || castRay(o.x, o.y, a, maxD + 0.3) < d) return 0;
+  const t = d / R, mid = hidden ? 0.3 : 0.55, midA = hidden ? 0.55 : 0.92;
+  const lum = t < mid ? 1 - (1 - midA) * t / mid : midA * Math.max(0, (1 - t) / (1 - mid));
+  return Math.min(1, lum * 1.15) * Math.min(1, (maxD + 0.3 - d) / 0.5);
+}
+function lightPoly(ox, oy, dir, hidden) {
+  const pts = [], N = 180;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    let maxD;
+    if (hidden) maxD = 2.6;
+    else { const diff = Math.abs(angDiff(a, dir)); maxD = 2.4 + 4.6 * Math.max(0, Math.min(1, (0.72 - diff) / 0.2)); }
+    const d = castRay(ox, oy, a, maxD);
+    pts.push(ox + Math.cos(a) * d, oy + Math.sin(a) * d);
+  }
+  return pts;
+}
+const faceOf = a => { const c = Math.cos(a), s = Math.sin(a); return Math.abs(c) >= Math.abs(s) * 0.9 ? (c < 0 ? 1 : 2) : (s < 0 ? 3 : 0); };
+function emoLook(p, look) {
+  const em = p.emote && EMO[p.emote.k]; if (!em || !em.face) return look;
+  if (!p._el || p._el.k !== p.emote.k || p._el.base !== look) p._el = { k: p.emote.k, base: look, look: { ...look, es: em.face[0], ms: em.face[1] } };
+  return p._el.look;
+}
+function emoIcon(g, e, x, y, s = 0.5) { g.font = `${s}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, x, y); }
+function shadowAt(g, x, y, rx) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + 0.04, rx, rx * 0.38, 0, 0, 7); g.fill(); }
+// Yeşiltepe karakteri: 32×48 sprite, oyunda 1×1,5 karo
+function drawPlayer(g, p, rp, now) {
+  const x = rp.x, y = rp.y, look = emoLook(p, p.look || DEFAULT_LOOKS[0]);
+  if (p.down) {
+    shadowAt(g, x, y, 0.55);
+    g.save(); g.translate(x, y - 0.12); g.rotate(-Math.PI / 2); g.drawImage(charSpr({ ...look, es: 'sleepy', ms: 'sad' }, 0, 0), -0.75, -0.5, 1, 1.5); g.restore();
+    g.strokeStyle = '#c9a36a'; g.lineWidth = 0.06; g.beginPath();
+    for (const ox of [-0.25, 0.05, 0.35]) { g.moveTo(x + ox, y - 0.45); g.lineTo(x + ox + 0.08, y + 0.18); }
+    g.stroke();
+    const pulse = 0.55 + 0.08 * Math.sin(now / 150);
+    g.strokeStyle = p.col; g.lineWidth = 0.04; g.beginPath(); g.ellipse(x, y - 0.1, pulse * 1.2, pulse * 0.6, 0, 0, 7); g.stroke();
+    emoIcon(g, '🪢', x, y - 0.85 + Math.sin(now / 300) * 0.05, 0.45);
+    return;
+  }
+  const em = p.emote && EMO[p.emote.k] ? p.emote.k : null;
+  let face = faceOf(rp.dir), frame = rp.mov ? [0, 1, 0, 2][Math.floor(rp.anim) % 4] : 0, hop = 0, sx = 0;
+  if (em === 'dance') { face = [0, 2, 3, 1][Math.floor(now / 250) % 4]; hop = Math.abs(Math.sin(now / 125)) * 0.18; frame = Math.floor(now / 250) % 2 ? 1 : 2; }
+  else if (em === 'laugh') hop = Math.abs(Math.sin(now / 90)) * 0.08;
+  else if (em === 'angry' || em === 'scared') sx = Math.sin(now / 30) * 0.05;
+  else if (em === 'cry') hop = Math.abs(Math.sin(now / 400)) * 0.03;
+  shadowAt(g, x, y, 0.3);
+  const sp = charSpr(look, face, frame);
+  if (em === 'sit') { g.drawImage(sp, 0, 0, 32, 36, x - 0.5, y - 1.0, 1, 1.125); g.fillStyle = look.pants || '#3d5a8a'; g.fillRect(x - 0.25, y + 0.1, 0.5, 0.1); }
+  else g.drawImage(sp, x - 0.5 + sx, y - 1.25 - hop, 1, 1.5);
+  if (p.run && rp.mov && Math.floor(now / 90) % 2) { g.fillStyle = 'rgba(200,190,170,.35)'; g.fillRect(x - Math.cos(rp.dir) * 0.35 - 0.05, y - Math.sin(rp.dir) * 0.2, 0.1, 0.1); }
+  if (em === 'wave' || em === 'come') {
+    const side = face === 1 ? -1 : 1;
+    g.save(); g.translate(x + side * 0.38, y - 0.85); g.rotate(em === 'wave' ? Math.sin(now / 120) * 0.5 : side * 1.2);
+    g.fillStyle = '#2a1b12'; g.fillRect(-0.1, -0.45, 0.2, 0.45); g.fillStyle = look.skin || '#f3c391'; g.fillRect(-0.06, -0.41, 0.12, 0.38); g.restore();
+  }
+  if (em === 'cry') { g.fillStyle = '#7fc4ff'; const k = (now / 40) % 6 / 16; g.fillRect(x - 0.18, y - 0.9 + k, 0.06, 0.12); g.fillRect(x + 0.12, y - 0.9 + ((k + 0.18) % 0.37), 0.06, 0.12); }
+  if (em) {
+    const E = EMO[em], bob = Math.sin(now / 300) * 0.06;
+    if (em === 'love' || em === 'hug') { for (let i = 0; i < 3; i++) { const ph = (now / 1400 + i / 3) % 1; g.globalAlpha = Math.sin(ph * Math.PI); emoIcon(g, '❤️', x + Math.sin(ph * 6 + i * 2) * 0.3, y - 1.55 - ph * 0.8, 0.35); } g.globalAlpha = 1; }
+    else if (em === 'dance') emoIcon(g, '🎵', x + Math.sin(now / 300) * 0.35, y - 1.65 + bob, 0.45);
+    else if (em !== 'sit') emoIcon(g, E.e, x, y - 1.65 + bob, 0.5);
+  }
+}
+function drawKiller(g, K, rp, now) {
+  const S = 1.15, x = rp.x, y = rp.y, face = faceOf(rp.dir), frame = rp.mov ? [0, 1, 0, 2][Math.floor(rp.anim) % 4] : 0;
+  shadowAt(g, x, y, 0.4);
+  const sp = charSpr(KILLER_LOOK, face, frame);
+  // bıçak (arkadan bakınca gövdenin arkasında)
+  const knife = () => {
+    const side = face === 1 ? -1 : face === 2 ? 1 : (face === 0 ? 1 : -1), hx = x + side * 0.42 * S, hy = y - 0.62 * S;
+    g.save(); g.translate(hx, hy); g.rotate(face === 1 ? Math.PI * 0.85 : face === 2 ? Math.PI * 0.15 : Math.PI / 2 + side * 0.3);
+    g.fillStyle = '#2a1b12'; g.fillRect(-0.04, -0.06, 0.16, 0.12); g.fillStyle = '#d8dce4'; g.fillRect(0.12, -0.045, 0.34, 0.09); g.fillStyle = '#8a1010'; g.fillRect(0.3, -0.045, 0.1, 0.09); g.restore();
+  };
+  if (face === 3) knife();
+  g.drawImage(sp, x - 0.5 * S, y - 1.25 * S, S, 1.5 * S);
+  if (face !== 3) knife();
+}
+// katilin gözleri (karanlıkta parlar)
+function killerEyes(g, rp, a) {
+  const S = 1.15, face = faceOf(rp.dir); if (face === 3) return;
+  const top = rp.y - 1.25 * S, ey = top + (16 / 48) * 1.5 * S, L = rp.x - 0.5 * S;
+  const xs = face === 0 ? [11.5, 19.5] : face === 1 ? [10] : [22];
+  g.save(); g.shadowColor = '#ff0000'; g.shadowBlur = 12 * dpr; g.fillStyle = `rgba(255,30,30,${a})`;
+  g.beginPath(); for (const ex of xs) g.arc(L + (ex / 32) * S, ey, 0.05, 0, 7); g.fill(); g.restore();
+}
+let lastT = performance.now();
+function render(dt) {
+  const w = cv.width, h = cv.height, now = performance.now();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+  if (!G) return;
+  const S = ppt * dpr, me = G.players[myId], v = viewer();
+  // konum yumuşatma + yürüme animasyonu
+  const rpm = {};
+  for (const p of G.players) if (!p.esc && !p.gone) rpm[p.id] = rpos(p, 'p' + p.id, dt, p !== me);
+  const K = G.K, kr = rpos(K, 'K', dt, role === 'guest');
+  const vr = rpm[v.id] || v;
+  const tcx = vr.x - w / S / 2, tcy = vr.y - 0.5 - h / S / 2;
+  camX += (tcx - camX) * Math.min(1, dt * 10); camY += (tcy - camY) * Math.min(1, dt * 10);
+  if (Math.abs(tcx - camX) > 4 || Math.abs(tcy - camY) > 4) { camX = tcx; camY = tcy; }
+  ctx.imageSmoothingEnabled = true;
+  ctx.setTransform(S / MT, 0, 0, S / MT, -camX * S, -camY * S); ctx.drawImage(mapC, 0, 0);
+  ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
+  ctx.imageSmoothingEnabled = false;
+  for (const i of G.searched) { const s = SPOTS[i]; ctx.fillStyle = '#9a7650'; ctx.fillRect(s.x + 0.2, s.y + 0.78, 0.6, 0.2); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(s.x + 0.25, s.y + 0.8, 0.5, 0.12); }
+  if (G.doorOpen) {
+    const g = ctx.createLinearGradient(0, DOOR.y, 0, DOOR.y + 1); g.addColorStop(0, '#0d1a2e'); g.addColorStop(1, '#3a5a8a');
+    ctx.fillStyle = g; ctx.fillRect(DOOR.x + 0.06, DOOR.y, 0.88, 1);
+    ctx.fillStyle = '#6b1d1d'; ctx.fillRect(DOOR.x - 0.05, DOOR.y + 0.05, 0.14, 0.9);
+  }
+  if (tapMark && now - tapMark.t < 600) { const k = (now - tapMark.t) / 600; ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - k)})`; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.ellipse(tapMark.x, tapMark.y, 0.2 + k * 0.2, (0.2 + k * 0.2) * 0.5, 0, 0, 7); ctx.stroke(); }
+  // karanlık
+  dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.globalCompositeOperation = 'source-over';
+  dctx.fillStyle = 'rgba(2,2,6,0.965)'; dctx.fillRect(0, 0, w, h);
+  dctx.setTransform(S, 0, 0, S, -camX * S, -camY * S); dctx.globalCompositeOperation = 'destination-out';
+  const hidden = v.hid >= 0, pts = lightPoly(vr.x, vr.y, vr.dir, hidden);
+  const gr = dctx.createRadialGradient(vr.x, vr.y, 0, vr.x, vr.y, hidden ? 2.6 : 7);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(hidden ? 0.3 : 0.55, hidden ? 'rgba(0,0,0,.55)' : 'rgba(0,0,0,.92)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  dctx.fillStyle = gr; dctx.beginPath(); dctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) dctx.lineTo(pts[i], pts[i + 1]); dctx.closePath(); dctx.fill();
+  if (G.doorOpen) { dctx.fillStyle = 'rgba(0,0,0,.6)'; dctx.fillRect(DOOR.x, DOOR.y - 0.3, 1, 1.3); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkC, 0, 0);
+  ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
+  // karakterler karanlıktan sonra, ayaklarının olduğu yerin aydınlığıyla çizilir (boyları ışığın dışına taşsa da kesilmez)
+  const ents = [];
+  for (const p of G.players) {
+    const rp = rpm[p.id]; if (!rp || p.hid >= 0) continue;
+    const a = p === v ? 1 : lightAt(vr, rp, hidden); if (a > 0.02) ents.push({ y: rp.y, a, f: () => drawPlayer(ctx, p, rp, now) });
+  }
+  const ka = lightAt(vr, kr, hidden); if (ka > 0.02) ents.push({ y: kr.y, a: ka, f: () => drawKiller(ctx, K, kr, now) });
+  ents.sort((a, b) => a.y - b.y).forEach(e => { ctx.globalAlpha = e.a; e.f(); });
+  ctx.globalAlpha = 1;
+  const kd = dist(vr, kr);
+  if (kd < 6.5 && kd > 0.01 && los(vr.x, vr.y, kr.x, kr.y)) killerEyes(ctx, kr, 0.35 + 0.45 * (1 - kd / 6.5));
+  // arkadaşın adı ve ifadesi karanlıkta da görünür
+  for (const p of G.players) {
+    if (p === v || p.esc || p.gone) continue;
+    const rp = rpm[p.id]; if (!rp) continue;
+    ctx.globalAlpha = p.hid >= 0 ? 0.55 : 0.95;
+    ctx.font = 'bold 0.28px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const label = (p.down ? '🪢 ' : p.hid >= 0 ? '🫥 ' : '') + p.name, tw = ctx.measureText(label).width + 0.16, ty = rp.y - (p.down ? 1.15 : 1.5);
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(rp.x - tw / 2, ty - 0.17, tw, 0.34);
+    ctx.fillStyle = p.col; ctx.fillText(label, rp.x, ty);
+    if (p.emote && EMO[p.emote.k] && p.hid < 0) emoIcon(ctx, EMO[p.emote.k].e, rp.x + tw / 2 + 0.25, ty, 0.36);
+    ctx.globalAlpha = 1;
+  }
+  if (v.hid >= 0) { const s = SPOTS[v.hid]; ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 0.04; ctx.strokeRect(s.x + 0.08, s.y + 0.08, 0.84, 0.84); }
+  // dayanıklılık çubuğu (Yeşiltepe gibi karakterin altında)
+  if (v === me && active(me) && me.hid < 0 && stamina < 0.999) {
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(vr.x - 0.4, vr.y + 0.22, 0.8, 0.1);
+    ctx.fillStyle = tired ? '#ff5a5a' : '#6ab0ff'; ctx.fillRect(vr.x - 0.4, vr.y + 0.22, 0.8 * stamina, 0.1);
+  }
+  // eylem ilerlemesi
+  if (hold) { const pt = tgtPoint(hold.tgt); ctx.strokeStyle = '#ffcc33'; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(pt.x, pt.y - 0.2, 0.42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (hold.t / hold.need)); ctx.stroke(); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (G.keys >= NEED && v && !v.esc) {
+    const dx = DOOR.x + 0.5 - vr.x, dy = DOOR.y + 0.5 - vr.y;
+    if (Math.hypot(dx, dy) > 4) {
+      const a = Math.atan2(dy, dx), cx = w / 2 + Math.cos(a) * Math.min(w, h) * 0.38, cy = h / 2 + Math.sin(a) * Math.min(w, h) * 0.38;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.fillStyle = 'rgba(120,255,150,.85)';
+      const z = 14 * dpr; ctx.beginPath(); ctx.moveTo(z, 0); ctx.lineTo(-z * 0.6, -z * 0.7); ctx.lineTo(-z * 0.6, z * 0.7); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+  }
+  if (!G.over && kd < 7) {
+    const chasingMe = K.state === 'chase' && K.target === v.id;
+    const a = Math.min(0.75, (1 - kd / 7) * (chasingMe ? 0.9 : 0.55));
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);
+    g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, `rgba(140,0,0,${a})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }
+}
+
+/* ======================= HUD ======================= */
+let toastT = 0;
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2800); }
+let hudAcc = 0;
+function hudTick(dt) {
+  const act = $('act');
+  act.style.setProperty('--p', hold ? (hold.t / hold.need).toFixed(3) : 0);
+  hudAcc += dt; if (hudAcc < 0.1) return; hudAcc = 0;
+  const me = G.players[myId], v = viewer();
+  $('hKeys').textContent = `🔑 ${G.keys}/${NEED}`;
+  const ri = v ? roomIdx(v.x, v.y) : -1; $('hRoom').textContent = '📍 ' + (ri >= 0 ? ROOMS[ri][0] : 'Kapı Önü');
+  const mate = G.players.find(p => p !== me);
+  if (mate) { $('hMate').style.display = ''; $('hMate').innerHTML = `<span style="color:${mate.col}">●</span> ${mate.name}: ${mate.gone ? '📴 Düştü' : mate.esc ? '🌙 Kaçtı' : mate.down ? '🪢 Yakalandı' : mate.hid >= 0 ? '🫥 Saklanıyor' : '✅'}`; }
+  else $('hMate').style.display = 'none';
+  const c = curCtx;
+  $('actL').innerHTML = c ? c.label : '—';
+  act.classList.toggle('off', !c || !c.a);
+  let st = '';
+  if (me.esc) st = active(v) && v !== me ? `🌙 Kaçtın — ${v.name}'i izliyorsun` : '🌙 Kaçtın';
+  else if (me.down) st = '🪢 Bağlısın… arkadaşını bekle';
+  else if (me.hid >= 0) st = '🫥 Saklanıyorsun — sessiz ol…';
+  else if (G.K.state === 'chase' && G.K.target === myId) st = '🔪 KOVALIYOR!';
+  $('status').textContent = st;
+}
+
+/* ======================= EKRANLAR ======================= */
+function showScreen(id) {
+  for (const s of ['menu', 'lobby', 'end']) $(s).classList.toggle('hidden', s !== id);
+  $('hud').classList.toggle('hidden', id !== null);
+}
+function showLobby() {
+  showScreen('lobby');
+  $('lobbyHost').style.display = role === 'host' ? '' : 'none';
+  $('lobbyCode').textContent = roomCode;
+  $('bStart').style.display = role === 'host' ? '' : 'none';
+  updateLobby();
+}
+function updateLobby() {
+  if ($('lobby').classList.contains('hidden')) return;
+  const list = names.map((n, i) => `<span style="color:${COLORS[i]}">●</span> ${n}${i === 0 ? ' (oda sahibi)' : ''}`).join('<br>');
+  $('lobbyList').innerHTML = list + (role === 'host' && names.length < 2 ? '<br><span style="opacity:.6">Arkadaşın bekleniyor… (istersen tek başına da başlatabilirsin)</span>' : '') + (role === 'guest' ? '<br><span style="opacity:.6">Oda sahibinin başlatması bekleniyor…</span>' : '');
+  $('bStart').textContent = names.length >= 2 ? '▶ Başlat' : '▶ Tek Başına Başlat';
+}
+function hostStart() {
+  const n = (role === 'host' && conn && conn.open) ? 2 : 1;
+  const nm = n === 2 ? names : [myName], lk = n === 2 ? [myLook(0), looks[1] || DEFAULT_LOOKS[1]] : [myLook(0)];
+  G = newGame(n, nm, lk); G.keySpots = new Set(pickKeys());
+  send({ t: 'start', n, names: nm, looks: lk });
+  beginPlay();
+}
+function beginPlay() {
+  R.clear(); stamina = 1; tired = false; hold = null; walk = null; tapMark = null; running = true; hbT = 0; $("emoteMenu").classList.add("hidden");
+  const me = G.players[myId]; camX = me.x - 5; camY = me.y - 5;
+  showScreen(null);
+  try { if (matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
+  setTimeout(() => toast(`Kapı kilitli. Çekmeceleri ara, ${NEED} anahtarı bul. Sessiz ol…`), 400);
+}
+function showEnd(e) {
+  const me = G.players[myId], n = G.players.length, k = e.esc.length;
+  const allOut = k === n, iOut = e.esc.includes(myId);
+  $('endTitle').textContent = allOut ? 'KAÇTINIZ!' : iOut ? 'SEN KAÇTIN…' : k ? 'ARKADAŞIN KAÇTI…' : 'YAKALANDINIZ';
+  $('endTitle').style.color = allOut ? '#7dff9a' : k ? '#ffd27d' : '#ff4d4d';
+  $('endText').textContent = (allOut ? (n > 1 ? 'İkiniz de evden sağ çıktınız.' : 'Evden sağ çıktın.') : k ? `${n - k} kişi evde kaldı.` : 'Katil kimseyi bırakmadı.') + ` Süre: ${Math.floor(e.t / 60)}:${String(e.t % 60).padStart(2, '0')}`;
+  $('bAgain').style.display = role === 'guest' ? 'none' : '';
+  $('bAgain').textContent = '↻ Tekrar Oyna';
+  showScreen('end');
+  if (role === 'guest') $('endText').textContent += ' — Oda sahibi yeni oyunu başlatabilir.';
+}
+
+$('name').value = myName;
+$('name').addEventListener('input', () => { myName = $('name').value.trim().slice(0, 12) || 'Oyuncu'; localStorage.setItem('ke_name', myName); });
+$('bHost').onclick = () => { audioInit(); hostRoom(); };
+$('bJoin').onclick = () => { audioInit(); joinRoom($('joinCode').value); };
+$('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('bJoin').click(); });
+$('bSolo').onclick = () => { audioInit(); cleanupNet(); role = 'solo'; myId = 0; names = [myName]; hostStart(); };
+$('bStart').onclick = () => { audioInit(); hostStart(); };
+$('bLeave').onclick = () => { cleanupNet(); role = 'solo'; showScreen('menu'); $('menuMsg').textContent = ''; };
+$('bAgain').onclick = () => { audioInit(); if (role === 'host' && !(conn && conn.open)) role = 'host'; hostStart(); };
+$('bMenu').onclick = () => { running = false; G = null; cleanupNet(); role = 'solo'; showScreen('menu'); };
+
+/* ======================= DÖNGÜ ======================= */
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (G && running) {
+    G.t += dt;
+    localControl(dt);
+    if (role !== 'guest') hostUpdate(dt);
+    netTick(dt);
+    audioTick(dt);
+    hudTick(dt);
+  }
+  render(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

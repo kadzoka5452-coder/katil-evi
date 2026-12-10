@@ -13,7 +13,7 @@ function broadcast(o) { for (const id in conns) { const c = conns[id]; if (c && 
 function cleanupNet() {
   for (const id in conns) try { conns[id].close(); } catch (e) { }
   try { hostConn && hostConn.close(); } catch (e) { } try { peer && peer.destroy(); } catch (e) { }
-  conns = {}; hostConn = null; peer = null; roomCode = '';
+  conns = {}; hostConn = null; peer = null; roomCode = ''; stopVoice();
 }
 /* ---------- oda sahibi ---------- */
 function hostRoom() {
@@ -21,6 +21,7 @@ function hostRoom() {
   roomCode = genCode();
   $('menuMsg').textContent = 'Oda kuruluyor…';
   peer = new Peer(PFX + roomCode, { config: ICE, debug: 0 });
+  setupCalls(peer);
   peer.on('open', () => { $('menuMsg').textContent = ''; if (!running) enterGame(); toast(`🔗 Oda kodu: ${roomCode} — sol üstten paylaş`); });
   peer.on('error', e => {
     if (e.type === 'unavailable-id') { try { peer.destroy(); } catch (_) { } return hostRoom(); }
@@ -43,7 +44,7 @@ function onHostData(c, d) {
     for (let i = 1; i < 4; i++) if (!conns[i] && (!G.players[i] || G.players[i].gone)) { id = i; break; }
     if (id < 0) { c.send({ t: 'full' }); setTimeout(() => c.close(), 400); return; }
     c._pid = id; conns[id] = c;
-    const p = newPlayer(id, String(d.name || 'Dedektif').slice(0, 12), d.look && typeof d.look === 'object' ? d.look : DEFAULT_LOOKS[id]);
+    const p = newPlayer(id, String(d.name || 'Dedektif').slice(0, 12), d.look && typeof d.look === 'object' ? d.look : DEFAULT_LOOKS[id]); p.pk = typeof d.pk === 'string' ? d.pk : null;
     G.players[id] = p;
     c.send({ t: 'init', id, W: packFull() });
     hostEvent({ e: 'join', n: p.name });
@@ -54,6 +55,7 @@ function onHostData(c, d) {
     if (d.tp === p.tp && !p.down && p.hid < 0) { p.x = d.x; p.y = d.y; p.dir = d.d; }
     const ok = active(p) && p.hid < 0;
     p.run = !!d.r && ok; p.cr = !!d.c && ok; p.srch = !!d.s && ok; p.spd = +d.v || 0; p.hand = ITEMS[d.h] ? d.h : null;
+    p.fear = clamp(+d.f || 0, 0, 100); p.scentT = G.t + (+d.sc || 0); p.shoes = !!d.sh; p.tz = !!d.tz; p.talk = !!d.tk && ok;
     setRemoteEmote(p, ok ? d.e : 0);
   } else if (d.t === 'req') hostAct(id, d.a, d.d);
 }
@@ -66,10 +68,11 @@ function joinRoom(code) {
   $('menuMsg').textContent = 'Bağlanılıyor…';
   const fail = setTimeout(() => { if (!hostConn || !hostConn.open) { $('menuMsg').textContent = 'Bağlanamadı. Kod doğru mu? Arkadaşın odayı açık tutuyor mu?'; cleanupNet(); role = 'solo'; } }, 14000);
   peer = new Peer({ config: ICE, debug: 0 });
+  setupCalls(peer);
   peer.on('error', e => { clearTimeout(fail); if (!running) $('menuMsg').textContent = e.type === 'peer-unavailable' ? 'Bu kodla açık oda yok.' : 'Bağlantı hatası: ' + e.type; });
   peer.on('open', () => {
     hostConn = peer.connect(PFX + code, { reliable: true });
-    hostConn.on('open', () => { clearTimeout(fail); $('menuMsg').textContent = ''; hostConn.send({ t: 'hi', name: myName, look: myLook(1) }); });
+    hostConn.on('open', () => { clearTimeout(fail); $('menuMsg').textContent = ''; hostConn.send({ t: 'hi', name: myName, look: myLook(1), pk: peer.id }); });
     hostConn.on('data', onGuestData);
     hostConn.on('close', () => { if (role === 'guest') { cleanupNet(); role = 'solo'; G = null; showMenu(); $('menuMsg').textContent = '📴 Oda sahibiyle bağlantı koptu.'; } });
   });
@@ -81,22 +84,22 @@ function onGuestData(d) {
   else if (d.t === 's' && G) applyState(d);
 }
 /* ---------- paketleme ---------- */
-const KSN = ['patrol', 'chase', 'investigate', 'search', 'check', 'look', 'idle'];
+const KSN = ['patrol', 'chase', 'investigate', 'search', 'check', 'look', 'idle', 'bait'];
 const PST = ['lost', 'wait', 'follow', 'saved', 'dead', 'found'];
 function packCase(C) {
-  return { type: C.type, lair: C.lair, witness: C.witness, prepEnd: C.prepEnd, spd: C.spd, temps: C.temps.map(r2), blood: C.blood.map(b => [r2(b.x), r2(b.y), r2(b.r)]), persons: C.persons.map(p => ({ id: p.id, name: p.name, g: p.g, age: p.age, look: p.look, alive: p.alive, note: p.note, seen: p.seen, x: p.x, y: p.y, st: p.st })) };
+  return { type: C.type, lair: C.lair, witness: C.witness, prepEnd: C.prepEnd, spd: C.spd, temps: C.temps.map(r2), blood: C.blood.map(b => [r2(b.x), r2(b.y), r2(b.r)]), persons: C.persons.map(p => ({ id: p.id, name: p.name, g: p.g, age: p.age, look: p.look, alive: p.alive, note: p.note, seen: p.seen, x: p.x, y: p.y, st: p.st })), decor: C.decor, challenges: C.challenges, cls: C.cls };
 }
 function unpackCase(o) {
   return {
-    type: o.type, lair: o.lair, witness: o.witness, prepEnd: o.prepEnd, spd: o.spd, temps: o.temps, blood: o.blood.map(([x, y, r]) => ({ x, y, r })),
-    persons: o.persons.map(p => ({ ...p, dir: Math.PI / 2, follow: -1 })), K: { x: 0, y: 0, dir: 0, state: 'idle', moving: false, target: -1 }
+    type: o.type, lair: o.lair, decor: o.decor || [], challenges: o.challenges || [], cls: o.cls, witness: o.witness, prepEnd: o.prepEnd, spd: o.spd, temps: o.temps, blood: o.blood.map(([x, y, r]) => ({ x, y, r })),
+    persons: o.persons.map(p => ({ ...p, dir: Math.PI / 2, follow: -1 })), K: { x: 0, y: 0, dir: 0, state: 'idle', moving: false, target: -1, bride: -1 }
   };
 }
 function packFull() {
-  return { phase: G.phase, mapId: G.mapId, diff: G.diff, caseId: G.caseId, C: G.C ? packCase(G.C) : null, roster: G.players.map(p => p && { id: p.id, name: p.name, look: p.look, col: p.col }) };
+  return { phase: G.phase, mapId: G.mapId, diff: G.diff, caseId: G.caseId, C: G.C ? packCase(G.C) : null, roster: G.players.map(p => p && { id: p.id, name: p.name, look: p.look, col: p.col, pk: p.pk }) };
 }
 function unpackFull(W) {
-  const pl = W.roster.map((r, i) => { if (!r) return newPlayer(i, '?', DEFAULT_LOOKS[i]); const p = newPlayer(r.id, r.name, r.look); p.col = r.col; return p; });
+  const pl = W.roster.map((r, i) => { if (!r) return newPlayer(i, '?', DEFAULT_LOOKS[i]); const p = newPlayer(r.id, r.name, r.look); p.col = r.col; p.pk = r.pk; return p; });
   const g = newWorld(pl); g.phase = W.phase; g.mapId = W.mapId; g.diff = W.diff; g.caseId = W.caseId; if (W.C) g.C = unpackCase(W.C);
   return g;
 }
@@ -106,12 +109,12 @@ function packState() {
   const o = {
     t: 's', ph: G.phase, md: G.mapId, df: G.diff, ct: r2(G.caseT || 0), tt: r2(G.travelT || 0), hu: G.hunt ? 1 : 0, fl: G.flick ? 1 : 0, pw: G.power ? 1 : 0,
     L: Object.keys(G.lights).filter(k => G.lights[k]).map(Number), D: Object.keys(G.doors).filter(k => G.doors[k]).map(k => +k.slice(5)),
-    P: G.players.map(p => [p.scene === 'house' ? 1 : 0, r2(p.x), r2(p.y), r2(p.dir), p.hid, p.down ? 1 : 0, p.dead ? 1 : 0, p.run ? 1 : 0, p.cr ? 1 : 0, p.gone ? 1 : 0, p.emote ? p.emote.k : 0, p.hand || 0, r2(p.spd || 0), p.tp || 0, Math.ceil(p.downT || 0)])
+    P: G.players.map(p => [p.scene === 'house' ? 1 : 0, r2(p.x), r2(p.y), r2(p.dir), p.hid, p.down ? 1 : 0, p.dead ? 1 : 0, p.run ? 1 : 0, p.cr ? 1 : 0, p.gone ? 1 : 0, p.emote ? p.emote.k : 0, p.hand || 0, r2(p.spd || 0), p.tp || 0, Math.ceil(p.downT || 0), p.tz ? 1 : 0])
   };
-  if (G.C) { const K = G.C.K; o.K = [r2(K.x), r2(K.y), r2(K.dir), KSN.indexOf(K.state), K.moving ? 1 : 0, K.target]; o.Q = G.C.persons.map(p => [r2(p.x), r2(p.y), r2(p.dir), PST.indexOf(p.st), p.follow, p.alive ? 1 : 0]); o.cid = G.caseId; }
+  if (G.C) { const K = G.C.K; o.K = [r2(K.x), r2(K.y), r2(K.dir), KSN.indexOf(K.state), K.moving ? 1 : 0, K.target, K.bride]; o.Q = G.C.persons.map(p => [r2(p.x), r2(p.y), r2(p.dir), PST.indexOf(p.st), p.follow, p.alive ? 1 : 0]); o.cid = G.caseId; }
   if (slow) {
     o.S = [...G.searched]; o.E = [...G.evidence].join(''); o.BS = [...G.bloodSeen]; o.PH = [...G.photos]; o.R = G.report; o.res = G.result;
-    o.RO = G.players.map(p => p && [p.name, p.col]);
+    o.RO = G.players.map(p => p && [p.name, p.col, p.pk || 0]); o.PL = (G.placed || []).map(it => [it.id, it.k, it.x, it.y, r2(it.t ?? -1)]);
     if (netTickN % 10 === 0) o.F = G.fps;
   }
   if (G.evq.length) { o.ev = G.evq; G.evq = []; }
@@ -124,18 +127,19 @@ function applyState(d) {
   d.P.forEach((a, i) => {
     let p = G.players[i];
     if (!p) { p = G.players[i] = newPlayer(i, '…', DEFAULT_LOOKS[i]); }
-    const [sc, x, y, dir, hid, down, dead, run, cr, gone, em, hand, spd, tp, dT] = a, scene = sc ? 'house' : 'van';
+    const [sc, x, y, dir, hid, down, dead, run, cr, gone, em, hand, spd, tp, dT, tz] = a, scene = sc ? 'house' : 'van';
     if (i === myId) {
       if (tp > (p.tp || 0)) { p.x = x; p.y = y; p.scene = scene; p.tp = tp; walk = null; }
       p.hid = hid; p.down = !!down; p.dead = !!dead; p.downT = dT; if (p.down || p.hid >= 0) { p.emote = null; p.cr = false; }
-    } else { Object.assign(p, { scene, x, y, dir, hid, down: !!down, dead: !!dead, run: !!run, cr: !!cr, gone: !!gone, hand: hand || null, spd, tp, downT: dT }); setRemoteEmote(p, em); }
+    } else { Object.assign(p, { scene, x, y, dir, hid, down: !!down, dead: !!dead, run: !!run, cr: !!cr, gone: !!gone, hand: hand || null, spd, tp, downT: dT, tz: !!tz }); setRemoteEmote(p, em); }
   });
-  if (d.RO) d.RO.forEach((r, i) => { if (r && G.players[i]) { G.players[i].name = r[0]; G.players[i].col = r[1]; } });
+  if (d.RO) d.RO.forEach((r, i) => { if (r && G.players[i]) { G.players[i].name = r[0]; G.players[i].col = r[1]; G.players[i].pk = r[2] || null; } });
+  if (d.PL) G.placed = d.PL.map(([id, k, x, y, t]) => ({ id, k, x, y, t }));
   if (!d.K && G.C) G.C = null;
   if (G.C && d.K) {
     if (d.cid !== G.caseId) { /* yeni vaka bilgisi gelene kadar bekle */ }
     else {
-      const K = G.C.K; [K.x, K.y, K.dir] = d.K; K.state = KSN[d.K[3]] || 'patrol'; K.moving = !!d.K[4]; K.target = d.K[5];
+      const K = G.C.K; [K.x, K.y, K.dir] = d.K; K.state = KSN[d.K[3]] || 'patrol'; K.moving = !!d.K[4]; K.target = d.K[5]; K.bride = d.K[6] ?? -1;
       d.Q.forEach((q, i) => { const p = G.C.persons[i]; if (!p) return; [p.x, p.y, p.dir] = q; p.st = PST[q[3]]; p.follow = q[4]; p.alive = !!q[5]; });
     }
   }
@@ -150,6 +154,79 @@ function netTick(dt) {
     if (Object.keys(conns).length) broadcast(packState()); else G.evq = [];
   } else if (role === 'guest') {
     const me = G.players[myId];
-    send({ t: 'p', x: r2(me.x), y: r2(me.y), d: r2(me.dir), r: me.run ? 1 : 0, c: me.cr ? 1 : 0, s: me.srch ? 1 : 0, v: r2(me.spd || 0), h: me.hand || 0, e: me.emote ? me.emote.k : 0, tp: me.tp || 0 });
+    send({ t: 'p', x: r2(me.x), y: r2(me.y), d: r2(me.dir), r: me.run ? 1 : 0, c: me.cr ? 1 : 0, s: me.srch ? 1 : 0, v: r2(me.spd || 0), h: me.hand || 0, e: me.emote ? me.emote.k : 0, tp: me.tp || 0, f: Math.round(fear), sc: Math.ceil(scentT), sh: me.shoes ? 1 : 0, tz: me.tz ? 1 : 0, tk: micTalking ? 1 : 0 });
   } else G.evq = [];
+}
+
+/* =========================================================
+   SESLİ SOHBET: her oyuncu diğerlerini arar (PeerJS medya),
+   ses yakınlığa göre ayarlanır; telsiz uzaktan net duyurur.
+   ========================================================= */
+let micStream = null, micTalking = false, micAn = null, pttDown = false, voices = {}, called = {};
+const peerIdOf = i => i === 0 ? PFX + roomCode : (G && G.players[i] && G.players[i].pk);
+function setupCalls(pr) {
+  pr.on('call', call => {
+    const pid = call.metadata && typeof call.metadata.pid === 'number' ? call.metadata.pid : -1;
+    try { call.answer(micStream || undefined); } catch (e) { return; }
+    hookCall(call, pid);
+  });
+}
+function hookCall(call, pid) {
+  call.on('stream', st => attachVoice(pid, st, call));
+  call.on('close', () => { if (voices[pid] && voices[pid].call === call) detachVoice(pid); });
+  call.on('error', () => { });
+}
+function attachVoice(pid, st, call) {
+  if (pid < 0 || voices[pid] || !st.getAudioTracks().length) return;
+  audioInit(); if (!AC) return;
+  const el = new Audio(); el.srcObject = st; el.muted = true; el.play().catch(() => { }); // Chrome: akış çalışsın diye
+  const src = AC.createMediaStreamSource(st), filt = AC.createBiquadFilter(), gain = AC.createGain();
+  filt.type = 'lowpass'; filt.frequency.value = 8000; gain.gain.value = 0;
+  src.connect(filt); filt.connect(gain); gain.connect(master);
+  voices[pid] = { call, el, src, filt, gain };
+}
+function detachVoice(pid) { const v = voices[pid]; if (!v) return; try { v.gain.disconnect(); v.el.srcObject = null; } catch (e) { } delete voices[pid]; }
+async function setMic(on) {
+  if (on && role === 'solo') return;
+  if (!on) { if (micStream) micStream.getTracks().forEach(t => t.stop()); micStream = null; micAn = null; micTalking = false; called = {}; updateMicUI(); return; }
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    audioInit();
+    if (AC) { micAn = AC.createAnalyser(); micAn.fftSize = 512; AC.createMediaStreamSource(micStream).connect(micAn); }
+    called = {}; toast('🎙️ Mikrofon açık. Yakınındakiler seni duyar.');
+  } catch (e) { SET.mic = false; saveSet(); toast('🎙️ Mikrofon izni verilmedi.'); }
+  updateMicUI();
+}
+function stopVoice() { for (const k in voices) { try { voices[k].call.close(); } catch (e) { } detachVoice(k); } called = {}; }
+function updateMicUI() {
+  const b = $('micBtn'); if (!b) return;
+  b.classList.toggle('hidden', !micStream); b.classList.toggle('on', !!micStream && (!SET.ptt || pttDown));
+  if (micStream) micStream.getAudioTracks().forEach(t => t.enabled = !SET.ptt || pttDown);
+  b.textContent = SET.ptt ? (pttDown ? '🎙️ Konuş…' : '🎙️ Bas-konuş') : '🎙️';
+}
+bindHold($('micBtn'), () => { if (SET.ptt) { pttDown = true; updateMicUI(); } else { SET.ptt = false; const t = micStream && micStream.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; $('micBtn').classList.toggle('on', t.enabled); toast(t.enabled ? '🎙️ Açık' : '🔇 Sessiz'); } } }, () => { if (SET.ptt) { pttDown = false; updateMicUI(); } });
+addEventListener('keydown', e => { if (e.code === 'KeyV' && SET.ptt && micStream && !e.repeat && e.target.tagName !== 'INPUT') { pttDown = true; updateMicUI(); } });
+addEventListener('keyup', e => { if (e.code === 'KeyV' && SET.ptt) { pttDown = false; updateMicUI(); } });
+const micBuf = new Uint8Array(512);
+function voiceTick() {
+  if (!G || !peer) return;
+  const me = G.players[myId];
+  // mikrofon açıkken henüz aranmamış oyuncuları ara
+  if (micStream) for (const p of G.players) {
+    if (!p || p.id === myId || p.gone || called[p.id]) continue;
+    const pk = peerIdOf(p.id); if (!pk) continue;
+    called[p.id] = 1;
+    try { const c = peer.call(pk, micStream, { metadata: { pid: myId } }); if (c) hookCall(c, p.id); } catch (e) { }
+  }
+  if (micAn) { micAn.getByteTimeDomainData(micBuf); let sum = 0; for (let i = 0; i < micBuf.length; i++) { const v = (micBuf[i] - 128) / 128; sum += v * v; } const on = micStream.getAudioTracks()[0]; micTalking = Math.sqrt(sum / micBuf.length) > 0.04 && on && on.enabled; $('micBtn').classList.toggle('talk', micTalking); }
+  else micTalking = false;
+  for (const k in voices) {
+    const v = voices[k], p = G.players[k];
+    let vol = 0, lp = 8000;
+    if (p && !p.gone && !(p.dead && !me.dead)) {
+      if (p.tz && me.tz) { vol = 0.9; lp = 2600; }
+      else if (p.scene === me.scene) { const d = dist(p, me); vol = clamp(1 - d / 14, 0, 1); if (p.scene === 'house' && !los(SC.house, me.x, me.y, p.x, p.y)) { vol *= 0.6; lp = 650; } }
+    }
+    v.gain.gain.setTargetAtTime(vol * SET.vvol, AC.currentTime, 0.1); v.filt.frequency.setTargetAtTime(lp, AC.currentTime, 0.1);
+  }
 }

@@ -1,7 +1,8 @@
 'use strict';
 /* =========================================================
    OYUN MANTIĞI (oda sahibinde çalışır): şüpheli yapay zekâsı,
-   eylemler, kanıtlar, kayıp kişiler, vaka akışı, ödül.
+   eylemler, kanıtlar, tuzak ve ritüeller, kayıp kişiler,
+   vaka akışı, yan görevler, ödül.
    ========================================================= */
 const PR = 0.3, KR = 0.36;
 const DEFAULT_LOOKS = [
@@ -13,6 +14,7 @@ const DEFAULT_LOOKS = [
 const HS = () => SC.house;
 const sus = () => G && G.C ? SUSPECTS[G.C.type] : null;
 const hasEv = k => !!(G && G.C && SUSPECTS[G.C.type].ev.includes(k));
+const isGhost = () => sus() && sus().cls === 'g';
 
 function hostEvent(e) { G.evq.push(e); handleEvent(e); }
 function addNoise(x, y, r) { G.noises.push({ x, y, r }); }
@@ -20,13 +22,15 @@ function addEv(k, by) {
   if (!hasEv(k) || G.evidence.has(k)) return false;
   G.evidence.add(k); hostEvent({ e: 'ev', k, by }); return true;
 }
+const housePlayers = () => G.players.filter(p => active(p) && p.scene === 'house');
 
 /* ---------------- ŞÜPHELİ ---------------- */
 function lowAt(s, x, y) { const tx = Math.floor(x), ty = Math.floor(y); return inB(s, tx, ty) && !!s.low[ty * s.w + tx]; }
 function kSees(K, p) {
-  if (p.scene !== 'house' || !active(p) || p.hid >= 0 || p.dead) return false;
+  if (p.scene !== 'house' || !active(p) || p.hid >= 0) return false;
+  if (G.C.type === 'gelin' && K.bride !== p.id) return false;
   const s = HS(), d = dist(K, p);
-  let range = 8.5;
+  let range = 8.5 * (1 + (1 - (p.fear ?? 100) / 100) * 0.3);
   if (p.cr) { range = 5; if (lowAt(s, p.x, p.y)) range = 1.5; else if (coverBetween(s, K.x, K.y, p.x, p.y)) range = 2.4; }
   if (d > range) return false;
   const diff = Math.abs(angDiff(Math.atan2(p.y - K.y, p.x - K.x), K.dir));
@@ -36,14 +40,15 @@ function kSees(K, p) {
 function kFloors() { const s = HS(); return s._kf || (s._kf = s.floors.filter(f => f.y < 25 && f.y > 2 && f.x > 4 && f.x < 41)); }
 function pickPatrol(far) {
   const K = G.C.K, s = HS(), F = kFloors();
-  const alive = G.players.filter(p => active(p) && p.scene === 'house' && !p.dead);
-  if (!far && G.hunt && alive.length && Math.random() < 0.35) {
-    const p = pick(alive), near = F.filter(f => Math.abs(f.x - p.x) < 6 && Math.abs(f.y - p.y) < 6);
+  const alive = housePlayers();
+  if (!far && G.hunt && alive.length && Math.random() < 0.4) {
+    alive.sort((a, b) => (a.fear ?? 100) - (b.fear ?? 100)); // korkan oyuncu daha çok hedeflenir
+    const p = Math.random() < 0.65 ? alive[0] : pick(alive), near = F.filter(f => Math.abs(f.x - p.x) < 6 && Math.abs(f.y - p.y) < 6);
     if (near.length) { const f = pick(near); return { x: f.x + 0.5, y: f.y + 0.5 }; }
   }
   for (let i = 0; i < 40; i++) {
     const f = pick(F), g = { x: f.x + 0.5, y: f.y + 0.5 };
-    if (!isIndoor(s, g.x, g.y) && Math.random() < 0.7) continue; // çoğunlukla ev içinde dolaşır
+    if (!isIndoor(s, g.x, g.y) && Math.random() < 0.7) continue;
     if (dist(g, K) > (far ? 10 : 5)) return g;
   }
   const f = pick(F); return { x: f.x + 0.5, y: f.y + 0.5 };
@@ -52,9 +57,17 @@ function randomNear(c, r) {
   const F = kFloors(), near = F.filter(f => Math.abs(f.x + 0.5 - c.x) < r && Math.abs(f.y + 0.5 - c.y) < r);
   const f = near.length ? pick(near) : pick(F); return { x: f.x + 0.5, y: f.y + 0.5 };
 }
+// ruhları durduran tuz / mum
+function ritualBlock(x0, y0, x1, y1) {
+  for (const it of G.placed) {
+    const r = it.k === 'tuz' ? 0.75 : it.k === 'mum' ? 3 : 0; if (!r) continue;
+    const d1 = Math.hypot(x1 - it.x, y1 - it.y); if (d1 < r && d1 < Math.hypot(x0 - it.x, y0 - it.y)) return it;
+  }
+  return null;
+}
 function kGo(K, goal, spd, dt) {
   if (!goal) { K.moving = false; return; }
-  const s = HS(), S = sus(), ghost = S.walls, mode = ghost ? 'g' : 'k', cmode = ghost ? 'g' : 'kc';
+  const s = HS(), S = sus(), ghost = !!S.walls, mode = ghost ? 'g' : 'k', cmode = ghost ? 'g' : 'kc';
   if (K.doorWait > 0) { K.doorWait -= dt; K.moving = false; if (K.doorWait <= 0 && K.doorK >= 0) { G.doors['house' + K.doorK] = true; hostEvent({ e: 'kdoor', i: K.doorK }); } return; }
   let tx = goal.x, ty = goal.y;
   if (!walkLine(s, K.x, K.y, goal.x, goal.y, KR, cmode)) {
@@ -69,14 +82,18 @@ function kGo(K, goal, spd, dt) {
   }
   const dx = tx - K.x, dy = ty - K.y, d = Math.hypot(dx, dy);
   if (d < 0.02) { K.moving = false; return; }
-  // önündeki kapı kapalıysa durup açar
   if (!ghost) {
     const ax = Math.floor(K.x + dx / d * 0.7), ay = Math.floor(K.y + dy / d * 0.7);
     if (inB(s, ax, ay)) { const di = s.door[ay * s.w + ax]; if (di >= 0 && !doorOpen(s, di)) { K.doorWait = S.doorT + 0.15; K.doorK = di; K.moving = false; return; } }
   }
   const want = Math.atan2(dy, dx);
   if (S.turnSlow) spd *= 1 - 0.45 * Math.min(1, Math.abs(angDiff(want, K.dir)) / 1.4);
+  spd *= K.slow;
   const step = Math.min(d, spd * dt), ox = K.x, oy = K.y;
+  if (ghost) {
+    const blk = ritualBlock(K.x, K.y, K.x + dx / d * step * 3, K.y + dy / d * step * 3);
+    if (blk) { K.moving = false; K.stuck += dt; if (!blk.hitT || G.t - blk.hitT > 4) { blk.hitT = G.t; hostEvent({ e: 'blocked', k: blk.k, x: blk.x, y: blk.y }); } if (K.state === 'chase' || K.stuck > 1) { K.state = 'look'; K.timer = 1.5; K.goal = null; K.path = null; K.stuck = 0; } return; }
+  }
   moveC(s, K, dx / d * step, dy / d * step, KR, cmode);
   K.dir = lerpAng(K.dir, want, dt * (S.turnSlow ? 5 : 8));
   const moved = Math.hypot(K.x - ox, K.y - oy);
@@ -85,8 +102,69 @@ function kGo(K, goal, spd, dt) {
   if (moved < step * 0.3) { K.stuck += dt; if (K.stuck > 0.6) K.path = null; if (K.stuck > 2) { K.stuck = 0; if (K.state !== 'chase') { K.goal = null; K.state = 'patrol'; } } }
   else K.stuck = 0;
 }
+// oyuncunun feneri şüpheliye doğrudan tutuluyor mu
+function litBy(K, R) { return housePlayers().some(p => p.hid < 0 && dist(p, K) < R && Math.abs(angDiff(Math.atan2(K.y - p.y, K.x - p.x), p.dir)) < 0.45 && los(HS(), p.x, p.y, K.x, K.y)); }
+function kSpecial(dt) {
+  const C = G.C, K = C.K, s = HS(), type = C.type, hunt = G.hunt;
+  K.slow = 1; K.flashCD = Math.max(0, K.flashCD - dt);
+  // ipucu olayları (sessiz evrede davranış ipuçları)
+  K.clueT -= dt;
+  if (K.clueT <= 0) { K.clueT = 16 + Math.random() * 14; hostEvent({ e: 'clue', k: type, x: r2(K.x), y: r2(K.y) }); if (type === 'karanlik') { G.flickT = 1.2; } }
+  if (G.flickT > 0) { G.flickT -= dt; G.flick = Math.random() < 0.5; }
+  if (type === 'karanlik') {
+    if (ambientAt(s, K.x, K.y) < 0.3) K.slow = 1.3;
+    if (litBy(K, 4)) K.slow = 0.45;
+    const ri = roomAt(s, K.x, K.y);
+    if (hunt && ri >= 0 && G.lights[ri] && Math.random() < dt * 0.5) { G.lights[ri] = false; hostEvent({ e: 'light', r: ri, on: 0, k: 1 }); }
+  }
+  if (type === 'kuklaci' && hunt && K.state === 'chase' && K.flashCD <= 0 && litBy(K, 3)) { K.stun = 1.2; K.flashCD = 7; hostEvent({ e: 'blind', x: r2(K.x), y: r2(K.y) }); }
+  if (type === 'dehliz') {
+    if (!isIndoor(s, K.x, K.y)) K.slow = 0.7;
+    if (K.state !== 'chase') { K.ventT -= dt; if (K.ventT <= 0) { K.ventT = 20 + Math.random() * 15; const ri = roomAt(s, K.x, K.y), rooms = s.ROOMS.map((r, i) => i).filter(i => i !== ri), r = s.ROOMS[pick(rooms)]; const F = kFloors().filter(f => f.x >= r.x0 && f.x <= r.x1 && f.y >= r.y0 && f.y <= r.y1); if (F.length) { hostEvent({ e: 'vent', x: r2(K.x), y: r2(K.y) }); const f = pick(F); K.x = f.x + 0.5; K.y = f.y + 0.5; K.path = null; K.goal = null; } } }
+  }
+  if (type === 'gurultucu' && hunt) {
+    K.throwT -= dt;
+    if (K.throwT <= 0) {
+      K.throwT = 4 + Math.random() * 3;
+      const t = housePlayers().filter(p => p.hid < 0 && dist(p, K) < 6 && los(s, K.x, K.y, p.x, p.y)).sort((a, b) => dist(a, K) - dist(b, K))[0];
+      if (t) { hostEvent({ e: 'throw', id: t.id, x: r2(K.x), y: r2(K.y) }); addNoise(K.x, K.y, 6); }
+    }
+  }
+  if (type === 'acgozlu' && hunt && K.state === 'patrol') {
+    K.hc -= dt * 0.5;
+    const h = G.players.find(p => p.hid >= 0 && active(p) && p.scene === 'house' && !(p.scentT > G.t) && objRectDist(s.O[p.hid], K.x, K.y) < 4.5);
+    if (h && Math.random() < dt * 0.5) { K.state = 'check'; K.checkSpot = h.hid; K.goal = null; K.timer = -1; hostEvent({ e: 'sniff', x: r2(K.x), y: r2(K.y) }); }
+  }
+}
+// yere konan tuzak ve ritüel eşyaları
+function placedUpdate(dt) {
+  const C = G.C, K = C.K, S = sus(), cls = S.cls;
+  for (let i = G.placed.length - 1; i >= 0; i--) {
+    const it = G.placed[i], d = dist(K, it), rm = () => G.placed.splice(i, 1);
+    if (it.t !== undefined) it.t -= dt;
+    switch (it.k) {
+      case 'kapan': if (cls !== 'g' && d < 0.55 && K.stun <= 0) { K.stun = C.type === 'takipci' ? 12 : 6; K.state = 'patrol'; K.goal = null; G.trapHit = true; hostEvent({ e: 'trapped', x: it.x, y: it.y }); rm(); } break;
+      case 'et':
+        if (it.t <= 0) { rm(); break; }
+        if (cls === 'm' && K.state !== 'chase' && d < 12) { K.state = 'bait'; K.goal = { x: it.x, y: it.y }; K.bait = it.id; }
+        if (cls === 'm' && d < 0.6) { K.stun = 5; K.state = 'patrol'; K.goal = null; G.trapHit = true; hostEvent({ e: 'eat', x: it.x, y: it.y }); rm(); }
+        break;
+      case 'alarm':
+        if (it.t < 8 && !it.rang) { it.rang = 1; hostEvent({ e: 'alarm', x: it.x, y: it.y }); }
+        if (it.t < 8) { it.nt = (it.nt || 0) - dt; if (it.nt <= 0) { it.nt = 0.5; addNoise(it.x, it.y, C.type === 'dehliz' ? 22 : 12); } }
+        if (it.t <= 0) rm();
+        break;
+      case 'tel': it.cd = (it.cd || 0) - dt; if (d < 0.7 && it.cd <= 0) { it.cd = 6; hostEvent({ e: 'wire', x: it.x, y: it.y }); } break;
+      case 'ktel': { const p = housePlayers().find(p => dist(p, it) < 0.5); if (p) { addNoise(it.x, it.y, 10); hostEvent({ e: 'ktel', id: p.id, x: it.x, y: it.y }); rm(); } break; }
+      case 'mum': if (it.t <= 0) rm(); break;
+      case 'muhur': if (cls === 'g' && d < 0.8) { K.stun = 8; K.state = 'patrol'; K.goal = null; G.trapHit = true; hostEvent({ e: 'sealed', x: it.x, y: it.y }); rm(); } break;
+    }
+  }
+}
 function kUpdate(dt) {
   const C = G.C, K = C.K, P = G.players, S = sus(), s = HS(), sp = S.speed, m = C.spd;
+  kSpecial(dt);
+  placedUpdate(dt);
   if (K.stun > 0) { K.stun -= dt; K.moving = false; G.noises.length = 0; return; }
   const hunt = G.hunt;
   let best = null, bd = 1e9;
@@ -94,7 +172,7 @@ function kUpdate(dt) {
   if (best) {
     if (K.state !== 'chase' || K.target !== best.id) hostEvent({ e: 'spot', id: best.id });
     K.state = 'chase'; K.target = best.id; K.lastSeen = { x: best.x, y: best.y }; K.seenT = G.t;
-  } else if (hunt && K.state !== 'chase' && K.state !== 'check') {
+  } else if (hunt && K.state !== 'chase' && K.state !== 'check' && K.state !== 'bait') {
     for (const n of G.noises) if (dist(K, n) < n.r) { K.state = 'investigate'; K.goal = { x: n.x, y: n.y }; K.path = null; }
   }
   G.noises.length = 0;
@@ -105,6 +183,9 @@ function kUpdate(dt) {
       if (!best && dist(K, goal) < 0.5) { K.state = 'search'; K.timer = 7; K.goal = null; break; }
       kGo(K, goal, sp.chase * m, dt); break;
     }
+    case 'bait':
+      if (!G.placed.some(it => it.id === K.bait)) { K.state = 'patrol'; K.goal = null; break; }
+      kGo(K, K.goal, sp.chase * 0.85 * m, dt); break;
     case 'investigate':
       kGo(K, K.goal, sp.inv * m, dt);
       if (dist(K, K.goal) < 0.6 || K.stuck > 1.5) { K.state = 'look'; K.timer = 1.8; }
@@ -147,15 +228,14 @@ function kUpdate(dt) {
       }
     }
   }
-  // ruh: ışıkları titretir, arada sigortayı attırır
-  G.flick = false;
-  if (G.C.type === 'fisilti') {
+  G.flick = G.flickT > 0 ? G.flick : false;
+  if (C.type === 'fisilti') {
     const ri = roomAt(s, K.x, K.y);
     if (ri >= 0 && G.lights[ri] && G.power && Math.random() < (hunt ? 0.5 : 0.08)) G.flick = true;
     if (hunt && G.power && Math.random() < dt / 45) { G.power = false; hostEvent({ e: 'power', on: 0, k: 1 }); }
   }
   if (!hunt) return;
-  for (const p of P) if (active(p) && !p.dead && p.scene === 'house' && p.hid < 0 && dist(K, p) < 0.62) catchPlayer(p, 'caught');
+  for (const p of P) if (active(p) && p.scene === 'house' && p.hid < 0 && dist(K, p) < 0.62 && (C.type !== 'gelin' || K.bride === p.id)) catchPlayer(p, 'caught');
   for (const ps of C.persons) if (ps.alive && ps.st === 'follow' && dist(K, ps) < 0.62) { ps.alive = false; ps.st = 'dead'; ps.follow = -1; hostEvent({ e: 'pkill', i: ps.id }); K.stun = 1.2; }
 }
 function catchPlayer(p, how) {
@@ -164,6 +244,12 @@ function catchPlayer(p, how) {
   hostEvent({ e: 'down', id: p.id, how });
   for (const ps of G.C.persons) if (ps.follow === p.id) { ps.follow = -1; ps.st = 'wait'; }
   K.stun = 2; K.state = 'patrol'; K.goal = pickPatrol(true); K.path = null; K.target = -1;
+  if (G.C.type === 'gelin') pickBride();
+}
+function pickBride() {
+  const K = G.C.K, c = housePlayers().filter(p => p.hid < 0 || true).sort((a, b) => (a.fear ?? 100) - (b.fear ?? 100));
+  K.bride = c.length ? c[0].id : -1;
+  if (K.bride >= 0) hostEvent({ e: 'bride', id: K.bride });
 }
 
 /* ---------------- KAYIP KİŞİLER ---------------- */
@@ -173,7 +259,7 @@ function personsUpdate(dt) {
   for (const ps of G.C.persons) {
     if (ps.st !== 'follow') continue;
     const L = G.players[ps.follow];
-    if (!L || !active(L) || L.dead) { ps.st = 'wait'; ps.follow = -1; continue; }
+    if (!L || !active(L)) { ps.st = 'wait'; ps.follow = -1; continue; }
     if (L.scene !== 'house') { if (dist(ps, VAN_DOOR) < 5) savePerson(ps, L.id); else { ps.st = 'wait'; ps.follow = -1; } continue; }
     if (dist(ps, VAN_DOOR) < 1.3) { savePerson(ps, L.id); continue; }
     const d = dist(ps, L);
@@ -197,12 +283,13 @@ function hostAct(pid, a, d) {
   const p = G.players[pid]; if (!p) return;
   d = d || {};
   const s = SC[p.scene], C = G.C;
-  const canAct = active(p) && !p.dead;
+  const canAct = active(p);
   switch (a) {
     case 'door': {
       if (!canAct || p.scene !== 'house') return;
       const o = s.O[d.i]; if (!o || o.t !== 'door') return;
       const key = 'house' + d.i, open = !G.doors[key];
+      if (open && G.hunt && (o.front || o.back)) { hostEvent({ e: 'toast', to: pid, t: '🔒 Kapı kilitlendi! Av bitene kadar açılmaz.' }); return; }
       if (!open && (G.players.some(q => q.scene === 'house' && Math.floor(q.x) === o.x && Math.floor(q.y) === o.y) || (C && Math.floor(C.K.x) === o.x && Math.floor(C.K.y) === o.y))) return;
       G.doors[key] = open; addNoise(o.x + 0.5, o.y + 0.5, 3); hostEvent({ e: 'door', i: d.i, o: open ? 1 : 0 }); break;
     }
@@ -210,7 +297,7 @@ function hostAct(pid, a, d) {
       if (!canAct || p.hid >= 0 || G.phase !== 'case') return;
       const o = s.O[d.i]; if (!o || !OT[o.t].hide || G.players.some(q => q.hid === d.i)) return;
       const K = C.K, seen = G.hunt && (kSees(K, p) || (K.state === 'chase' && K.target === pid && G.t - K.seenT < 1.2));
-      p.hid = d.i; p.cr = false;
+      p.hid = d.i; p.cr = false; G.hidUsed = true;
       if (seen) { K.state = 'check'; K.checkSpot = d.i; K.goal = null; K.timer = -1; K.path = null; }
       break;
     }
@@ -218,15 +305,11 @@ function hostAct(pid, a, d) {
     case 'search': {
       if (!canAct || G.searched.has(d.i) || G.phase !== 'case') return;
       const o = s.O[d.i]; if (!o || !OT[o.t].search) return;
-      G.searched.add(d.i); addNoise(p.x, p.y, 3.5);
       const ri = roomAt(s, o.x + o.w / 2, o.y + o.h / 2);
-      let got = false;
-      if (hasEv('D') && !G.evidence.has('D')) {
-        if (ri === C.lair) got = addEv('D', pid);
-        else if (Math.random() < 0.12) got = addEv('D', pid);
-        else if (o.t === 'dig' && C.type === 'pence') got = addEv('D', pid);
-      }
-      if (!got) hostEvent({ e: 'empty', by: pid, k: o.t });
+      const could = hasEv('D') && !G.evidence.has('D') && (ri === C.lair || (o.t === 'dig' && C.cls === 'm') || Math.random() < 0.12);
+      if (could && p.hand !== 'kit') { hostEvent({ e: 'needkit', to: pid }); addNoise(p.x, p.y, 3.5); return; }
+      G.searched.add(d.i); addNoise(p.x, p.y, 3.5);
+      if (!(could && addEv('D', pid))) hostEvent({ e: 'empty', by: pid, k: o.t });
       break;
     }
     case 'switch': {
@@ -241,7 +324,7 @@ function hostAct(pid, a, d) {
       hostEvent({ e: first ? 'freed' : 'lead', i: ps.id, by: pid }); break;
     }
     case 'inspect': { if (!canAct || !C) return; const ps = C.persons[d.i]; if (!ps || ps.alive || ps.st === 'found') return; ps.st = 'found'; hostEvent({ e: 'corpse', i: ps.id, by: pid }); break; }
-    case 'rescue': { const t = G.players[d.i]; if (!canAct || !t || !t.down || t.dead) return; t.down = false; t.downT = 0; hostEvent({ e: 'rescue', id: t.id, by: pid }); break; }
+    case 'rescue': { const t = G.players[d.i]; if (!canAct || !t || !t.down || t.dead) return; t.down = false; t.downT = 0; G.mateRescued = true; hostEvent({ e: 'rescue', id: t.id, by: pid }); break; }
     case 'van_in': {
       if (p.scene !== 'house' || p.down) return;
       for (const ps of C ? C.persons : []) if (ps.follow === pid && dist(ps, p) < 6) savePerson(ps, pid);
@@ -253,7 +336,7 @@ function hostAct(pid, a, d) {
       if (p.dead) return;
       tpPlayer(p, 'house', VAN_DOOR.x - 0.4 + pid * 0.3, VAN_DOOR.y - 0.1); p.dir = -Math.PI / 2; hostEvent({ e: 'vanout', id: pid }); break;
     }
-    case 'ev': if (canAct && C && ['A', 'S', 'P'].includes(d.k)) addEv(d.k, pid); break;
+    case 'ev': if (canAct && C && ['A', 'S', 'P', 'B'].includes(d.k)) addEv(d.k, pid); break;
     case 'blood': {
       if (!canAct || !C || !Array.isArray(d.ids)) return;
       let any = false; for (const i of d.ids) if (C.blood[i] && !G.bloodSeen.has(i)) { G.bloodSeen.add(i); any = true; }
@@ -263,8 +346,10 @@ function hostAct(pid, a, d) {
       if (!canAct || !C || p.scene !== 'house') return;
       addNoise(p.x, p.y, 5);
       const near = dist(C.K, p) < 6.5 || roomAt(s, p.x, p.y) === C.lair;
-      if (hasEv('F') && near && Math.random() < 0.6) { hostEvent({ e: 'whisper', id: pid, t: pick(['…git…', '…burası benim…', '…' + p.name.toLowerCase() + '…', '…arkanda…', '…ölüm…']) }); addEv('F', pid); }
-      else hostEvent({ e: 'static', id: pid });
+      if (hasEv('F') && near && Math.random() < 0.6) {
+        const lost = C.persons.find(q => !q.alive);
+        hostEvent({ e: 'whisper', id: pid, t: pick(['…git…', '…burası benim…', '…' + p.name.toLowerCase() + '…', '…arkanda…', '…ölüm…', lost ? '…' + lost.name.split(' ')[0].toLowerCase() + '…' : '…soğuk…']) }); addEv('F', pid);
+      } else hostEvent({ e: 'static', id: pid });
       break;
     }
     case 'photo': {
@@ -273,10 +358,31 @@ function hostAct(pid, a, d) {
       const inCone = (q, R) => { const dd = dist(p, q); return dd < R && Math.abs(angDiff(Math.atan2(q.y - p.y, q.x - p.x), dir)) < 0.6 && los(s, p.x, p.y, q.x, q.y); };
       for (const ps of C.persons) if (!ps.alive && inCone(ps, 5) && !G.photos.has('c' + ps.id)) { G.photos.add('c' + ps.id); got.push('c' + ps.id); }
       if (G.hunt && inCone(C.K, 6.5) && !G.photos.has('K')) { G.photos.add('K'); got.push('K'); }
-      let glitch = false;
-      if (hasEv('B') && (dist(C.K, p) < 7 || roomAt(s, p.x, p.y) === C.lair)) { glitch = true; addEv('B', pid); }
-      hostEvent({ e: 'photo', id: pid, got, glitch: glitch ? 1 : 0 }); break;
+      hostEvent({ e: 'photo', id: pid, got }); break;
     }
+    case 'place': {
+      if (!canAct || !C || p.scene !== 'house' || G.phase !== 'case' || !ITEMS[d.k] || !ITEMS[d.k].place) return;
+      const it = { id: G.placeSeq = (G.placeSeq || 0) + 1, k: d.k, x: r2(p.x + Math.cos(p.dir) * 0.5), y: r2(p.y + Math.sin(p.dir) * 0.5) };
+      if (d.k === 'mum') it.t = 90; if (d.k === 'et') it.t = 30; if (d.k === 'alarm') it.t = 11;
+      G.placed.push(it); if (ITEMS[d.k].cat === 'ritual') G.ritualUsed = true;
+      hostEvent({ e: 'placed', id: pid, k: d.k }); break;
+    }
+    case 'holy': {
+      if (!canAct || !C || p.scene !== 'house') return;
+      G.ritualUsed = true;
+      if (isGhost() && dist(C.K, p) < 3.2) { C.K.stun = C.type === 'gurultucu' ? 25 : 10; C.K.state = 'patrol'; C.K.goal = null; if (G.hunt) G.huntT = 0.01; hostEvent({ e: 'holy', id: pid, ok: 1 }); }
+      else hostEvent({ e: 'holy', id: pid, ok: 0 });
+      break;
+    }
+    case 'mirror': {
+      if (!canAct || !C || p.scene !== 'house') return;
+      G.ritualUsed = true;
+      const K = C.K, facing = Math.abs(angDiff(Math.atan2(K.y - p.y, K.x - p.x), typeof d.dir === 'number' ? d.dir : p.dir)) < 0.9;
+      if (C.type === 'gelin' && dist(K, p) < 4.5 && facing) { K.stun = 3; K.state = 'patrol'; K.goal = pickPatrol(true); K.path = null; if (G.hunt) G.huntT = 0.01; hostEvent({ e: 'mirror', id: pid, ok: 1 }); }
+      else hostEvent({ e: 'mirror', id: pid, ok: 0 });
+      break;
+    }
+    case 'qm': if (['come', 'ev', 'run', 'help', 'sus', 'ok', 'ping'].includes(d.k)) hostEvent({ e: 'qm', id: pid, k: d.k, x: r2(+d.x || p.x), y: r2(+d.y || p.y), sc: p.scene }); break;
     case 'rep': {
       if (!C) return;
       if (typeof d.pi === 'number' && C.persons[d.pi] && ['alive', 'dead', '?'].includes(d.v)) G.report.persons[d.pi] = d.v;
@@ -287,21 +393,22 @@ function hostAct(pid, a, d) {
     case 'setdiff': if (pid === 0 && G.phase === 'lobby' && DIFFS[d.v]) G.diff = d.v; break;
     case 'start': {
       if (pid !== 0 || G.phase !== 'lobby') return;
-      G.C = genCase(G.mapId, G.diff); G.caseId = Math.random().toString(36).slice(2, 8);
-      Object.assign(G, { phase: 'travel', travelT: 7, caseT: 0, hunt: false, huntT: 0, doors: {}, power: false, lights: {}, searched: new Set(), evidence: new Set(), report: { persons: {}, guess: null }, photos: new Set(), fps: [], bloodSeen: new Set(), lairSearch: 0, result: null, flick: false });
+      G.C = genCase(G.mapId, G.diff); G.C.cls = SUSPECTS[G.C.type].cls; G.caseId = Math.random().toString(36).slice(2, 8);
+      Object.assign(G, { phase: 'travel', travelT: 7, caseT: 0, hunt: false, huntT: 0, doors: {}, power: false, lights: {}, searched: new Set(), evidence: new Set(), report: { persons: {}, guess: null }, photos: new Set(), fps: [], bloodSeen: new Set(), result: null, flick: false, flickT: 0, placed: [], placeSeq: 0, hidUsed: false, trapHit: false, mateRescued: false, ritualUsed: false });
+      if (G.C.type === 'kuklaci') { const s2 = HS(); for (let i = 0; i < 3; i++) { const r = pick(s2.ROOMS), F = kFloors().filter(f => f.x >= r.x0 && f.x <= r.x1 && f.y >= r.y0 && f.y <= r.y1); if (F.length) { const f = pick(F); G.placed.push({ id: ++G.placeSeq, k: 'ktel', x: f.x + 0.5, y: f.y + 0.5 }); } } }
       G.C.persons.forEach(ps => G.report.persons[ps.id] = '?');
       for (const q of G.players) { q.down = false; q.dead = false; q.downT = 0; q.hid = -1; }
       hostEvent({ e: 'travel', caseId: G.caseId }); break;
     }
     case 'close': {
       if (pid !== 0 || G.phase !== 'case') return;
-      const out = G.players.filter(q => active(q) && !q.dead && q.scene !== 'van');
+      const out = G.players.filter(q => active(q) && q.scene !== 'van');
       if (out.length) { hostEvent({ e: 'toast', to: pid, t: '🚐 Herkes karavanda olmalı: ' + out.map(q => q.name).join(', ') }); return; }
       finishCase(false); break;
     }
     case 'newcase': {
       if (pid !== 0 || G.phase !== 'result') return;
-      G.phase = 'lobby'; G.C = null; G.result = null; G.hunt = false;
+      G.phase = 'lobby'; G.C = null; G.result = null; G.hunt = false; G.placed = [];
       G.players.forEach((q, i) => { q.down = false; q.dead = false; q.downT = 0; if (q.scene !== 'van') tpPlayer(q, 'van', SC.van.spawn.x - 1 + i, SC.van.spawn.y); });
       hostEvent({ e: 'lobby' }); break;
     }
@@ -318,32 +425,43 @@ function hostUpdate(dt) {
   if (G.phase !== 'case') return;
   const C = G.C;
   G.caseT += dt;
-  // hazırlık → av döngüsü
+  // hazırlık → av döngüsü (korku düştükçe sakin evreler kısalır)
   if (G.caseT >= C.prepEnd) {
     G.huntT -= dt;
     if (G.huntT <= 0) {
       G.hunt = !G.hunt;
-      const D = DIFFS[G.diff];
-      G.huntT = G.hunt ? 30 + Math.random() * 15 + D.spd * 8 : Math.max(18, 45 - D.spd * 15) + Math.random() * 15;
+      const D = DIFFS[G.diff], hp = housePlayers(), avg = hp.length ? hp.reduce((a, p) => a + (p.fear ?? 100), 0) / hp.length : 100;
+      G.huntT = G.hunt ? 28 + Math.random() * 14 + D.spd * 8 : (Math.max(18, 45 - D.spd * 15) + Math.random() * 15) * (0.55 + 0.45 * avg / 100);
       hostEvent({ e: 'hunt', on: G.hunt ? 1 : 0 });
-      if (G.hunt) { const K = C.K; K.state = 'patrol'; K.goal = pickPatrol(false); }
+      if (G.hunt) { const K = C.K; K.state = 'patrol'; K.goal = pickPatrol(false); if (C.type === 'gelin') pickBride(); }
     }
   }
   for (const p of G.players) {
     if (p.down && !p.dead) { p.downT -= dt; if (p.downT <= 0) { p.dead = true; p.down = false; hostEvent({ e: 'dead', id: p.id }); } continue; }
-    if (!active(p) || p.dead || p.scene !== 'house') continue;
+    if (!active(p) || p.scene !== 'house') continue;
     p.nt -= dt;
     if (p.nt <= 0) {
       if (p.run) { addNoise(p.x, p.y, 6); p.nt = 0.3; }
       else if (p.srch) { addNoise(p.x, p.y, 4.5); p.nt = 0.3; }
       else if (p.emote && EMO[p.emote.k] && EMO[p.emote.k].loud) { addNoise(p.x, p.y, EMO[p.emote.k].loud); p.nt = 0.8; }
-      else if (p.spd > 0.5 && !p.cr) { addNoise(p.x, p.y, 2.2); p.nt = 0.5; }
+      else if (p.talk) { addNoise(p.x, p.y, 3.5); p.nt = 0.8; }
+      else if (p.spd > 0.5 && !p.cr && !p.shoes) { addNoise(p.x, p.y, 2.2); p.nt = 0.5; }
     }
   }
   personsUpdate(dt);
   kUpdate(dt);
-  // ekip tamamen yok olduysa
   if (G.players.every(p => p.gone || p.dead || p.down)) finishCase(true);
+}
+function challengeDone(k) {
+  const C = G.C;
+  switch (k) {
+    case 'rescue_mate': return G.mateRescued; case 'photo_k': return G.photos.has('K'); case 'no_hide': return !G.hidUsed;
+    case 'fast': return G.caseT < 600; case 'trap': return G.trapHit; case 'ritual': return G.ritualUsed;
+    case 'all_alive': { const a = C.persons.filter(p => p.alive || p.st === 'saved'); return a.length > 0 && C.persons.every(p => !p.alive || p.st === 'saved'); }
+    case 'all_ev': return SUSPECTS[C.type].ev.every(e => G.evidence.has(e));
+    case 'no_dead': return !G.players.some(p => p.dead || p.down);
+  }
+  return false;
 }
 function finishCase(failed) {
   const C = G.C, D = DIFFS[G.diff], lines = [];
@@ -360,10 +478,11 @@ function finishCase(failed) {
   if (G.evidence.size) add(`🔎 ${G.evidence.size} kanıt`, G.evidence.size * 15);
   const cp = [...G.photos].filter(x => x[0] === 'c').length; if (cp) add(`📷 ${cp} ceset fotoğrafı`, cp * 40);
   if (G.photos.has('K')) add('📷 Şüphelinin fotoğrafı', 80);
-  const lost = G.players.filter(p => p.dead || p.down).length; if (lost) add(`💀 ${lost} ekip üyesi kayıp`, 0);
+  if (!failed) for (const k of C.challenges) { const dn = challengeDone(k); add(`${dn ? '🏅' : '▫️'} Yan görev: ${CHALLENGES[k].n}`, dn ? 100 : 0); }
+  const lost = G.players.filter(p => p.dead || p.down).length; if (lost) add(`💀 ${lost} ekip üyesi kayıp (eşyaları gitti)`, 0);
   let total = Math.round(sum * D.mult);
   if (failed) total = Math.round(total * 0.25);
-  G.result = { failed: failed ? 1 : 0, lines, mult: D.mult, total, type: C.type, caseId: G.caseId };
+  G.result = { failed: failed ? 1 : 0, lines, mult: D.mult, total, type: C.type, caseId: G.caseId, dead: G.players.filter(p => p.dead || p.down).map(p => p.id) };
   G.phase = 'result'; G.hunt = false;
   hostEvent({ e: 'result', r: G.result });
 }

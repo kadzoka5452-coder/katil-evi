@@ -19,7 +19,7 @@ function saveGame() {
     localStorage.setItem(SAVE_KEY, js); localStorage.setItem(SAVE_KEY + '_b' + (SAVE.n % 3), js);
   } catch (e) { }
 }
-const SET = Object.assign({ bright: 0.5, vib: true, names: true }, (() => { try { return JSON.parse(localStorage.getItem('ke_set') || '{}'); } catch (e) { return {}; } })());
+const SET = Object.assign({ bright: 0.5, vib: true, names: true, mic: false, ptt: false, vvol: 1 }, (() => { try { return JSON.parse(localStorage.getItem('ke_set') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('ke_set', JSON.stringify(SET)); } catch (e) { } };
 let myName = SAVE.name || 'Dedektif';
 function myLook(id) {
@@ -171,6 +171,7 @@ function tapAt(cx, cy, run) {
   if (me.hid >= 0) { doAction('unhide'); return; }
   if (me.down || me.gone) return;
   const s = curScene(), w = screenToWorld(cx, cy), tx = Math.floor(w.x), ty = Math.floor(w.y), mode = me.cr ? 'pc' : 'p';
+  if (pingMode) { pingMode = false; doAction('qm', { k: 'ping', x: w.x, y: w.y + 0.3 }); return; }
   lastTap = { t: run ? 0 : performance.now(), x: tx, y: ty };
   const tgt = me.dead ? null : targetAt(w);
   if (tgt) { const c = targetCtx(me, tgt); if (c) { walk = null; if (c.a) startCtx(me, c, true); else toast(c.label); return; } }
@@ -228,7 +229,7 @@ function localControl(dt) {
   else { stamina = Math.min(1, stamina + dt / (mag > 0.1 ? 6 : 4)); if (tired && stamina > 0.4) tired = false; }
   me.run = wantRun && me.spd > 3;
   // hız yumuşak artar/azalır: yürüme ↔ koşu geçişi
-  const target = mag < 0.1 ? 0 : me.dead ? 2.8 : me.cr ? 1.25 : wantRun ? 4.6 : 2.1;
+  const target = (mag < 0.1 ? 0 : me.dead ? 2.8 : me.cr ? 1.25 : wantRun ? 4.6 * (energyT > 0 ? 1.25 : 1) : 2.1 * (energyT > 0 ? 1.15 : 1)) * (dazeT > 0 ? 0.4 : 1);
   me.spd += (target - me.spd) * Math.min(1, dt * (target > me.spd ? 4.5 : 10));
   if (mag > 0.1 && me.spd > 0.05) {
     if (me.emote) me.emote = null;
@@ -239,15 +240,18 @@ function localControl(dt) {
     stepSound(dt, me);
   } else if (mag < 0.1) me.spd = Math.max(0, me.spd - dt * 12);
   if (me.emote) { const E = EMO[me.emote.k]; if (!E || !active(me) || me.hid >= 0 || (E.dur && Date.now() - me.emote.t > E.dur)) me.emote = null; }
-  me.hand = heldItem();
+  me.hand = heldItem(); me.shoes = inv.includes('ayakkabi'); me.tz = inv.includes('telsiz'); me.scentT = G.t + scentT; me.talk = typeof micTalking !== 'undefined' && micTalking;
   deviceTick(dt, me);
 }
 
-/* ---------------- ENVANTER ve CİHAZLAR ---------------- */
-let inv = [null, null, null, null], sel = 0, evSent = {}, useCD = 0, compassSpin = 0;
+/* ---------------- ENVANTER, CİHAZLAR, TAKVİYELER ---------------- */
+let inv = [null, null, null, null], sel = 0, evSent = {}, useCD = 0, compassSpin = 0, recT = 0;
+let fear = 100, bat = 1, dazeT = 0, energyT = 0, scentT = 0, pingMode = false;
 try { const v = JSON.parse(localStorage.getItem('ke_inv') || 'null'); if (Array.isArray(v) && v.length === 4) inv = v.map(x => ITEMS[x] ? x : null); } catch (e) { }
+if (!SAVE.own) { SAVE.own = { ...START_OWN }; saveGame(); }
 const saveInv = () => { try { localStorage.setItem('ke_inv', JSON.stringify(inv)); } catch (e) { } };
 const heldItem = () => inv[sel] || null;
+const batScale = () => bat > 0 ? 0.55 + 0.45 * Math.min(1, bat * 2.5) : 0.4;
 function selectSlot(i) { sel = sel === i && inv[i] ? sel : i; buildInv(); }
 function buildInv() {
   const el = $('inv'); el.innerHTML = '';
@@ -259,6 +263,7 @@ function buildInv() {
   });
   const it = heldItem(); $('useBtn').classList.toggle('hidden', !it || !ITEMS[it].use); if (it && ITEMS[it].use) $('useBtn').textContent = ITEMS[it].use;
 }
+function consume() { inv[sel] = null; saveInv(); buildInv(); }
 function requestEv(k) { if (!G || !G.C || G.evidence.has(k) || (evSent[k] && performance.now() - evSent[k] < 3000)) return; evSent[k] = performance.now(); doAction('ev', { k }); }
 function roomTemp(me) {
   const s = SC.house, ri = roomAt(s, me.x, me.y);
@@ -269,48 +274,106 @@ function roomTemp(me) {
 }
 function useItem() {
   const me = G && G.players[myId], it = heldItem(); if (!me || !it || !active(me) || me.hid >= 0 || useCD > 0) return;
-  if (me.scene !== 'house' || !G.C) { toast(ITEMS[it].d); return; }
+  const I = ITEMS[it];
+  // takviyeler her yerde kullanılabilir
+  if (it === 'adrenalin') { stamina = 1; tired = false; fear = Math.min(100, fear + 25); toast('💉 Adrenalin! Nefesin yerine geldi.'); consume(); return; }
+  if (it === 'enerji') { energyT = 15; toast('🥤 15 saniye daha hızlısın!'); consume(); return; }
+  if (it === 'koku') { scentT = 60; toast('🌫️ 60 saniye boyunca kokun alınmaz.'); consume(); sfx.spray(); return; }
+  if (it === 'pil') { bat = 1; toast('🔋 Fener pili doldu.'); consume(); return; }
+  if (me.scene !== 'house' || !G.C || G.phase !== 'case') { toast(I.d); return; }
+  if (I.place) { doAction('place', { k: it }); consume(); useCD = 0.5; sfx.click(); return; }
+  if (it === 'su') { doAction('holy', { dir: me.dir }); consume(); useCD = 1; sfx.spray(); return; }
+  if (it === 'ayna') { doAction('mirror', { dir: me.dir }); useCD = 3; return; }
   if (it === 'lum') {
     useCD = 1; sfx.spray(); sprayFx.push({ x: me.x, y: me.y - 0.4, a: me.dir, t: performance.now() });
     const ids = []; G.C.blood.forEach((b, i) => { const d = dist(me, b); if (d < 2.8 && (d < 0.8 || Math.abs(angDiff(Math.atan2(b.y - me.y, b.x - me.x), me.dir)) < 0.8) && los(SC.house, me.x, me.y, b.x, b.y)) ids.push(i); });
     if (ids.length) doAction('blood', { ids }); else toast('🧴 Burada bir şey parlamadı.');
-  } else if (it === 'radio') { useCD = 4; sfx.static(); toast('📻 "Kimse var mı?"'); doAction('radio'); }
+  } else if (it === 'radyo') { useCD = 4; sfx.static(); toast('📻 "Kimse var mı?"'); doAction('radio'); }
   else if (it === 'kamera') { useCD = 1.8; flashT = 0.35; sfx.shutter(); doAction('photo', { dir: me.dir }); }
 }
 function deviceTick(dt, me) {
-  useCD = Math.max(0, useCD - dt);
+  useCD = Math.max(0, useCD - dt); dazeT = Math.max(0, dazeT - dt); energyT = Math.max(0, energyT - dt); scentT = Math.max(0, scentT - dt);
+  const inHouse = me.scene === 'house' && G.C && G.phase === 'case';
+  // pil: karanlık şüphelinin yanında hızla biter
+  if (inHouse && active(me)) bat = Math.max(0, bat - dt * (G.C.type === 'karanlik' && dist(G.C.K, me) < 6 ? 0.03 : 0.0012));
+  // korku
+  if (active(me)) {
+    let df = 0;
+    if (me.scene === 'van') df = 4;
+    else if (inHouse) {
+      const amb = ambientAt(SC.house, me.x, me.y);
+      df = amb > 0.6 ? 0.5 : amb < 0.3 ? -0.45 : 0;
+      if (G.hunt) df -= 0.35;
+      if (G._ka > 0.2 && G._kr && dist(G._kr, me) < 7) df -= 3;
+      if (G.C.type === 'gelin' && G.C.K.bride === myId && G.hunt) df -= 0.6;
+    } else df = 1;
+    fear = clamp(fear + df * dt, 0, 100);
+  }
+  me.fear = fear;
   const it = heldItem(), dev = $('dev');
-  if (!it || !G.C || me.scene !== 'house' || !active(me) || G.phase !== 'case') { dev.classList.add('hidden'); return; }
-  if (it === 'termo') {
-    const t = roomTemp(me); dev.classList.remove('hidden');
-    dev.innerHTML = `🌡️ <b style="color:${t < 0 ? '#7fd4ff' : t < 10 ? '#cfe8ff' : '#ffd27d'}">${t.toFixed(1)}°C</b>${t < 0 ? ' ❄️' : ''}`;
-    if (t < 0) requestEv('S');
-  } else if (it === 'pusula') {
-    const K = G.C.K, d = dist(K, me), on = SUSPECTS[G.C.type].ev.includes('P') && d < 6;
-    if (on) compassSpin += dt; else compassSpin = Math.max(0, compassSpin - dt);
-    const ang = on ? performance.now() / 60 : -Math.PI / 2 + Math.sin(performance.now() / 700) * 0.15;
-    dev.classList.remove('hidden');
-    dev.innerHTML = `<div class="compass"><div class="needle" style="transform:rotate(${ang}rad)"></div></div><span>${on ? '🧭 İğne çıldırdı!' : '🧭 Kuzey'}</span>`;
-    if (compassSpin > 1.4) requestEv('P');
-  } else if (it === 'uv') { dev.classList.remove('hidden'); dev.innerHTML = '🔦 UV açık — ayak izlerine bak'; }
-  else dev.classList.add('hidden');
+  let html = '';
+  if (inHouse && active(me) && it) {
+    if (it === 'termo') { const t = roomTemp(me); html = `🌡️ <b style="color:${t < 0 ? '#7fd4ff' : t < 10 ? '#cfe8ff' : '#ffd27d'}">${t.toFixed(1)}°C</b>${t < 0 ? ' ❄️' : ''}`; if (t < 0) requestEv('S'); }
+    else if (it === 'pusula') {
+      const d = dist(G.C.K, me), on = SUSPECTS[G.C.type].ev.includes('P') && d < 6;
+      if (on) compassSpin += dt; else compassSpin = Math.max(0, compassSpin - dt);
+      const ang = on ? performance.now() / 60 : -Math.PI / 2 + Math.sin(performance.now() / 700) * 0.15;
+      html = `<div class="compass"><div class="needle" style="transform:rotate(${ang}rad)"></div></div><span>${on ? '🧭 İğne çıldırdı!' : '🧭 Kuzey'}</span>`;
+      if (compassSpin > 1.4) requestEv('P');
+    } else if (it === 'uv') html = '🔦 UV açık — ayak izlerine bak';
+    else if (it === 'video') {
+      const near = dist(G.C.K, me) < 7 || roomAt(SC.house, me.x, me.y) === G.C.lair, glitch = near && SUSPECTS[G.C.type].ev.includes('B');
+      recT = glitch ? recT + dt : Math.max(0, recT - dt * 0.5);
+      const frozen = G.C.type === 'takipci' && dist(G.C.K, me) < 8 && Math.floor(performance.now() / 900) % 4 === 0;
+      html = `<span style="color:#ff4a3a">● REC</span> ${glitch && recT > 0.8 ? '<b style="color:#ffd27d">▓▒░ parazit ░▒▓</b>' : frozen ? '⏸ görüntü dondu…' : 'kayıt alınıyor'}`;
+      if (recT > 2) requestEv('B');
+    } else if (it === 'kit') html = '🧪 Delil kiti hazır — eşyaları ara';
+  }
+  if (bat < 0.25 && inHouse) html += ` <span style="color:#ff8a6a">🔋 ${Math.round(bat * 100)}%</span>`;
+  dev.classList.toggle('hidden', !html); if (html) dev.innerHTML = html;
+  $('fearFill').style.width = fear + '%'; $('fearFill').style.background = fear > 60 ? '#7dd87a' : fear > 30 ? '#e8c050' : '#e84a3a';
+  $('boosts').textContent = (energyT > 0 ? '🥤' + Math.ceil(energyT) + ' ' : '') + (scentT > 0 ? '🌫️' + Math.ceil(scentT) : '');
 }
 
-/* ---------------- EKİPMAN RAFI ---------------- */
+/* ---------------- EKİPMAN RAFI (stoklu) ---------------- */
 function openRack() {
   const el = $('rackBody'); el.innerHTML = '';
-  RACK_ITEMS.forEach(k => {
-    const I = ITEMS[k], have = inv.includes(k), b = document.createElement('button'); b.className = 'pbtn' + (have ? ' dim' : '');
-    b.innerHTML = `<span class="big">${I.e}</span><b>${I.n}</b><small>${I.d}</small><em>${have ? 'Geri koy' : 'Al'}</em>`;
+  const keys = Object.keys(ITEMS).filter(k => (SAVE.own[k] || 0) > 0 || inv.includes(k));
+  if (!keys.length) el.innerHTML = '<p>Raf boş. Konsoldaki mağazadan eşya al.</p>';
+  for (const k of keys) {
+    const I = ITEMS[k], have = inv.includes(k), dev = I.cat === 'dev', n = SAVE.own[k] || 0, b = document.createElement('button'); b.className = 'pbtn' + (have && dev ? ' dim' : '');
+    b.innerHTML = `<span class="big">${I.e}</span><b>${I.n}</b><small>${I.d}</small><em>${dev ? (have ? 'Geri koy' : 'Al') : `Stok: ${n} · ${n ? 'Al' : ''}${have ? (n ? ' / ' : '') + 'Geri koy' : ''}`}</em>`;
     b.onclick = () => {
-      if (have) inv[inv.indexOf(k)] = null;
-      else { const f = inv.indexOf(null); if (f < 0) { toast('Envanter dolu (4). Önce birini geri koy.'); return; } inv[f] = k; sel = f; }
-      saveInv(); buildInv(); openRack(); sfx.click();
+      if (dev && have) inv[inv.indexOf(k)] = null;
+      else if (!dev && have && !n) { inv[inv.indexOf(k)] = null; SAVE.own[k] = 1; }
+      else {
+        const f = inv.indexOf(null); if (f < 0) { toast('Envanter dolu (4). Önce birini geri koy.'); return; }
+        if (!dev) { if (!n) return; SAVE.own[k] = n - 1; }
+        inv[f] = k; sel = f;
+      }
+      saveGame(); saveInv(); buildInv(); openRack(); sfx.click();
     };
     el.appendChild(b);
-  });
+  }
   $('rackUI').classList.remove('hidden');
 }
+function buy(k) {
+  const I = ITEMS[k]; if (!I || SAVE.money < I.p || (I.cat === 'dev' && SAVE.own[k])) return;
+  SAVE.money -= I.p; SAVE.own[k] = (SAVE.own[k] || 0) + 1; saveGame(); sfx.chime(); toast(`🛒 ${I.e} ${I.n} alındı — raftan alabilirsin.`); renderConsole();
+}
+
+/* ---------------- HIZLI MESAJ ve İŞARET ---------------- */
+const QMSG = { come: { e: '👉', t: 'Buraya gel' }, ev: { e: '🔎', t: 'Kanıt burada' }, run: { e: '🏃', t: 'Kaç!' }, help: { e: '🆘', t: 'Yardım!' }, sus: { e: '👁️', t: 'Şüpheli burada!' }, ok: { e: '👍', t: 'Tamam' }, ping: { e: '📍', t: 'Buraya bak' } };
+function buildQMenu() {
+  const m = $('qMenu'); m.innerHTML = '';
+  for (const k in QMSG) {
+    const Q = QMSG[k], b = document.createElement('button'); b.innerHTML = `<span>${Q.e}</span>${k === 'ping' ? 'İşaret koy' : Q.t}`;
+    b.onclick = e => { e.stopPropagation(); m.classList.add('hidden'); const me = G && G.players[myId]; if (!me) return; if (k === 'ping') { pingMode = true; toast('📍 Haritada bir yere dokun.'); } else doAction('qm', { k, x: me.x, y: me.y }); };
+    m.appendChild(b);
+  }
+}
+$('qBtn').addEventListener('click', e => { e.stopPropagation(); audioInit(); $('emoteMenu').classList.add('hidden'); $('qMenu').classList.toggle('hidden'); });
+buildQMenu();
 
 /* ---------------- KONSOL ---------------- */
 let conTab = 'case';
@@ -337,7 +400,7 @@ function renderConsole() {
       h = `<h3>📁 ${M.name}</h3><p class="dim">${M.addr} · Zorluk: <b>${D.n}</b>${G.phase === 'travel' ? ' · 🚐 Yoldayız…' : ''}</p>`;
       if (G.phase === 'case') h += `<p>${G.caseT < C.prepEnd ? `⏳ Hazırlık süresi: <b>${fmtT(C.prepEnd - G.caseT)}</b> — şüpheli henüz saldırmıyor.` : G.hunt ? '🩸 <b style="color:#ff6a5a">AV SÜRÜYOR</b> — saklan!' : '🌫️ Şüpheli sakin… şimdilik.'}</p>`;
       h += `<div class="note">🗣️ Tanık: ${C.witness}</div><h4>Kayıp kişiler</h4><div class="cards" id="pcards"></div>
-        <h4>Görevler</h4><ul class="tasks"><li>${C.persons.every(p => p.st === 'saved' || !p.alive) ? '✅' : '⬜'} Kayıpları bul — dirileri karavana getir</li><li>${G.evidence.size >= 3 ? '✅' : '⬜'} Kanıt topla (${G.evidence.size}/3)</li><li>${G.report.guess ? '✅' : '⬜'} Şüpheliyi tahmin et</li><li>⬜ Herkes karavanda → Vakayı kapat</li></ul>`;
+        <h4>Görevler</h4><ul class="tasks"><li>${C.persons.every(p => p.st === 'saved' || !p.alive) ? '✅' : '⬜'} Kayıpları bul — dirileri karavana getir</li><li>${G.evidence.size >= 3 ? '✅' : '⬜'} Kanıt topla (${G.evidence.size}/3)</li><li>${G.report.guess ? '✅' : '⬜'} Şüpheliyi tahmin et</li><li>⬜ Herkes karavanda → Vakayı kapat</li></ul><h4>🏅 Yan görevler (+₺100)</h4><ul class="tasks">${(C.challenges || []).map(k => `<li>▫️ ${CHALLENGES[k].n}</li>`).join('')}</ul>`;
     }
   } else if (conTab === 'report') {
     if (!C) h = '<h3>Rapor</h3><p>Aktif vaka yok.</p>';
@@ -349,7 +412,7 @@ function renderConsole() {
       });
       h += `<h4>Bulunan kanıtlar</h4><div>${Object.keys(EVID).map(k => evChip(k, G.evidence.has(k))).join(' ')}</div><h4>Şüpheli tahmini</h4><div class="cards">`;
       for (const k of SUSPECT_IDS) {
-        const S = SUSPECTS[k], fit = S.ev.every(e => !G.evidence.size || true) && [...G.evidence].every(e => S.ev.includes(e));
+        const S = SUSPECTS[k], fit = [...G.evidence].every(e => S.ev.includes(e));
         h += `<button class="scard${G.report.guess === k ? ' on' : ''}${fit ? '' : ' no'}" data-g="${k}"><span class="big">${S.e}</span><b>${S.n}</b> <small>${S.kind}</small><div>${S.ev.map(e => evChip(e, G.evidence.has(e))).join('')}</div></button>`;
       }
       h += `</div><p class="dim">📷 Fotoğraflar: ${G.photos.size} · Kanıt başına ₺15, doğru şüpheli ₺250, kurtarılan kişi ₺150 (× zorluk ${D.mult})</p>`;
@@ -360,7 +423,7 @@ function renderConsole() {
     for (const k in EVID) { const E = EVID[k]; h += `<tr><td>${E.e} <b>${E.n}</b></td><td>${E.dev ? ITEMS[E.dev].e + ' ' + ITEMS[E.dev].n : k === 'D' ? '🔍 Eşyaları ara' : '📷 Fotoğraf çek'}</td></tr>`; }
     h += '</table><h4>Şüpheliler</h4>';
     for (const k of SUSPECT_IDS) { const S = SUSPECTS[k]; h += `<div class="note"><b>${S.e} ${S.n}</b> <small>(${S.kind})</small><br>${S.ev.map(e => evChip(e, false)).join('')}<br>➕ ${S.plus}<br>➖ ${S.minus}<br>👂 ${S.hint}</div>`; }
-    h += '<p class="dim">Diğer 7 şüpheli 2. aşamada gelecek.</p>';
+    h += '<h4>Ritüel ve tuzaklar</h4><div class="note">🧂 Tuz, 🕯️ mum, 🔯 mühür ve 💧 kutsanmış su sadece <b>ruhlara</b> işler. 🪤 Kapan ve 🥩 et yemi <b>insan ve canavarlara</b>; et yemi sadece canavarları çeker. ⏰ Alarm herkesi çeker, 🧵 tel şüpheli geçince öter.</div>';
   } else if (conTab === 'map') {
     const can = admin && G.phase === 'lobby';
     h = `<h3>🗺️ Harita ve zorluk</h3>${can ? '' : `<p class="dim">${admin ? 'Vaka sürerken değiştirilemez.' : 'Sadece oda sahibi seçebilir.'}</p>`}<div class="cards">`;
@@ -369,12 +432,22 @@ function renderConsole() {
     DIFFS.forEach((d, i) => h += `<button class="pbtn${G.diff === i ? ' on' : ''}" data-diff="${i}" ${can ? '' : 'disabled'}><b>${d.n}</b><small>Hazırlık ${d.prep ? fmtT(d.prep) : 'yok'} · ${d.persons} kayıp · ×${d.mult} para</small></button>`);
     h += '</div>' + (admin ? `<button class="pbtn wide red" id="bStart" ${can ? '' : 'disabled'}>▶ VAKAYI BAŞLAT</button>` : '');
   } else if (conTab === 'shop') {
-    h = `<h3>🛒 Mağaza</h3><p>Paran: <b>₺${SAVE.money}</b> · Çözülen vaka: ${SAVE.solved || 0}/${SAVE.cases || 0}</p><div class="note">Takviyeler, ritüel eşyaları, tuzaklar ve yeni cihazlar <b>2. aşamada</b> burada satılacak. Şimdilik raftaki temel cihazlar ücretsiz.</div>`;
+    h = `<h3>🛒 Mağaza</h3><p>Paran: <b>₺${SAVE.money}</b> · Çözülen vaka: ${SAVE.solved || 0}/${SAVE.cases || 0}</p><p class="dim">Aldıkların karavandaki 🎒 rafa gelir. Cihazlar kalıcı; takviye, ritüel ve tuzaklar tek kullanımlık. Ölürsen üstündekileri kaybedersin.</p>`;
+    for (const c in CATS) {
+      h += `<h4>${CATS[c]}</h4><div class="cards">`;
+      for (const k in ITEMS) { const I = ITEMS[k]; if (I.cat !== c) continue; const own = SAVE.own[k] || 0, done = c === 'dev' && own; h += `<button class="pbtn shopb" data-buy="${k}" ${done || SAVE.money < I.p ? 'disabled' : ''}><span class="big">${I.e}</span><b>${I.n}</b><small>${I.d}</small><em>${done ? '✔ Sende var' : '₺' + I.p + (c !== 'dev' ? ` · stok ${own}` : '')}</em></button>`; }
+      h += '</div>';
+    }
   } else if (conTab === 'set') {
     h = `<h3>⚙️ Ayarlar</h3>
       <label class="setrow">🔆 Parlaklık <input type="range" id="sBright" min="0" max="1" step="0.05" value="${SET.bright}"></label>
       <label class="setrow">📳 Titreşim <input type="checkbox" id="sVib" ${SET.vib ? 'checked' : ''}></label>
       <label class="setrow">🏷️ İsim etiketleri <input type="checkbox" id="sNames" ${SET.names ? 'checked' : ''}></label>
+      <h4>🎙️ Sesli sohbet</h4>
+      <label class="setrow">Mikrofon ${role === 'solo' ? '<small class="dim">(online odada çalışır)</small>' : ''} <input type="checkbox" id="sMic" ${SET.mic ? 'checked' : ''} ${role === 'solo' ? 'disabled' : ''}></label>
+      <label class="setrow">Bas-konuş (🎙️ düğmesini basılı tut) <input type="checkbox" id="sPtt" ${SET.ptt ? 'checked' : ''}></label>
+      <label class="setrow">Arkadaşların sesi <input type="range" id="sVol" min="0" max="1.5" step="0.05" value="${SET.vvol}"></label>
+      <p class="dim">Yakınlık sesi: uzaklaştıkça ses kısılır, duvar arkasından boğuk gelir. İkinizin de envanterinde 📟 telsiz varsa uzaktan da net duyarsınız. Konuşmak şüpheliye ses verir!</p>
       ${role !== 'solo' ? `<h4>Oda</h4><p>Kod: <b class="codeTxt">${roomCode}</b> <button class="pbtn sm" id="bShare">📤 Paylaş</button></p>` : ''}
       <button class="pbtn wide" id="bQuit">🚪 Ana menüye dön</button>`;
   }
@@ -391,6 +464,10 @@ function renderConsole() {
   const sn = $('sNames'); if (sn) sn.onchange = () => { SET.names = sn.checked; saveSet(); };
   const sh = $('bShare'); if (sh) sh.onclick = shareCode;
   const bq = $('bQuit'); if (bq) bq.onclick = quitToMenu;
+  B.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(b.dataset.buy));
+  const sm = $('sMic'); if (sm) sm.onchange = () => { SET.mic = sm.checked; saveSet(); setMic(SET.mic); };
+  const sp = $('sPtt'); if (sp) sp.onchange = () => { SET.ptt = sp.checked; saveSet(); updateMicUI(); };
+  const sv2 = $('sVol'); if (sv2) sv2.oninput = () => { SET.vvol = +sv2.value; saveSet(); };
 }
 function shareCode() {
   const url = location.href.split('#')[0] + '#' + roomCode, txt = `Katil Evi'ne gel! Oda kodu: ${roomCode}\n${url}`;
@@ -438,7 +515,7 @@ function setEmote(k) {
   me.emote = { k, t: Date.now() };
 }
 function setRemoteEmote(p, k) { if (!k || !EMO[k]) p.emote = null; else if (!p.emote || p.emote.k !== k) p.emote = { k, t: Date.now() }; }
-$('emoteBtn').addEventListener('click', e => { e.stopPropagation(); audioInit(); toggleEmotes(); });
+$('emoteBtn').addEventListener('click', e => { e.stopPropagation(); audioInit(); $('qMenu').classList.add('hidden'); toggleEmotes(); });
 $('hCode').addEventListener('click', e => { e.stopPropagation(); shareCode(); });
 buildEmoteMenu();
 
@@ -472,22 +549,29 @@ const sfx = {
   spray: () => noise(0.18, 0.02, 0.45, 'highpass', 3000), shutter: () => { noise(0.25, 0.002, 0.05, 'highpass', 2000); setTimeout(() => noise(0.2, 0.002, 0.06, 'bandpass', 1500), 70); },
   static: () => noise(0.12, 0.05, 1.1, 'bandpass', 1800), whisper: () => { noise(0.2, 0.3, 1.2, 'bandpass', 900); osc('sine', 300, 180, 0.04, 0.3, 1.2); },
   switch_: () => osc('square', 1400, 1200, 0.06, 0.002, 0.03), power: on => osc('sawtooth', on ? 60 : 120, on ? 120 : 40, 0.15, 0.02, 0.5),
-  hunt: () => { osc('sawtooth', 110, 55, 0.3, 0.05, 1.5); noise(0.2, 0.05, 1.2, 'lowpass', 300); }
+  hunt: () => { osc('sawtooth', 110, 55, 0.3, 0.05, 1.5); noise(0.2, 0.05, 1.2, 'lowpass', 300); },
+  crash: () => { noise(0.35, 0.002, 0.35, 'highpass', 2500); osc('square', 600, 200, 0.08, 0.002, 0.2); },
+  sob: () => { osc('sine', 520, 380, 0.06, 0.2, 0.8); setTimeout(() => osc('sine', 500, 360, 0.05, 0.2, 0.9), 900); },
+  howl: () => { osc('sawtooth', 300, 520, 0.08, 0.4, 1.2); setTimeout(() => osc('sawtooth', 520, 280, 0.07, 0.1, 1.0), 1300); },
+  scrape: () => noise(0.15, 0.1, 0.9, 'bandpass', 400), sniff: () => { noise(0.12, 0.02, 0.15, 'bandpass', 2500); setTimeout(() => noise(0.12, 0.02, 0.15, 'bandpass', 2500), 220); },
+  alarm: () => { for (let i = 0; i < 6; i++) setTimeout(() => osc('square', 1800, 1800, 0.06, 0.005, 0.07), i * 120); }
 };
 function vib(p) { if (!SET.vib) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
 let hbT = 0, stT = 0, myStepT = 0;
 function stepSound(dt, me) { myStepT -= dt * me.spd; if (myStepT <= 0) { myStepT = 1.2; if (!me.cr && !me.dead) sfx.step(me.run ? 0.16 : 0.07); } }
 function audioTick(dt) {
   if (!AC || !G) return;
+  voiceTick();
   const me = G.players[myId], inVan = me.scene === 'van';
   engineG.gain.setTargetAtTime(inVan && (G.phase === 'lobby' || G.phase === 'travel') ? (G.phase === 'travel' ? 0.22 : 0.12) : 0, AC.currentTime, 0.5);
   let target = 0;
   if (G.C && G.phase === 'case' && me.scene === 'house' && G.C.K) {
     const K = G.C.K, d = dist(me, K), hunt = G.hunt;
     hbT -= dt;
-    if (hunt && d < 9 && hbT <= 0) { const k = 1 - d / 9; sfx.heart(0.2 + 0.6 * k); hbT = 0.38 + (1 - k) * 0.9; if (d < 3.5) vib(25); }
+    const hr = G.C.type === 'takipci' ? 4 : 9;
+    if (hunt && d < hr && hbT <= 0) { const k = 1 - d / hr; sfx.heart(0.2 + 0.6 * k); hbT = 0.38 + (1 - k) * 0.9; if (d < 3.5) vib(25); }
     stT -= dt;
-    if (K.moving && d < (G.C.type === 'kasap' ? 14 : 10) && stT <= 0 && G.C.type !== 'fisilti') { sfx.step((G.C.type === 'kasap' ? 0.55 : 0.4) * (1 - d / 14)); stT = K.state === 'chase' ? 0.3 : 0.55; }
+    if (K.moving && d < (G.C.type === 'kasap' ? 14 : 10) && stT <= 0 && !SUSPECTS[G.C.type].walls && G.C.type !== 'takipci') { sfx.step((G.C.type === 'kasap' ? 0.55 : 0.4) * (1 - d / 14)); stT = K.state === 'chase' ? 0.3 : 0.55; }
     target = hunt ? (K.state === 'chase' && d < 12 ? 0.1 : 0.04) : 0.012;
   }
   droneG.gain.setTargetAtTime(target, AC.currentTime, 0.4);
@@ -510,9 +594,9 @@ function handleEvent(e) {
     case 'open': sfx.creak(); break;
     case 'door': case 'kdoor': { const o = SC.house.O[e.i]; if (o && nearMe(o.x, o.y, 9)) sfx.door(); break; }
     case 'down': sfx.scream(); vib([200, 60, 200]); toast(e.id === myId ? '🪢 YAKALANDIN! 60 saniye içinde biri ipini çözmeli…' : `🪢 ${pname(e.id)} yakalandı! 60 saniyen var, git çöz!`); break;
-    case 'dead': toast(e.id === myId ? '👻 Artık bir hayaletsin. Ekibini izleyebilirsin.' : `💀 ${pname(e.id)} kurtarılamadı…`); break;
+    case 'dead': if (e.id === myId) { inv = [null, null, null, null]; saveInv(); buildInv(); } else fear = Math.max(0, fear - 15); toast(e.id === myId ? '👻 Artık bir hayaletsin. Üstündeki eşyaları kaybettin.' : `💀 ${pname(e.id)} kurtarılamadı…`); break;
     case 'rescue': toast(e.id === myId ? `🙌 ${pname(e.by)} seni kurtardı!` : `🙌 ${pname(e.id)} kurtarıldı!`); sfx.chime(); break;
-    case 'light': sfx.switch_(); break;
+    case 'light': sfx.switch_(); if (e.k && G.players[myId].scene === 'house') toast('💡 Bir ışık kendi kendine söndü…'); break;
     case 'nopower': toast('⚡ Elektrik yok. Sigorta kutusu evin sol dış duvarında.'); break;
     case 'power': sfx.power(e.on); if (e.k) toast('⚡ Sigorta attı! Işıklar söndü…'); else if (mine) toast(e.on ? '⚡ Elektrik geldi.' : '⚡ Elektriği kestin.'); break;
     case 'freed': toast(e.by === myId ? `🙂 ${psn(e.i)} serbest! Seni takip ediyor — karavana götür.` : `🙂 ${pname(e.by)}, ${psn(e.i)}'i buldu!`); sfx.chime(); break;
@@ -520,10 +604,28 @@ function handleEvent(e) {
     case 'lost': toast(`😟 ${psn(e.i)} geride kaldı, bekliyor.`); break;
     case 'saved': toast(`🚐 ${psn(e.i)} karavanda, güvende!`); sfx.chime(); vib(80); break;
     case 'pkill': toast(`💀 ${psn(e.i)} yakalandı… artık çok geç.`); sfx.scream(); break;
-    case 'corpse': toast(`✝️ ${psn(e.i)} ölü bulundu. Fotoğrafını çek, rapora yaz.`); break;
+    case 'corpse': fear = Math.max(0, fear - 8); toast(`✝️ ${psn(e.i)} ölü bulundu. Fotoğrafını çek, rapora yaz.`); break;
     case 'whisper': if (e.id === myId) { toast(`📻 "${e.t}"`); sfx.whisper(); vib(40); } break;
     case 'static': if (e.id === myId) toast('📻 Sadece cızırtı…'); break;
-    case 'photo': if (e.id === myId) { const n = e.got.length; toast(e.glitch ? '📷 Fotoğraf bozuk çıktı! Görüntüde garip parazit…' : n ? `📷 ${e.got.includes('K') ? 'ŞÜPHELİNİN fotoğrafını çektin!' : 'Ceset fotoğrafı çekildi.'} (+para)` : '📷 Çekildi. İşe yarar bir şey yok.'); } break;
+    case 'photo': if (e.id === myId) { const n = e.got.length; toast(n ? `📷 ${e.got.includes('K') ? 'ŞÜPHELİNİN fotoğrafını çektin!' : 'Ceset fotoğrafı çekildi.'} (+para)` : '📷 Çekildi. İşe yarar bir şey yok.'); } break;
+    case 'clue': if (nearMe(e.x, e.y, 13)) { const C2 = { kasap: ['🦶 Ağır, sürüklenen adım sesleri…', () => sfx.step(0.5)], takipci: ['…çok sessiz. Fazla sessiz.', null], kuklaci: ['🧵 Bir yerden tık tık, ip gerilme sesi…', () => sfx.click()], fisilti: ['🌬️ Biri adını fısıldadı mı?', () => sfx.whisper()], gurultucu: ['💥 Bir şey yere düşüp kırıldı!', () => sfx.crash()], gelin: ['😢 Uzaktan bir kadın ağlıyor…', () => sfx.sob()], karanlik: ['💡 Işıklar titredi…', () => sfx.power(0)], pence: ['🐺 Uzaktan bir uluma!', () => sfx.howl()], dehliz: ['🧱 Duvarların içinden sürtünme sesi…', () => sfx.scrape()], acgozlu: ['👃 Burun çekme, soluma sesi…', () => sfx.sniff()] }[e.k]; if (C2) { toast(C2[0]); C2[1] && C2[1](); } } break;
+    case 'blocked': if (nearMe(e.x, e.y, 10)) toast(e.k === 'tuz' ? '🧂 Tuz çizgisinin önünde bir şey durdu…' : '🕯️ Mum alevi titredi, bir şey yaklaşamıyor!'); break;
+    case 'blind': if (nearMe(e.x, e.y, 8)) toast('🔦 Fenerin gözünü aldı! Bir an durdu.'); break;
+    case 'vent': if (nearMe(e.x, e.y, 10)) { toast('🕳️ Havalandırmadan bir şey süründü…'); sfx.scrape(); } break;
+    case 'throw': if (e.id === myId) { dazeT = 1.6; fear = Math.max(0, fear - 6); vib(120); shakeT = 0.4; toast('🍽️ Bir şey fırlatıldı, sersemledin!'); } if (nearMe(e.x, e.y, 10)) sfx.crash(); break;
+    case 'sniff': if (nearMe(e.x, e.y, 8)) { sfx.sniff(); toast('👃 Bir şey kokunu alıyor…'); } break;
+    case 'trapped': toast('🪤 KAPAN TUTTU! Şüpheli bir süre kımıldayamaz.'); sfx.thud(); if (nearMe(e.x, e.y, 14)) vib(80); pings.push({ x: e.x, y: e.y, e: '🪤', sc: 'house', t: performance.now() }); break;
+    case 'eat': toast('🥩 Şüpheli yeme saldırdı, oyalanıyor!'); pings.push({ x: e.x, y: e.y, e: '🥩', sc: 'house', t: performance.now() }); break;
+    case 'alarm': if (nearMe(e.x, e.y, 16)) sfx.alarm(); break;
+    case 'wire': toast('🧵 Gürültü teli öttü! Şüpheli orada.'); sfx.alarm(); pings.push({ x: e.x, y: e.y, e: '🧵', sc: 'house', t: performance.now() }); break;
+    case 'ktel': if (e.id === myId) { toast('🧵 Bir tele takıldın! Etraf çınladı…'); sfx.alarm(); } break;
+    case 'sealed': toast('🔯 Mühür bir ruhu hapsetti!'); sfx.chime(); break;
+    case 'placed': if (e.id === myId) toast(`${ITEMS[e.k].e} ${ITEMS[e.k].n} yerleştirildi.`); break;
+    case 'holy': if (e.id === myId) toast(e.ok ? '💧 Ruh çığlık attı ve çekildi!' : '💧 Su yere döküldü… yakında ruh yok.'); if (e.ok) sfx.scream(); break;
+    case 'mirror': if (e.id === myId) toast(e.ok ? '🪞 Gelin kendi yüzünü gördü ve kaçtı!' : '🪞 Aynada sadece kendini görüyorsun.'); break;
+    case 'bride': if (e.id === myId) { toast('👰 Gözlerin buğulandı… BİRİ SENİ SEÇTİ.'); vib([60, 60, 60]); } break;
+    case 'needkit': toast('🦴 Burada bir şey var ama toplamak için elinde 🧪 Delil Kiti olmalı.'); break;
+    case 'qm': { const p = G.players[e.id]; if (!p) break; p.qm = { k: e.k, t: performance.now() }; pings.push({ x: e.x, y: e.y, e: QMSG[e.k].e, sc: e.sc, t: performance.now() }); if (e.id !== myId) { toast(`${QMSG[e.k].e} ${p.name}: ${QMSG[e.k].t}`); sfx.click(); } break; }
     case 'hunt': if (G.players[myId].scene === 'house' || e.on) { toast(e.on ? '🩸 AV BAŞLADI! Saklan ya da kaç!' : '🌫️ Sessizlik… şüpheli çekildi.'); if (e.on) { sfx.hunt(); vib([100, 50, 100]); } } break;
     case 'travel': toast('🚐 Yola çıktık… adres: ' + SC[G.mapId].addr); closeOverlays(); evSent = {}; RP.clear(); break;
     case 'arrive': toast(`📍 Vardık: ${SC[G.mapId].addr}. Rafdan ekipman al, kapıdan çık!`); sfx.chime(); break;
@@ -581,6 +683,7 @@ function enterGame() {
   $('menu').classList.add('hidden'); $('desk').classList.add('hidden'); $('hud').classList.remove('hidden');
   $('emoteMenu').classList.add('hidden'); buildInv();
   const me = G.players[myId]; camX = me.x - 5; camY = me.y - 5;
+  fear = 100; bat = 1; if (SET.mic && role !== 'solo' && !micStream) setMic(true); else updateMicUI();
   try { if (matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
   setTimeout(() => toast(G.phase === 'lobby' ? (myId === 0 ? '🖥️ Konsola dokun: vaka seç ve başlat.' : '🚐 Karavana bindin. Oda sahibi vakayı başlatacak.') : '🚐 Karavandasın.'), 400);
 }

@@ -115,40 +115,82 @@ const OT = {
   console: { solid: 1 }, extinguisher: { solid: 1 }, vwindow: { wall: 1 }, vsofa: { solid: 1 }, rack: { solid: 1 }, mirror: { wall: 1 }, vanexit: { wall: 1 }
 };
 
-/* =================== KANITLAR ve CİHAZLAR =================== */
+/* =================== KANITLAR ve EŞYALAR =================== */
 const EVID = {
   A: { n: 'Kanlı Ayak İzi', e: '👣', dev: 'uv' }, K: { n: 'Gizli Kan', e: '🩸', dev: 'lum' }, S: { n: 'Dondurucu Soğuk', e: '❄️', dev: 'termo' },
-  F: { n: 'Fısıltı', e: '📻', dev: 'radyo' }, P: { n: 'Pusula Sapması', e: '🧭', dev: 'pusula' }, D: { n: 'Kıl / Pençe Delili', e: '🦴', dev: null }, B: { n: 'Kayıt Bozulması', e: '📹', dev: null }
+  F: { n: 'Fısıltı', e: '📻', dev: 'radyo' }, P: { n: 'Pusula Sapması', e: '🧭', dev: 'pusula' }, D: { n: 'Kıl / Pençe Delili', e: '🦴', dev: 'kit' }, B: { n: 'Kayıt Bozulması', e: '📹', dev: 'video' }
 };
+// cat: dev (bir kez alınır, kalıcı) · boost (takviye, tek kullanım) · ritual · trap   place: yere konur
 const ITEMS = {
-  uv: { n: 'UV Fener', e: '🔦', d: 'Mor ışığı gizli ayak izlerini gösterir.' },
-  lum: { n: 'Luminol Spreyi', e: '🧴', d: 'Sık: silinmiş kan lekeleri parlar.', use: 'Sık' },
-  termo: { n: 'Termometre', e: '🌡️', d: 'Odanın sıcaklığını ölçer. Sıfırın altı = kanıt.' },
-  radyo: { n: 'Ruh Radyosu', e: '📻', d: 'Seslen: bir şey cevap verebilir…', use: 'Seslen' },
-  pusula: { n: 'Pusula', e: '🧭', d: 'Bir şey yakındaysa iğne çıldırır.' },
-  kamera: { n: 'Fotoğraf Makinesi', e: '📷', d: 'Ceset ya da şüphelinin fotoğrafı = ek para.', use: 'Çek' }
+  uv: { n: 'UV Fener', e: '🔦', cat: 'dev', p: 0, d: 'Mor ışığı gizli ayak izlerini gösterir.' },
+  lum: { n: 'Luminol Spreyi', e: '🧴', cat: 'dev', p: 0, d: 'Sık: silinmiş kan lekeleri parlar.', use: 'Sık' },
+  termo: { n: 'Termometre', e: '🌡️', cat: 'dev', p: 0, d: 'Odanın sıcaklığını ölçer. Sıfırın altı = kanıt.' },
+  radyo: { n: 'Ruh Radyosu', e: '📻', cat: 'dev', p: 0, d: 'Seslen: bir şey cevap verebilir…', use: 'Seslen' },
+  pusula: { n: 'Pusula', e: '🧭', cat: 'dev', p: 0, d: 'Bir şey yakındaysa iğne çıldırır.' },
+  kamera: { n: 'Fotoğraf Makinesi', e: '📷', cat: 'dev', p: 0, d: 'Ceset ya da şüphelinin fotoğrafı = ek para.', use: 'Çek' },
+  kit: { n: 'Delil Kiti', e: '🧪', cat: 'dev', p: 120, d: 'Elindeyken eşya ararsan kıl / pençe delilini toplarsın.' },
+  video: { n: 'Video Kamera', e: '📹', cat: 'dev', p: 150, d: 'Elinde tut: kayıt alır. Şüpheliye yakın kayıtta bozulma = kanıt.' },
+  telsiz: { n: 'Telsiz', e: '📟', cat: 'dev', p: 80, d: 'Envanterinde varsa telsizi olan arkadaşını uzaktan net duyarsın.' },
+  adrenalin: { n: 'Adrenalin', e: '💉', cat: 'boost', p: 40, d: 'Dayanıklılık dolar, korku azalır.', use: 'İğne' },
+  enerji: { n: 'Enerji İçeceği', e: '🥤', cat: 'boost', p: 30, d: '15 saniye daha hızlı koşarsın.', use: 'İç' },
+  koku: { n: 'Koku Spreyi', e: '🌫️', cat: 'boost', p: 50, d: '60 saniye kokun alınmaz (Aç Gözlü seni koklayamaz).', use: 'Sık' },
+  pil: { n: 'Yedek Pil', e: '🔋', cat: 'boost', p: 20, d: 'Fenerin pilini doldurur.', use: 'Tak' },
+  ayakkabi: { n: 'Sessiz Ayakkabı', e: '🥿', cat: 'boost', p: 60, d: 'Envanterindeyken yürüme sesin duyulmaz.' },
+  tuz: { n: 'Tuz', e: '🧂', cat: 'ritual', p: 40, d: 'Yere dök: ruhlar tuz çizgisini geçemez.', use: 'Dök', place: 1 },
+  mum: { n: 'Ritüel Mumu', e: '🕯️', cat: 'ritual', p: 60, d: 'Yak: 90 sn boyunca ruhlar yaklaşamaz (3 karo).', use: 'Yak', place: 1 },
+  su: { n: 'Kutsanmış Su', e: '💧', cat: 'ritual', p: 70, d: 'Yakındaki ruha serp: avı keser, sersemletir.', use: 'Serp' },
+  ayna: { n: 'El Aynası', e: '🪞', cat: 'ritual', p: 90, d: 'Yaslı Gelin\'e göster: kaçar.', use: 'Göster' },
+  muhur: { n: 'Mühür Çemberi', e: '🔯', cat: 'ritual', p: 120, d: 'Yere çiz: üstüne gelen ruh bir süre hapsolur.', use: 'Çiz', place: 1 },
+  kapan: { n: 'Ayı Kapanı', e: '🪤', cat: 'trap', p: 80, d: 'Kur: insan ya da canavar basarsa bir süre tutulur.', use: 'Kur', place: 1 },
+  et: { n: 'Et Yemi', e: '🥩', cat: 'trap', p: 50, d: 'Bırak: canavarlar koşup yemeye gider.', use: 'Bırak', place: 1 },
+  alarm: { n: 'Alarm Saati', e: '⏰', cat: 'trap', p: 40, d: 'Kur: birkaç saniye sonra çalar, şüpheliyi oraya çeker.', use: 'Kur', place: 1 },
+  tel: { n: 'Gürültü Teli', e: '🧵', cat: 'trap', p: 30, d: 'Ger: şüpheli geçince öter, yeri haritada görünür.', use: 'Ger', place: 1 }
 };
-const RACK_ITEMS = ['uv', 'lum', 'termo', 'radyo', 'pusula', 'kamera'];
+const START_OWN = { uv: 1, lum: 1, termo: 1, radyo: 1, pusula: 1, kamera: 1 };
+const CATS = { dev: '🔬 Kanıt cihazları', boost: '⚡ Takviyeler', ritual: '🕯️ Ritüel eşyaları', trap: '🪤 Tuzaklar' };
 
-/* =================== ŞÜPHELİLER (1. aşama: 3 tür) =================== */
+/* =================== ŞÜPHELİLER (10 tür) ===================
+   cls: h insan · g ruh · m canavar   walls: duvardan geçer   */
 const SUSPECTS = {
-  kasap: {
-    n: 'Kasap', e: '🔪', kind: 'İnsan', ev: ['A', 'K', 'D'], walls: false, speed: { patrol: 1.6, chase: 3.25, inv: 2.3 }, doorT: 0.9, checkHide: 0.45,
+  kasap: { n: 'Kasap', e: '🔪', kind: 'İnsan', cls: 'h', ev: ['A', 'K', 'D'], speed: { patrol: 1.6, chase: 3.25, inv: 2.3 }, doorT: 0.9, checkHide: 0.45,
     plus: 'Kapıları kırar, saklanma yerlerine sık bakar.', minus: 'Yavaş; koşanı uzun kovalayamaz.', hint: 'Ağır, gürültülü adım sesleri.',
-    look: { g: 'm', skin: '#e9e4da', hs: 'bald', hair: '#111111', shirt: '#3a2a22', pants: '#1c1814', hat: null, es: 'dot', ms: 'flat', apron: '#8a7a6a', scar: true }
-  },
-  fisilti: {
-    n: 'Fısıltı', e: '👻', kind: 'Ruh', ev: ['S', 'F', 'B'], walls: true, speed: { patrol: 1.4, chase: 3.35, inv: 2.2 }, doorT: 0, checkHide: 0.25,
-    plus: 'Duvarlardan geçer, çoğu zaman görünmezdir.', minus: 'Tuz çizgisini geçemez; ritüel mumu yanarken yaklaşamaz (2. aşama).', hint: 'Kulağına adını fısıldar, ışıklar titrer.',
-    look: { g: 'f', skin: '#cfd8e0', hs: 'long', hair: '#0c0c10', shirt: '#dfe6ea', pants: '#dfe6ea', dress: true, hat: null, es: 'dot', ms: 'o' }
-  },
-  pence: {
-    n: 'Pençe', e: '🐺', kind: 'Canavar', ev: ['A', 'D', 'P'], walls: false, speed: { patrol: 1.8, chase: 4.15, inv: 2.8 }, doorT: 0.35, checkHide: 0.3, turnSlow: 1,
-    plus: 'Düz koridorda en hızlı şüpheli.', minus: 'Dönüşlerde ve kapılarda yavaşlar.', hint: 'Uzaktan uluma, duvarlarda tırnak izleri.',
-    look: { g: 'm', skin: '#5a4a3a', hs: 'afro', hair: '#2a2018', shirt: '#3a2e22', pants: '#2a2018', hat: null, es: 'sharp', ms: 'teeth' }
-  }
+    look: { g: 'm', skin: '#e9e4da', hs: 'bald', hair: '#111111', shirt: '#3a2a22', pants: '#1c1814', hat: null, es: 'dot', ms: 'flat', apron: '#8a7a6a', scar: true } },
+  takipci: { n: 'Takipçi', e: '🎭', kind: 'İnsan', cls: 'h', ev: ['A', 'K', 'B'], speed: { patrol: 1.5, chase: 3.4, inv: 2.4 }, doorT: 0.4, checkHide: 0.35, quiet: 1,
+    plus: 'Adımları duyulmaz; kalp atışı uyarısı çok geç başlar.', minus: 'Ayı kapanına kolayca düşer, uzun süre kurtulamaz.', hint: 'Kayıtta görüntü bir anlığına donar.',
+    look: { g: 'm', skin: '#f4f4f0', hs: 'short', hair: '#1a1a1a', shirt: '#26262c', pants: '#18181c', hat: null, es: 'dot', ms: 'flat', top: 'jacket', top2: '#121216' } },
+  kuklaci: { n: 'Kuklacı', e: '🧵', kind: 'İnsan', cls: 'h', ev: ['A', 'D', 'B'], speed: { patrol: 1.5, chase: 3.2, inv: 2.2 }, doorT: 0.6, checkHide: 0.3,
+    plus: 'Evin içine kendi gürültü tellerini kurar.', minus: 'Fener ışığı gözünü alır, bir an duraksar.', hint: 'Yerde iplerle bağlanmış garip bebekler.',
+    look: { g: 'm', skin: '#dcc8b0', hs: 'side', hair: '#4a3a2a', shirt: '#5a2a4a', pants: '#2a1a2a', hat: null, es: 'round', ms: 'grin', top: 'vest', top2: '#2a1a1a' } },
+  fisilti: { n: 'Fısıltı', e: '👻', kind: 'Ruh', cls: 'g', walls: true, ev: ['S', 'F', 'B'], speed: { patrol: 1.4, chase: 3.35, inv: 2.2 }, doorT: 0, checkHide: 0.25,
+    plus: 'Duvarlardan geçer, çoğu zaman görünmezdir.', minus: 'Tuz çizgisini geçemez; ritüel mumuna yaklaşamaz.', hint: 'Kulağına adını fısıldar, ışıklar titrer.',
+    look: { g: 'f', skin: '#cfd8e0', hs: 'long', hair: '#0c0c10', shirt: '#dfe6ea', pants: '#dfe6ea', dress: true, hat: null, es: 'dot', ms: 'o' } },
+  gurultucu: { n: 'Gürültücü', e: '🪑', kind: 'Ruh', cls: 'g', walls: true, ev: ['F', 'P', 'B'], speed: { patrol: 1.5, chase: 3.2, inv: 2.3 }, doorT: 0, checkHide: 0.2,
+    plus: 'Eşya fırlatır; isabet edince sersemletir.', minus: 'Her fırlatma yerini belli eder; kutsanmış su onu uzun süre susturur.', hint: 'Eşyalar kendi kendine düşer, kapılar çarpar.',
+    look: { g: 'm', skin: '#c8d0d8', hs: 'spiky', hair: '#3a3a4a', shirt: '#8a8a9a', pants: '#5a5a6a', hat: null, es: 'dot', ms: 'o' } },
+  gelin: { n: 'Yaslı Gelin', e: '👰', kind: 'Ruh', cls: 'g', walls: true, ev: ['S', 'K', 'F'], speed: { patrol: 1.4, chase: 3.45, inv: 2.3 }, doorT: 0, checkHide: 0.2,
+    plus: 'Bir kişiyi seçer ve sadece onu amansızca kovalar.', minus: 'Hedefi saklanınca kimseyi göremez; aynayı görünce kaçar.', hint: 'Hedef seçtiği kişinin ekranında beyaz pus.',
+    look: { g: 'f', skin: '#ecebf0', hs: 'long', hair: '#141414', shirt: '#f8f8f8', pants: '#f8f8f8', dress: true, hat: null, es: 'sleepy', ms: 'sad' } },
+  karanlik: { n: 'Karanlık', e: '🌑', kind: 'Ruh', cls: 'g', walls: true, ev: ['S', 'P', 'B'], speed: { patrol: 1.4, chase: 3.1, inv: 2.2 }, doorT: 0, checkHide: 0.25,
+    plus: 'Işıkları söndürür, karanlıkta çok hızlanır.', minus: 'Fenerin tam ışığı doğrudan tutulursa yavaşlar.', hint: 'Girdiği odanın ışığı titrer, fener pili hızla biter.',
+    look: { g: 'm', skin: '#16161c', hs: 'bald', hair: '#000000', shirt: '#0a0a0e', pants: '#0a0a0e', hat: null, es: 'dot', ms: 'flat' } },
+  pence: { n: 'Pençe', e: '🐺', kind: 'Canavar', cls: 'm', ev: ['A', 'D', 'P'], speed: { patrol: 1.8, chase: 4.15, inv: 2.8 }, doorT: 0.35, checkHide: 0.3, turnSlow: 1,
+    plus: 'Düz koridorda en hızlı şüpheli.', minus: 'Dönüşlerde ve kapılarda yavaşlar; et yemine koşar.', hint: 'Uzaktan uluma, duvarlarda tırnak izleri.',
+    look: { g: 'm', skin: '#5a4a3a', hs: 'afro', hair: '#2a2018', shirt: '#3a2e22', pants: '#2a2018', hat: null, es: 'sharp', ms: 'teeth' } },
+  dehliz: { n: 'Dehliz', e: '🕳️', kind: 'Canavar', cls: 'm', ev: ['D', 'S', 'P'], speed: { patrol: 1.5, chase: 3.5, inv: 2.4 }, doorT: 0.5, checkHide: 0.3, vents: 1,
+    plus: 'Havalandırmadan geçip başka bir odada çıkar.', minus: 'Açık alanda hantal; alarma koşar.', hint: 'Duvarların içinden sürtünme sesi.',
+    look: { g: 'm', skin: '#6a7a5a', hs: 'bald', hair: '#000000', shirt: '#3a4a2a', pants: '#2a3a1a', hat: null, es: 'sharp', ms: 'teeth' } },
+  acgozlu: { n: 'Aç Gözlü', e: '👃', kind: 'Canavar', cls: 'm', ev: ['A', 'K', 'P'], speed: { patrol: 1.6, chase: 3.6, inv: 2.6 }, doorT: 0.6, checkHide: 0.35, smell: 1,
+    plus: 'Koku alır; saklananı koklayarak bulur.', minus: 'Koku spreyi izini kaybettirir; et yemine dayanamaz.', hint: 'Soluma ve koklama sesi, kayıpların yanında yemek artıkları.',
+    look: { g: 'm', skin: '#8a6a5a', hs: 'buzz', hair: '#3a2a1a', shirt: '#5a3a2a', pants: '#3a2a1a', hat: null, es: 'round', ms: 'teeth', apron: '#6a5a4a' } }
 };
 const SUSPECT_IDS = Object.keys(SUSPECTS);
+
+/* =================== YAN GÖREVLER =================== */
+const CHALLENGES = {
+  rescue_mate: { n: 'Yakalanan bir arkadaşını kurtar', multi: 1 }, photo_k: { n: 'Şüphelinin fotoğrafını çek' }, no_hide: { n: 'Hiç saklanmadan vakayı bitir' },
+  fast: { n: '10 dakikadan kısa sürede kapat' }, trap: { n: 'Bir tuzağı şüpheliye yakalat' }, all_alive: { n: 'Bütün diri kayıpları kurtar' },
+  all_ev: { n: 'Şüphelinin 3 kanıtını da bul' }, no_dead: { n: 'Ekipten kimse ölmesin' }, ritual: { n: 'Bir ritüel eşyası kullan' }
+};
 
 /* =================== ZORLUK =================== */
 const DIFFS = [
@@ -169,7 +211,14 @@ const LAST_SEEN = ['Gece yarısı eve girerken görüldü.', 'Telefonu en son bu
 const WITNESS = {
   kasap: ['Komşu: "Geceleri ağır, sürüklenen adım sesleri duyuyorum."', 'Postacı: "Kapının önünde kurumuş kan gördüm sanki."'],
   fisilti: ['Komşu: "Işıklar kendi kendine yanıp sönüyor, kimse yaşamıyor orada."', 'Çocuk: "Pencerede beyaz elbiseli bir kadın vardı."'],
-  pence: ['Komşu: "Köpeğim o evin yanından geçmek istemiyor."', 'Bekçi: "Bir hayvan ulumasıydı ama… çok büyüktü."']
+  pence: ['Komşu: "Köpeğim o evin yanından geçmek istemiyor."', 'Bekçi: "Bir hayvan ulumasıydı ama… çok büyüktü."'],
+  takipci: ['Komşu: "Pencerede maskeli biri vardı, sonra kayboldu."', 'Kurye: "Biri beni sokağın sonuna kadar izledi, hiç ses çıkarmadan."'],
+  kuklaci: ['Çocuk: "Bahçede ipe bağlı bebekler sallanıyordu."', 'Komşu: "Gece biri tıkırtıyla bir şeyler gerdi, tel gibi."'],
+  gurultucu: ['Komşu: "Evden tabak kırılma sesleri geliyor, kimse yok ama."', 'Bekçi: "Kapılar kendi kendine çarpıyor."'],
+  gelin: ['Yaşlı kadın: "Düğününde ölen bir gelin vardı o evde…"', 'Komşu: "Beyaz duvaklı bir kadın pencereden bakıyordu."'],
+  karanlik: ['Elektrikçi: "Sigortada sorun yok ama ışıklar sürekli sönüyor."', 'Komşu: "O ev sokak lambası yanarken bile karanlık."'],
+  dehliz: ['Tesisatçı: "Havalandırma borularında bir şey kıpırdıyordu."', 'Komşu: "Duvarların içinden sürtünme sesi geliyor."'],
+  acgozlu: ['Kasap: "Biri her gece arka kapıma bıraktığım artıkları çalıyor."', 'Komşu: "Sanki bir şey burnunu çekerek dolaşıyor."']
 };
 const LOOK_RND = {
   skin: ['#f3c391', '#e8b48a', '#c98e62', '#8d5a3b', '#f6d2b0'], hair: ['#2a1a10', '#5a3418', '#a0683a', '#d8b860', '#111111', '#8a2a1a', '#cfcfcf'],

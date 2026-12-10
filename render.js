@@ -52,10 +52,11 @@ function render(dt) {
   for (const i of G.searched) { const o = s.O[i]; if (!o || s.id !== 'house') continue; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(o.x + 0.2, o.y + o.h - 0.25, Math.min(0.6, o.w - 0.4), 0.12); }
   // luminol ile görünen kan
   if (inHouse) for (const i of G.bloodSeen) { const b = C.blood[i]; if (!b) continue; ctx.fillStyle = 'rgba(80,255,220,.55)'; ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 0.6, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(160,255,240,.6)'; ctx.fillRect(b.x - b.r * 0.3, b.y - 0.03, b.r * 0.5, 0.05); }
+  if (inHouse) { for (const d of C.decor || []) drawDecor(ctx, d); for (const it of G.placed || []) drawPlaced(ctx, it, now); }
   if (tapMark && now - tapMark.t < 600) { const k = (now - tapMark.t) / 600; ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - k)})`; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.ellipse(tapMark.x, tapMark.y, 0.2 + k * 0.2, (0.2 + k * 0.2) * 0.5, 0, 0, 7); ctx.stroke(); }
   // ışık kaynakları (fenerler)
   const lights = [];
-  for (const p of G.players) { const rp = rpm[p.id]; if (!rp || p.dead || p.down) continue; lights.push({ x: rp.x, y: rp.y, dir: rp.dir, hid: p.hid >= 0, p }); }
+  for (const p of G.players) { const rp = rpm[p.id]; if (!rp || p.dead || p.down) continue; lights.push({ x: rp.x, y: rp.y, dir: rp.dir, hid: p.hid >= 0, p, sc: p === me ? batScale() : 1 }); }
   const hidden = me.hid >= 0;
   // karanlık
   if (!s.van) {
@@ -74,7 +75,7 @@ function render(dt) {
       dctx.fillStyle = gr; dctx.fillRect(cx - r, cy - r, r * 2, r * 2);
     }
     for (const L of lights) {
-      const isMe = L.p === me, R0 = L.hid ? 2.4 : 7, pts = lightPoly(s, L.x, L.y, L.dir, L.hid);
+      const isMe = L.p === me, R0 = (L.hid ? 2.4 : 7) * L.sc, pts = lightPoly(s, L.x, L.y, L.dir, L.hid, L.sc);
       const gr = dctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, R0);
       gr.addColorStop(0, `rgba(0,0,0,${isMe ? 1 : 0.85})`); gr.addColorStop(L.hid ? 0.3 : 0.55, L.hid ? 'rgba(0,0,0,.55)' : `rgba(0,0,0,${isMe ? 0.92 : 0.75})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       dctx.fillStyle = gr; dctx.beginPath(); dctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) dctx.lineTo(pts[i], pts[i + 1]); dctx.closePath(); dctx.fill();
@@ -117,6 +118,7 @@ function render(dt) {
     if (G.hunt || me.dead) {
       ka = visOf(s, vr, lights, kr);
       if (C.type === 'fisilti' && !me.dead) ka *= (K.state === 'chase' || Math.hypot(kr.x - vr.x, kr.y - vr.y) < 4) ? 1 : 0;
+      if (C.type === 'gelin' && !me.dead && C.K.bride !== myId) ka *= 0.35;
       if (me.dead) ka = Math.max(ka, 0.5);
     }
     if (ka > 0.02) ents.push({ y: kr.y, a: ka, f: () => drawSuspect(ctx, C.type, kr, now, G.hunt) });
@@ -127,6 +129,10 @@ function render(dt) {
   // alçak eşyanın altındaysan masa üstü üstüne tekrar çizilir (altına girdiğin belli olsun)
   for (const p of G.players) { const rp = rpm[p.id]; if (!rp || !p.cr || !lowAt(s, rp.x, rp.y)) continue; const tx = Math.floor(rp.x), ty = Math.floor(rp.y); ctx.fillStyle = 'rgba(40,24,14,.72)'; ctx.fillRect(tx, ty - 0.1, 1, 0.85); }
   if (inHouse && G.hunt && G._kr) { const kr = G._kr, kd = Math.hypot(kr.x - vr.x, kr.y - vr.y); if (kd < 6.5 && los(s, vr.x, vr.y, kr.x, kr.y) && (C.type !== 'fisilti' || kd < 4)) suspectEyes(ctx, C.type, kr, 0.35 + 0.45 * (1 - kd / 6.5)); }
+  // hızlı mesaj baloncukları ve işaretler
+  for (const p of G.players) { const rp = rpm[p.id]; if (!rp || !p.qm || now - p.qm.t > 3500 || p.hid >= 0) continue; const Q = QMSG[p.qm.k]; ctx.font = 'bold 0.26px "Pixelify Sans",monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const tw = ctx.measureText(Q.t).width + 0.5, by = rp.y - 2.05; ctx.fillStyle = 'rgba(240,232,214,.95)'; ctx.fillRect(rp.x - tw / 2, by - 0.2, tw, 0.4); ctx.fillStyle = '#1a120a'; ctx.fillText(Q.e + ' ' + Q.t, rp.x, by); }
+  pings = pings.filter(q => now - q.t < 7000);
+  for (const q of pings) { if (q.sc !== me.scene) continue; const k = ((now - q.t) / 900) % 1; ctx.strokeStyle = `rgba(255,210,80,${1 - k})`; ctx.lineWidth = 0.06; ctx.beginPath(); ctx.ellipse(q.x, q.y, 0.2 + k * 0.6, (0.2 + k * 0.6) * 0.5, 0, 0, 7); ctx.stroke(); emoIcon(ctx, q.e, q.x, q.y - 0.6 + Math.sin(now / 200) * 0.06, 0.42); }
   // sprey efekti
   sprayFx = sprayFx.filter(q => now - q.t < 700);
   for (const q of sprayFx) { const k = (now - q.t) / 700; ctx.fillStyle = `rgba(200,240,255,${0.5 * (1 - k)})`; ctx.beginPath(); ctx.arc(q.x + Math.cos(q.a) * k * 2, q.y + Math.sin(q.a) * k * 2, 0.15 + k * 0.4, 0, 7); ctx.fill(); }
@@ -163,12 +169,19 @@ function render(dt) {
     g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, `rgba(140,0,0,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   }
   if (me.dead) { ctx.fillStyle = 'rgba(60,80,120,.18)'; ctx.fillRect(0, 0, w, h); }
+  // korku: ekran kenarı kararır
+  if (fear < 70 && !me.dead) { const k = (70 - fear) / 70, g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (0.45 - 0.25 * k), w / 2, h / 2, Math.max(w, h) * 0.72); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${0.85 * k})`); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
+  // yaslı gelin hedefi: beyaz pus
+  if (inHouse && G.hunt && C.type === 'gelin' && C.K.bride === myId) { ctx.fillStyle = `rgba(230,235,245,${0.14 + 0.05 * Math.sin(now / 500)})`; ctx.fillRect(0, 0, w, h); }
+  if (dazeT > 0) { ctx.fillStyle = `rgba(255,255,255,${dazeT * 0.25})`; ctx.fillRect(0, 0, w, h); }
+  // ekran dışındaki işaretlere ok
+  for (const q of pings) { if (q.sc !== me.scene) continue; const sx = (q.x - camX) * S, sy = (q.y - camY) * S; if (sx > 0 && sy > 0 && sx < w && sy < h) continue; const a = Math.atan2(sy - h / 2, sx - w / 2), cx = w / 2 + Math.cos(a) * Math.min(w, h) * 0.42, cy = h / 2 + Math.sin(a) * Math.min(w, h) * 0.42; ctx.save(); ctx.translate(cx, cy); ctx.font = `${22 * dpr}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.e, 0, 0); ctx.restore(); }
   if (flashT > 0) { flashT -= dt; ctx.fillStyle = `rgba(255,255,255,${Math.max(0, flashT / 0.35)})`; ctx.fillRect(0, 0, w, h); }
   if (s.van && (G.phase === 'lobby' || G.phase === 'travel')) { // yolculuk sarsıntısı
     const k = G.phase === 'travel' ? 1.5 : 0.5; cv.style.transform = `translate(${Math.sin(now / 90) * k}px,${Math.sin(now / 57) * k}px)`;
   } else cv.style.transform = '';
 }
-let shakeT = 0;
+let shakeT = 0, pings = [];
 
 /* ============== ANA MENÜ: DEDEKTİF MASASI ============== */
 const deskBuf = document.createElement('canvas'); deskBuf.width = 320; deskBuf.height = 180;

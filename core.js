@@ -157,7 +157,7 @@ function newWorld(players) {
   return {
     phase: 'lobby', mapId: 'house', diff: 1, t: 0, players, evq: [], noises: [],
     doors: {}, power: false, lights: {}, lamps: {}, tv: {}, searched: new Set(), floor: [], fps: [], blood: [], bloodSeen: new Set(),
-    evidence: new Set(), report: { persons: {}, guess: null }, photos: new Set(), C: null, result: null, caseId: null, hunt: false, huntT: 0, caseT: 0, travelT: 0, flick: false, lairSearch: 0
+    evidence: new Set(), report: { persons: {}, guess: null }, photos: new Set(), C: null, result: null, caseId: null, hunt: false, huntT: 0, caseT: 0, travelT: 0, flick: false, flickT: 0, placed: [], placeSeq: 0
   };
 }
 /* ---------- vaka üretimi (oda sahibinde) ---------- */
@@ -183,9 +183,17 @@ function genCase(mapId, diff) {
     for (const ri of rooms) { const r = s.ROOMS[ri]; for (let k = 0; k < 4; k++) blood.push({ x: r.x0 + 0.5 + Math.random() * (r.x1 - r.x0), y: r.y0 + 0.5 + Math.random() * (r.y1 - r.y0), r: 0.18 + Math.random() * 0.2 }); }
   }
   const lr = s.ROOMS[lair];
+  // davranış ipuçları: yerde süsler
+  const decor = [], rp = () => { const r = s.ROOMS[Math.random() < 0.5 ? lair : Math.floor(Math.random() * s.ROOMS.length)]; return { x: r.x0 + 0.6 + Math.random() * (r.x1 - r.x0 - 0.2), y: r.y0 + 0.6 + Math.random() * (r.y1 - r.y0 - 0.2) }; };
+  const dk = { kuklaci: 'doll', pence: 'scratch', acgozlu: 'food', gurultucu: 'broken' }[type];
+  if (dk) for (let i = 0; i < 5; i++) decor.push({ k: dk, ...rp(), a: Math.random() * 6 });
+  if (type === 'acgozlu') persons.forEach(p => decor.push({ k: 'food', x: p.x + 0.7, y: p.y + 0.3, a: 1 }));
+  const chPool = Object.keys(CHALLENGES).filter(k => !CHALLENGES[k].multi || G.players.length > 1);
+  const challenges = shuffle(chPool).slice(0, 2);
   return {
+    decor, challenges,
     type, lair, persons, blood, witness: pick(WITNESS[type]), prepEnd: D.prep, spd: D.spd,
-    K: { x: (lr.x0 + lr.x1) / 2 + 0.5, y: (lr.y0 + lr.y1) / 2 + 0.5, dir: Math.PI / 2, state: 'idle', goal: null, path: null, repath: 0, seenT: -99, lastSeen: null, target: -1, checkSpot: -1, timer: 0, stun: 0, hc: 5, stuck: 0, moving: false, det: {}, doorWait: 0, fpAcc: 0, vis: 0, pspd: 0 },
+    K: { x: (lr.x0 + lr.x1) / 2 + 0.5, y: (lr.y0 + lr.y1) / 2 + 0.5, dir: Math.PI / 2, state: 'idle', goal: null, path: null, repath: 0, seenT: -99, lastSeen: null, target: -1, checkSpot: -1, timer: 0, stun: 0, hc: 5, stuck: 0, moving: false, det: {}, doorWait: 0, fpAcc: 0, vis: 0, pspd: 0, flashCD: 0, bride: -1, ventT: 20, throwT: 5, clueT: 15, bait: -1, slow: 1 },
     temps: Array.from({ length: s.ROOMS.length }, (_, i) => i === lair ? (SUSPECTS[type].ev.includes('S') ? -3 - Math.random() * 4 : 7 + Math.random() * 3) : 15 + Math.random() * 5)
   };
 }

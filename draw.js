@@ -356,12 +356,18 @@ function drawPerson(g, ps, rp, now) {
   }
 }
 // şüpheli
+const SUS_SC = { pence: 1.25, dehliz: 1.3, acgozlu: 1.3 };
 function drawSuspect(g, type, rp, now, hunt) {
-  const S = SUSPECTS[type], sc = type === 'pence' ? 1.25 : 1.15, face = faceOf(rp.dir), x = rp.x, y = rp.y;
-  if (type === 'fisilti') {
-    const bob = Math.sin(now / 300) * 0.08; g.globalAlpha *= 0.55 + 0.25 * Math.sin(now / 90) * (Math.random() < 0.1 ? 1 : 0.3);
-    shadowAt(g, x, y, 0.25);
+  const S = SUSPECTS[type], sc = SUS_SC[type] || 1.15, face = faceOf(rp.dir), x = rp.x, y = rp.y;
+  if (S.walls) { // ruhlar: yarı saydam, süzülür
+    const bob = Math.sin(now / 300) * 0.08;
+    g.globalAlpha *= type === 'karanlik' ? 0.85 : 0.55 + 0.25 * Math.sin(now / 90) * (Math.random() < 0.1 ? 1 : 0.3);
+    if (type !== 'karanlik') shadowAt(g, x, y, 0.25);
+    else { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.ellipse(x, y, 0.7, 0.3, 0, 0, 7); g.fill(); }
     g.drawImage(charSpr(S.look, face, 0), 0, 0, 32, 40, x - 0.5 * sc, y - 1.25 * sc - 0.15 + bob, sc, 1.25 * sc);
+    if (type === 'gelin' && face !== 3) { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x - 0.42 * sc, y - 1.42 * sc + bob, 0.84 * sc, 0.5 * sc); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x - 0.48 * sc, y - 1.0 * sc + bob, 0.96 * sc, 0.9 * sc); }
+    if (type === 'karanlik') { for (let i = 0; i < 5; i++) { const a = now / 400 + i * 1.3; g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(x + Math.cos(a) * 0.45, y - 0.7 + Math.sin(a * 1.3) * 0.5, 0.18, 0, 7); g.fill(); } }
+    if (type === 'gurultucu') { const a = now / 200; emoIcon(g, '🍽️', x + Math.cos(a) * 0.6, y - 1.2 + Math.sin(a) * 0.2, 0.25); }
     return;
   }
   shadowAt(g, x, y, 0.4);
@@ -369,24 +375,45 @@ function drawSuspect(g, type, rp, now, hunt) {
   const tool = () => {
     const side = face === 1 ? -1 : face === 2 ? 1 : (face === 0 ? 1 : -1), hx = x + side * 0.42 * sc, hy = y - 0.62 * sc;
     g.save(); g.translate(hx, hy); g.rotate(face === 1 ? Math.PI * 0.85 : face === 2 ? Math.PI * 0.15 : Math.PI / 2 + side * 0.3);
-    if (type === 'kasap') { g.fillStyle = '#2a1b12'; g.fillRect(-0.04, -0.05, 0.14, 0.1); g.fillStyle = '#c8ccd4'; g.fillRect(0.1, -0.12, 0.3, 0.2); g.fillStyle = '#8a1010'; g.fillRect(0.28, -0.12, 0.12, 0.2); }
+    if (type === 'kasap' || type === 'acgozlu') { g.fillStyle = '#2a1b12'; g.fillRect(-0.04, -0.05, 0.14, 0.1); g.fillStyle = '#c8ccd4'; g.fillRect(0.1, -0.12, 0.3, 0.2); g.fillStyle = '#8a1010'; g.fillRect(0.28, -0.12, 0.12, 0.2); }
+    else if (type === 'takipci') { g.fillStyle = '#2a1b12'; g.fillRect(-0.04, -0.04, 0.14, 0.08); g.fillStyle = '#d8dce4'; g.fillRect(0.1, -0.035, 0.34, 0.07); }
+    else if (type === 'kuklaci') { g.strokeStyle = '#d8d0c0'; g.lineWidth = 0.02; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(0.3, -0.3 + k * 0.15 + Math.sin(now / 200 + k) * 0.05); g.stroke(); } g.fillStyle = '#8a5a3a'; g.fillRect(0.25, -0.35, 0.06, 0.4); }
     else { g.fillStyle = '#e8e0d0'; for (let k = 0; k < 3; k++) g.fillRect(0.05, -0.1 + k * 0.08, 0.22, 0.03); }
     g.restore();
   };
   if (face === 3) tool();
-  g.drawImage(sp, x - 0.5 * sc, y - 1.25 * sc, sc, 1.5 * sc);
+  if (type === 'dehliz') { g.save(); g.translate(x, y); g.scale(1.15, 0.82); g.drawImage(sp, -0.5 * sc, -1.25 * sc, sc, 1.5 * sc); g.restore(); }
+  else g.drawImage(sp, x - 0.5 * sc, y - 1.25 * sc, sc, 1.5 * sc);
+  if (type === 'takipci' && face !== 3) { g.fillStyle = '#f4f4f0'; g.fillRect(x - 0.3, y - 1.55, 0.6, 0.45); g.fillStyle = '#111'; g.fillRect(x - 0.18, y - 1.4, 0.1, 0.06); g.fillRect(x + 0.08, y - 1.4, 0.1, 0.06); g.fillRect(x - 0.1, y - 1.22, 0.2, 0.03); }
   if (type === 'pence' && face !== 3) { g.fillStyle = '#2a2018'; g.beginPath(); g.moveTo(x - 0.35, y - 1.6); g.lineTo(x - 0.25, y - 1.95); g.lineTo(x - 0.1, y - 1.6); g.moveTo(x + 0.1, y - 1.6); g.lineTo(x + 0.25, y - 1.95); g.lineTo(x + 0.35, y - 1.6); g.fill(); }
+  if (type === 'acgozlu' && face !== 3) { g.fillStyle = '#6a4a3a'; g.fillRect(x - 0.1, y - 1.38, 0.2, 0.16); }
   if (face !== 3) tool();
 }
 function suspectEyes(g, type, rp, a) {
-  const sc = type === 'pence' ? 1.25 : 1.15, face = faceOf(rp.dir); if (face === 3) return;
-  const top = rp.y - 1.25 * sc - (type === 'fisilti' ? 0.15 : 0), ey = top + (16 / 48) * 1.5 * sc, L = rp.x - 0.5 * sc;
+  const sc = SUS_SC[type] || 1.15, face = faceOf(rp.dir); if (face === 3) return;
+  const ghost = SUSPECTS[type].walls, top = rp.y - 1.25 * sc - (ghost ? 0.15 : 0) + (type === 'dehliz' ? 0.35 : 0), ey = top + (16 / 48) * 1.5 * sc, L = rp.x - 0.5 * sc;
   const xs = face === 0 ? [11.5, 19.5] : face === 1 ? [10] : [22];
-  const col = type === 'fisilti' ? '200,230,255' : type === 'pence' ? '255,200,40' : '255,30,30';
+  const col = type === 'karanlik' ? '255,255,255' : ghost ? '200,230,255' : SUSPECTS[type].cls === 'm' ? '255,200,40' : '255,30,30';
   g.save(); g.shadowColor = `rgb(${col})`; g.shadowBlur = 12 * dpr; g.fillStyle = `rgba(${col},${a})`;
   g.beginPath(); for (const ex of xs) g.arc(L + (ex / 32) * sc, ey, 0.05, 0, 7); g.fill(); g.restore();
 }
-
+// yere konan eşyalar ve ipucu süsleri
+function drawPlaced(g, it, now) {
+  const x = it.x, y = it.y;
+  if (it.k === 'tuz') { g.fillStyle = 'rgba(240,240,240,.85)'; for (let i = -4; i <= 4; i++) g.fillRect(x + i * 0.1 - 0.03, y + Math.sin(i * 2.3) * 0.04, 0.07, 0.07); return; }
+  if (it.k === 'muhur') { g.strokeStyle = 'rgba(200,170,255,.8)'; g.lineWidth = 0.04; g.beginPath(); g.arc(x, y, 0.4, 0, 7); g.stroke(); g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + now / 3000; g.lineTo(x + Math.cos(a) * 0.38, y + Math.sin(a) * 0.38); } g.closePath(); g.stroke(); return; }
+  if (it.k === 'mum') { g.fillStyle = `rgba(255,200,100,${0.12 + 0.04 * Math.sin(now / 80)})`; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  if (it.k === 'ktel') { g.strokeStyle = 'rgba(200,200,200,.35)'; g.lineWidth = 0.02; g.beginPath(); g.moveTo(x - 0.45, y); g.lineTo(x + 0.45, y); g.stroke(); return; }
+  if (it.k === 'tel') { g.strokeStyle = 'rgba(220,60,60,.7)'; g.lineWidth = 0.03; g.beginPath(); g.moveTo(x - 0.45, y); g.lineTo(x + 0.45, y); g.stroke(); }
+  if (it.k === 'alarm' && it.t < 8) emoIcon(g, '🔊', x + 0.3, y - 0.45 + Math.sin(now / 60) * 0.05, 0.3);
+  emoIcon(g, ITEMS[it.k].e, x, y - 0.1, 0.38);
+}
+function drawDecor(g, d) {
+  if (d.k === 'doll') { emoIcon(g, '🪆', d.x, d.y, 0.35); g.strokeStyle = 'rgba(220,210,190,.5)'; g.lineWidth = 0.02; g.beginPath(); g.moveTo(d.x, d.y - 0.2); g.lineTo(d.x + 0.3, d.y - 0.6); g.stroke(); }
+  else if (d.k === 'scratch') { g.strokeStyle = 'rgba(30,20,14,.7)'; g.lineWidth = 0.035; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(d.x - 0.2 + k * 0.1, d.y - 0.2); g.lineTo(d.x + k * 0.1, d.y + 0.2); g.stroke(); } }
+  else if (d.k === 'food') { g.fillStyle = 'rgba(140,40,30,.8)'; g.fillRect(d.x - 0.12, d.y - 0.05, 0.24, 0.1); g.fillStyle = '#e8e0d0'; g.fillRect(d.x + 0.05, d.y - 0.1, 0.18, 0.04); }
+  else if (d.k === 'broken') { g.fillStyle = 'rgba(230,230,230,.7)'; for (let k = 0; k < 4; k++) g.fillRect(d.x + Math.cos(d.a + k) * 0.2, d.y + Math.sin(d.a + k * 2) * 0.1, 0.08, 0.05); }
+}
 /* ---------- ışık ---------- */
 // ortam ışığı: yanan oda, sokak lambası, ay ışığı
 function ambientAt(s, x, y) {
@@ -404,18 +431,18 @@ function ambientAt(s, x, y) {
 }
 function flashCone(o, p, hidden) {
   const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy); if (d < 0.05) return 1;
-  const a = Math.atan2(dy, dx), Rr = hidden ? 2.4 : 7;
-  const maxD = hidden ? 2.4 : 2.2 + 4.8 * clamp((0.72 - Math.abs(angDiff(a, o.dir))) / 0.2, 0, 1);
+  const sc = o.sc || 1, a = Math.atan2(dy, dx), Rr = (hidden ? 2.4 : 7) * sc;
+  const maxD = (hidden ? 2.4 : 2.2 + 4.8 * clamp((0.72 - Math.abs(angDiff(a, o.dir))) / 0.2, 0, 1)) * sc;
   if (d > maxD + 0.3) return 0;
   const t = d / Rr, mid = hidden ? 0.3 : 0.55, midA = hidden ? 0.55 : 0.92;
   const lum = t < mid ? 1 - (1 - midA) * t / mid : midA * Math.max(0, (1 - t) / (1 - mid));
   return Math.min(1, lum * 1.15) * Math.min(1, (maxD + 0.3 - d) / 0.5);
 }
-function lightPoly(s, ox, oy, dir, hidden) {
+function lightPoly(s, ox, oy, dir, hidden, sc = 1) {
   const pts = [], N = 160;
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2;
-    const maxD = hidden ? 2.4 : 2.2 + 4.8 * clamp((0.72 - Math.abs(angDiff(a, dir))) / 0.2, 0, 1);
+    const maxD = (hidden ? 2.4 : 2.2 + 4.8 * clamp((0.72 - Math.abs(angDiff(a, dir))) / 0.2, 0, 1)) * sc;
     const d = castRay(s, ox, oy, a, maxD); pts.push(ox + Math.cos(a) * d, oy + Math.sin(a) * d);
   }
   return pts;

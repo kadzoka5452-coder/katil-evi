@@ -257,7 +257,13 @@ Ayrıca kanıt sayılmayan ama tahmine yardım eden **davranış ipuçları** va
 Hepsini tek seferde değil, oynanabilir aşamalarla yapmak:
 - ✅ **(YAPILDI, 2026-12-10)** **1. Aşama — çekirdek:** karavan lobisi (+ yolculuk ve park), konsol menüsü (vaka dosyası, rapor, harita/zorluk/ayar, başlat/kapat), **1 harita** (referans tarzında ev + bahçe + sokak), **3 şüpheli** (1 insan, 1 ruh, 1 canavar), **4 kanıt cihazı** + fotoğraf makinesi, kayıp kişiler (ölü/diri), rapor → para, yeni animasyonlar + eğilme, envanter, sigorta/ışıklar, kayıt.
   - Yapılanlar: dedektif masası menüsü + kimlik kartı, karavan (TV'de akan yol, pencerelerde akan manzara, raf, konsol), Ihlamur Sk. 13 evi (6 oda, bahçe, sokak, karavan kapı önünde), Kasap / Fısıltı / Pençe, 5 cihaz + kamera (UV, luminol, termometre, ruh radyosu, pusula), kıl/pençe için arama, kayıp kişiler (ipini çöz → peşinden gelir → karavana getir; ölüyü incele + fotoğrafla), hazırlık + av döngüsü, yakalanınca 60 sn bağlı → hayalet, rapor → para (dönen yedekli kayıt), 8 kareli yürüme/koşu animasyonu + hızlanma geçişi, eğilme (sessiz, alçak eşyanın altına girme, siper), 4 slot envanter, sigorta + oda ışık düğmeleri, 4 kişilik online, #KOD davet linki.
-- **2. Aşama:** mağaza (takviye, ritüel, tuzak), 10 şüphelinin tamamı ve 7 kanıt, korku göstergesi, av döngüsü, challenge'lar, sesli sohbet.
+- **2. Aşama ✅ (YAPILDI, 2026-12-10):** mağaza (takviye, ritüel, tuzak), 10 şüphelinin tamamı ve 7 kanıt, korku göstergesi, av döngüsü, challenge'lar, sesli sohbet.
+  - Mağaza (konsol): cihazlar kalıcı; takviye/ritüel/tuzak stoklu ve tek kullanımlık. Raf stoktan verir. Ölen oyuncu üstündekileri kaybeder.
+  - 10 şüphelinin hepsi kendi davranışıyla: kasap, takipçi (sessiz, kalp geç başlar), kuklacı (tuzak telleri, fenerle sersemler), fısıltı, gürültücü (eşya fırlatır), gelin (tek hedef seçer, aynadan kaçar), karanlık (ışık söndürür, pili bitirir), pençe, dehliz (havalandırmadan geçer), açgözlü (koku alır, et yemine gider).
+  - 7 kanıt: delil kiti (kıl/pençe), video kamerası (parazit) eklendi.
+  - Korku göstergesi: karanlık, av ve şüpheli görmek düşürür; karavan ve ışık yükseltir. Düşük korku = daha kısa sakin evre, daha çok hedeflenme, ekran kararması.
+  - Av sırasında ön ve arka kapı kilitli. Her vakada 2 yan görev (+₺100).
+  - Hızlı mesajlar (💬) ve haritaya işaret. Yakınlık tabanlı sesli sohbet (duvar arkası boğuk, telsizle uzaktan net, bas-konuş seçeneği).
 - **3. Aşama:** diğer haritalar, ilerleme/seviye, karavan özelleştirme, karakter düzenleyici, 4 oyuncu, eğitim, bağlantı devralma.
 - Her aşama sonunda yayınlanır, oynanıp geri bildirime göre sonraki aşamaya geçilir.
 

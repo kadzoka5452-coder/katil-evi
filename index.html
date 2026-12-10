@@ -56,7 +56,13 @@ canvas{display:block}
 .pill{background:rgba(16,12,10,.82);border:2px solid #0a0806;box-shadow:inset 0 0 0 2px #3a2c20;padding:5px 10px;font-size:14px;white-space:nowrap}
 .pill.red{background:rgba(110,10,10,.85);animation:pul 1s infinite}
 @keyframes pul{50%{background:rgba(60,0,0,.85)}}
-#emoteBtn,#hCode{pointer-events:auto;cursor:pointer}
+#emoteBtn,#hCode,#qBtn,#micBtn{pointer-events:auto;cursor:pointer}
+#micBtn.on{background:rgba(30,120,60,.9)}#micBtn.talk{box-shadow:inset 0 0 0 2px #7dff9a}
+#fearBox{position:absolute;top:calc(44px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));display:flex;align-items:center;gap:5px;font-size:14px;text-shadow:0 1px 0 #000}
+#fearBar{width:90px;height:10px;background:rgba(0,0,0,.7);border:2px solid #0a0806}#fearFill{height:100%;width:100%;background:#7dd87a}
+#qMenu{position:fixed;left:calc(50px + env(safe-area-inset-left));top:calc(46px + env(safe-area-inset-top));z-index:7;display:grid;grid-template-columns:repeat(4,76px);gap:5px;padding:8px;pointer-events:auto}
+#qMenu button{background:#2a2018;border:2px solid #0a0806;box-shadow:inset 0 0 0 1px #5a4634;color:#eee;padding:5px 2px;font-size:11px;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}#qMenu button span{font-size:22px}
+.shopb{flex:1 1 150px}
 #hGoal{margin-left:auto}
 #toast{position:absolute;top:calc(48px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(18,12,8,.92);border:3px solid #0a0806;box-shadow:inset 0 0 0 2px #6a4a2a;padding:8px 14px;font-size:15px;max-width:92vw;text-align:center;opacity:0;transition:opacity .25s}
 #toast.on{opacity:1}
@@ -144,11 +150,14 @@ canvas{display:block}
 <div id="hud" class="hidden">
   <div id="topbar">
     <span class="pill" id="emoteBtn">😊</span>
+    <span class="pill" id="qBtn">💬</span>
+    <span class="pill hidden" id="micBtn">🎙️</span>
     <span class="pill" id="hCode">🔗 ····</span>
     <span class="pill" id="hPhase">—</span>
     <span class="pill" id="hRoom">—</span>
     <span class="pill" id="hGoal"></span>
   </div>
+  <div id="fearBox"><span>😨</span><div id="fearBar"><div id="fearFill"></div></div><span id="boosts"></span></div>
   <div id="toast"></div>
   <div id="status"></div>
   <div id="dev" class="hidden"></div>
@@ -157,6 +166,7 @@ canvas{display:block}
   <div class="cbtn" id="crBtn">🧎<br>Eğil</div>
   <div class="cbtn" id="act"><span id="actL">—</span></div>
   <div id="emoteMenu" class="hidden px"></div>
+  <div id="qMenu" class="hidden px"></div>
 </div>
 
 <div id="console" class="ov hidden">

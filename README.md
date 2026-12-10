@@ -12,3 +12,10 @@ cihazlarla kanıt toplayıp şüphelinin ne olduğunu (insan, ruh ya da canavar)
 Dosyalar: `data.js` (harita, şüpheliler, kanıtlar), `core.js` (çarpışma, yol bulma, vaka üretimi), `draw.js` (piksel çizimler),
 `game.js` (şüpheli yapay zekâsı ve oyun kuralları), `render.js` (kamera, ışık, ana menü masası), `ui.js` (kontroller, konsol, sesler),
 `net.js` (online), `char.js` (Yeşiltepe karakter çizimi). Fikir listesi ve plan: `FIKIRLER.md`.
+
+## 2. aşama (yapıldı)
+- 🛒 Konsolda mağaza: cihazlar, takviyeler, ritüel eşyaları, tuzaklar
+- 👁️ 10 şüpheli, 7 kanıt türü, her şüphelinin kendi davranışı
+- 😨 Korku göstergesi ve korkuya bağlı av döngüsü
+- 🏅 Her vakada 2 yan görev
+- 💬 Hızlı mesajlar, 📍 işaret, 🎙️ yakınlık tabanlı sesli sohbet (Ayarlar → Sesli sohbet; PC'de bas-konuş tuşu V)

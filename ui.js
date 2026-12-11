@@ -339,24 +339,38 @@ function deviceTick(dt, me) {
 
 /* ---------------- EKİPMAN RAFI (stoklu) ---------------- */
 function openRack() {
-  const el = $('rackBody'); el.innerHTML = '';
+  const el = $('rackBody');
   const keys = Object.keys(ITEMS).filter(k => (SAVE.own[k] || 0) > 0 || inv.includes(k));
-  if (!keys.length) el.innerHTML = '<p>Raf boş. Konsoldaki mağazadan eşya al.</p>';
-  for (const k of keys) {
-    const I = ITEMS[k], have = inv.includes(k), dev = I.cat === 'dev', n = SAVE.own[k] || 0, b = document.createElement('button'); b.className = 'pbtn' + (have && dev ? ' dim' : '');
-    b.innerHTML = `<span class="big">${I.e}</span><b>${I.n}</b><small>${I.d}</small><em>${dev ? (have ? 'Geri koy' : 'Al') : `Stok: ${n} · ${n ? 'Al' : ''}${have ? (n ? ' / ' : '') + 'Geri koy' : ''}`}</em>`;
-    b.onclick = () => {
-      if (dev && have) inv[inv.indexOf(k)] = null;
-      else if (!dev && have && !n) { inv[inv.indexOf(k)] = null; SAVE.own[k] = 1; }
-      else {
-        const f = inv.indexOf(null); if (f < 0) { toast('Envanter dolu (4). Önce birini geri koy.'); return; }
-        if (!dev) { if (!n) return; SAVE.own[k] = n - 1; }
-        inv[f] = k; sel = f;
-      }
-      saveGame(); saveInv(); buildInv(); openRack(); sfx.click();
-    };
-    el.appendChild(b);
+  let h = `<div class="klbl">Çantan · ${inv.filter(Boolean).length}/4</div><div class="kbag">`;
+  inv.forEach((k, i) => h += k ? `<button class="kslot" data-slot="${i}" title="${ITEMS[k].n} · geri koy"><i>${i + 1}</i>${itIco(k)}<small>${ITEMS[k].n}</small></button>` : `<div class="kslot e"><i>${i + 1}</i>+</div>`);
+  h += '</div><div class="klbl">Raf</div>';
+  if (!keys.length) h += '<p>Raf boş. Konsoldaki mağazadan eşya al.</p>';
+  else {
+    h += '<div class="krack">';
+    for (const k of keys) {
+      const I = ITEMS[k], have = inv.includes(k), dev = I.cat === 'dev', n = SAVE.own[k] || 0;
+      const st = dev ? (have ? 'Çantada · geri koy' : 'Al') : `Stok ${n}${have ? ' · çantada' : ''}`;
+      h += `<button class="kitem${have && (dev || !n) ? ' in' : ''}" data-rk="${k}">${itIco(k)}<span><b>${I.n}</b><small>${st}</small></span></button>`;
+    }
+    h += '</div>';
   }
+  el.innerHTML = h;
+  el.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => {
+    const k = b.dataset.rk, I = ITEMS[k], have = inv.includes(k), dev = I.cat === 'dev', n = SAVE.own[k] || 0;
+    if (dev && have) inv[inv.indexOf(k)] = null;
+    else if (!dev && have && !n) { inv[inv.indexOf(k)] = null; SAVE.own[k] = 1; }
+    else {
+      const f = inv.indexOf(null); if (f < 0) { toast('Envanter dolu (4). Önce birini geri koy.'); return; }
+      if (!dev) { if (!n) return; SAVE.own[k] = n - 1; }
+      inv[f] = k; sel = f;
+    }
+    saveGame(); saveInv(); buildInv(); openRack(); sfx.click();
+  });
+  el.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.slot, k = inv[i]; if (!k) return;
+    if (ITEMS[k].cat !== 'dev') SAVE.own[k] = (SAVE.own[k] || 0) + 1;
+    inv[i] = null; saveGame(); saveInv(); buildInv(); openRack(); sfx.click();
+  });
   $('rackUI').classList.remove('hidden');
 }
 function buy(k) {
@@ -398,31 +412,32 @@ function setFullscreen(on) {
 }
 document.addEventListener('fullscreenchange', () => document.querySelectorAll('#sFs').forEach(c => c.checked = fsOn()));
 const pct = v => Math.round(v * 100) + '%';
+let setTab = 'gor';
 function settingsHTML(inGame) {
   const rng = (id, k, min, max, st, lb, sub) => `<label class="setrow"><span class="lb">${lb}${sub ? `<small>${sub}</small>` : ''}</span><span class="ctl"><input type="range" data-set="${k}" min="${min}" max="${max}" step="${st}" value="${SET[k]}"><span class="val" data-val="${k}">${pct(SET[k])}</span></span></label>`;
   const tg = (k, lb, sub, dis) => `<label class="setrow"><span class="lb">${lb}${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="tgl" data-set="${k}" ${SET[k] ? 'checked' : ''} ${dis ? 'disabled' : ''}></label>`;
   const sg = (k, lb, sub, opts) => `<div class="setrow"><span class="lb">${lb}${sub ? `<small>${sub}</small>` : ''}</span><span class="seg2">${opts.map((o, i) => `<button data-seg="${k}" data-v="${o[0]}" class="${SET[k] === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</span></div>`;
-  return `<div class="setgrp">🖥️ Görüntü</div>
-    <label class="setrow"><span class="lb">Tam ekran<small>Telefonda yatay kilitlenir</small></span><input type="checkbox" class="tgl" id="sFs" ${fsOn() ? 'checked' : ''}></label>
-    ${tg('autofs', 'Oyuna girince tam ekran', 'Sadece dokunmatik cihazlarda')}
+  const T = [['gor', 'eye', 'Görüntü'], ['oyun', 'sliders', 'Oyun'], ['ses', 'radio', 'Ses'], ['soh', 'mic', 'Sesli sohbet']];
+  const pane = (id, body) => `<div class="spane${setTab === id ? ' on' : ''}" data-sp="${id}">${body}</div>`;
+  return `<div class="stabs" role="tablist">${T.map(t => `<button data-st="${t[0]}" class="${setTab === t[0] ? 'on' : ''}" role="tab">${ico(t[1])}${t[2]}</button>`).join('')}</div>
+    ${pane('gor', `<label class="setrow"><span class="lb">Tam ekran<small>Telefonda yatay kilitlenir</small></span><input type="checkbox" class="tgl" id="sFs" ${fsOn() ? 'checked' : ''}></label>
     ${rng('bright', 'bright', 0, 1, 0.05, 'Parlaklık', 'Karanlığın koyuluğu')}
     ${sg('gfx', 'Grafik kalitesi', 'Düşük = daha akıcı, pil dostu', [[0, 'Düşük'], [1, 'Orta'], [2, 'Yüksek']])}
     ${sg('view', 'Görüş mesafesi', 'Kamera ne kadar uzağı gösterir', [[0, 'Yakın'], [1, 'Normal'], [2, 'Uzak']])}
     ${sg('ui', 'Arayüz boyutu', '', [[0.85, 'Küçük'], [1, 'Normal'], [1.15, 'Büyük']])}
     ${tg('anim', 'Menü animasyonları', 'Sis, ışık, geçişler. Düşük grafikte kendiliğinden kapanır')}
-    ${tg('shake', 'Ekran sarsıntısı')}
+    ${tg('fps', 'FPS sayacı')}`)}
+    ${pane('oyun', `${tg('shake', 'Ekran sarsıntısı')}
     ${tg('names', 'İsim etiketleri')}
-    ${tg('fps', 'FPS sayacı')}
-    <div class="setgrp">🔊 Ses</div>
-    ${rng('vol', 'vol', 0, 1, 0.05, 'Ana ses')}
-    ${rng('sfxv', 'sfxv', 0, 1, 0.05, 'Efektler', 'Adımlar, kapılar, çığlıklar')}
-    ${rng('ambv', 'ambv', 0, 1, 0.05, 'Ortam', 'Uğultu ve karavan motoru')}
     ${tg('vib', 'Titreşim')}
-    <div class="setgrp">🎙️ Sesli sohbet</div>
-    ${tg('mic', 'Mikrofon', inGame && role !== 'solo' ? 'Yakınındakiler seni duyar' : 'Online odada açılır', inGame && role === 'solo')}
-    ${tg('ptt', 'Bas-konuş', '🎙️ düğmesini ya da V tuşunu basılı tut')}
-    ${rng('vvol', 'vvol', 0, 1.5, 0.05, 'Arkadaşların sesi', 'Duvar arkası boğuk; 📟 telsizle uzaktan net')}
-    <button class="pbtn wide" id="bSetReset">↺ Varsayılana dön</button>`;
+    ${tg('autofs', 'Oyuna girince tam ekran', 'Sadece dokunmatik cihazlarda')}`)}
+    ${pane('ses', `${rng('vol', 'vol', 0, 1, 0.05, 'Ana ses')}
+    ${rng('sfxv', 'sfxv', 0, 1, 0.05, 'Efektler', 'Adımlar, kapılar, çığlıklar')}
+    ${rng('ambv', 'ambv', 0, 1, 0.05, 'Ortam', 'Uğultu ve karavan motoru')}`)}
+    ${pane('soh', `${tg('mic', 'Mikrofon', inGame && role !== 'solo' ? 'Yakınındakiler seni duyar' : 'Online odada açılır', inGame && role === 'solo')}
+    ${tg('ptt', 'Bas-konuş', 'Mikrofon düğmesini ya da V tuşunu basılı tut')}
+    ${rng('vvol', 'vvol', 0, 1.5, 0.05, 'Arkadaşların sesi', 'Duvar arkası boğuk; telsizle uzaktan net')}`)}
+    <div class="sfoot"><button class="pbtn" id="bSetReset">${ico('arrow')}Varsayılana dön</button></div>`;
 }
 function bindSettings(root) {
   root.querySelectorAll('input[data-set]').forEach(el => {
@@ -434,6 +449,7 @@ function bindSettings(root) {
     };
   });
   root.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { const k = b.dataset.seg; SET[k] = +b.dataset.v; saveSet(); root.querySelectorAll(`[data-seg="${k}"]`).forEach(x => x.classList.toggle('on', x === b)); applySettings(k); sfx.click(); });
+  root.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { setTab = b.dataset.st; root.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('on', x === b)); root.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x.dataset.sp === setTab)); sfx.click(); });
   const fs = root.querySelector('#sFs'); if (fs) fs.onchange = () => setFullscreen(fs.checked);
   const rs = root.querySelector('#bSetReset'); if (rs) rs.onclick = () => { const mic = SET.mic; Object.assign(SET, SET_DEF); SET.mic = mic; saveSet(); applySettings(); root === $('setBody') ? openSettings() : renderConsole(); toast('↺ Ayarlar sıfırlandı'); };
 }
@@ -459,7 +475,9 @@ const ico = (n, c = '') => `<svg class="ico${c ? ' ' + c : ''}" aria-hidden="tru
 function evChip(k, on) { return `<span class="chip${on ? ' on' : ''}">${ico('ev-' + k)} ${EVID[k].n}</span>`; }
 const evDev = k => { const E = EVID[k]; return E.dev ? ITEMS[E.dev].n : k === 'D' ? 'Eşyaları ara' : 'Fotoğraf çek'; };
 const susFit = k => [...G.evidence].every(e => SUSPECTS[k].ev.includes(e));
-let kInfo = new Set(), planLvl = null;
+let kInfo = new Set(), planLvl = null, shopCat = 'dev';
+const IT_ICO = { uv: 'flashlight', radyo: 'radio', pusula: 'ev-P', kamera: 'camera', video: 'ev-B', tuz: 'salt', mum: 'candle', kapan: 'trap' };
+const itIco = (k, c) => ico(IT_ICO[k] || 'it-' + k, c);
 /* kat planı: kurşun kalem çizimi (sadece oda, kapı, merdiven ve oyuncular) */
 const PLAN_LV = { main: { x0: 25, y0: 5, x1: 64, y1: 30 }, base: { x0: 1, y0: 3, x1: 18, y1: 23 } };
 function drawPlan(cv, lv) {
@@ -580,12 +598,16 @@ function renderConsole() {
       h += '</div>' + (admin ? `<button class="pbtn wide red" id="bStart" ${can ? '' : 'disabled'}>${ico('play')}Vakayı başlat</button>` : '');
     }
   } else if (conTab === 'shop') {
-    h = `<h3>Mağaza</h3><div class="ksub">Kasa ₺${SAVE.money} · çözülen vaka ${SAVE.solved || 0}/${SAVE.cases || 0}</div><p class="dim">Aldıkların karavandaki rafa gelir. Cihazlar kalıcı; takviye, ritüel ve tuzaklar tek kullanımlık. Ölürsen üstündekileri kaybedersin.</p>`;
-    for (const c in CATS) {
-      h += `<h4>${CATS[c]}</h4><div class="cards">`;
-      for (const k in ITEMS) { const I = ITEMS[k]; if (I.cat !== c) continue; const own = SAVE.own[k] || 0, done = c === 'dev' && own; h += `<button class="pbtn shopb" data-buy="${k}" ${done || SAVE.money < I.p ? 'disabled' : ''}><span class="big">${I.e}</span><b>${I.n}</b><small>${I.d}</small><em>${done ? '✔ Sende var' : '₺' + I.p + (c !== 'dev' ? ` · stok ${own}` : '')}</em></button>`; }
+    const CN = { dev: 'Cihazlar', boost: 'Takviyeler', ritual: 'Ritüel', trap: 'Tuzaklar' };
+    h = `<div class="kshop"><h3>Mağaza</h3><div class="ksub">Kasa <b style="color:var(--ke-lamp)">₺${SAVE.money}</b> · çözülen vaka ${SAVE.solved || 0}/${SAVE.cases || 0}</div>
+      <div class="stabs">${Object.keys(CATS).map(c => `<button data-cat="${c}" class="${shopCat === c ? 'on' : ''}">${CN[c] || CATS[c]}</button>`).join('')}</div>`;
+    for (const k in ITEMS) {
+      const I = ITEMS[k]; if (I.cat !== shopCat) continue; const own = SAVE.own[k] || 0, done = I.cat === 'dev' && own, poor = SAVE.money < I.p;
+      h += `<div class="krow${done ? ' done' : ''}"><div class="ki">${itIco(k)}</div><div class="kt"><div class="kn">${I.n}</div><div class="kd">${I.d}</div></div>`;
+      h += done ? '<span class="kown">SENDE VAR</span>' : `${I.cat !== 'dev' ? `<span class="kown">STOK ${own}</span>` : ''}<span class="ktag${poor ? ' no' : ''}">₺${I.p}</span><button class="kbuy" data-buy="${k}" ${poor ? 'disabled' : ''}>Satın al</button>`;
       h += '</div>';
     }
+    h += '<p class="dim" style="margin-top:12px">Aldıkların karavandaki rafa gelir. Cihazlar kalıcı; takviye, ritüel ve tuzaklar tek kullanımlık. Ölürsen üstündekileri kaybedersin.</p></div>';
   } else if (conTab === 'set') {
     h = `<h3>Ayarlar</h3><div class="ksub">Görüntü · ses · sesli sohbet</div>${settingsHTML(true)}
       ${role !== 'solo' ? `<h4>Oda</h4><p>Kod: <b class="codeTxt">${roomCode}</b> <button class="pbtn sm" id="bShare">${ico('share')} Paylaş</button></p>` : ''}
@@ -615,6 +637,7 @@ function renderConsole() {
   const sh = $('bShare'); if (sh) sh.onclick = shareCode;
   const bq = $('bQuit'); if (bq) bq.onclick = quitToMenu;
   B.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(b.dataset.buy));
+  B.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { shopCat = b.dataset.cat; renderConsole(); sfx.click(); });
   bindSettings(B);
   const TT = { case: 'Vaka dosyası', ev: 'Kanıt panosu', sus: 'Şüpheliler', report: 'Rapor', guide: 'Rehber', map: 'Harita', shop: 'Mağaza', set: 'Ayarlar' };
   $('conTitle').textContent = '/ ' + TT[conTab]; conStatus();

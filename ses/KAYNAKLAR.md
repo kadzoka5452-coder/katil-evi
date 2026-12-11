@@ -68,3 +68,14 @@ https://opengameart.org/content/horror-hit-soundpack-1
 | sting1 | Very Bassy 1 |
 | sting2 | Bassy 3 |
 | hunt | Very Bassy 3 |
+
+## National Park Service — Yellowstone Sound Library (kamu malı)
+https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm — kayıtlar: National Park Service
+
+| Dosya | Kaynak kayıt |
+|---|---|
+| howl1, howl2 | YELLWolvesDec252013 (1–7 sn, 49–55 sn) |
+| howl3, howl4, howl5 | YELLWolves20160111T20ms2 (22,5–29,5 sn, 62–69 sn, 73,5–80 sn) |
+| howl6 | YELLWolfvCar20160111T22ms2 (2,5–9 sn) |
+
+Ulumalar uzaktan duyulsun diye hafif boğuklaştırıldı ve yankı eklendi.

@@ -67,7 +67,7 @@ function onHostData(c, d) {
 function joinRoom(code) {
   if (typeof Peer === 'undefined') { $('menuMsg').textContent = 'Online için internet gerekli (PeerJS yüklenemedi).'; return; }
   code = (code || '').toUpperCase().trim();
-  if (code.length !== 4) { $('menuMsg').textContent = 'Kâğıda 4 harfli oda kodunu yaz.'; return; }
+  if (code.length !== 4) { $('menuMsg').textContent = '4 harfli oda kodunu yaz.'; return; }
   cleanupNet(); role = 'guest'; roomCode = code;
   $('menuMsg').textContent = 'Bağlanılıyor…';
   const fail = setTimeout(() => { if (!hostConn || !hostConn.open) { $('menuMsg').textContent = 'Bağlanamadı. Kod doğru mu? Arkadaşın odayı açık tutuyor mu?'; cleanupNet(); role = 'solo'; } }, 14000);

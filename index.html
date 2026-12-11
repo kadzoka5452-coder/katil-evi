@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=VT323&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="fonts/fonts.css?v=8" rel="stylesheet">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Pixelify Sans",ui-monospace,monospace;color:#e8e2d6;touch-action:none}
@@ -27,30 +28,6 @@ canvas{display:block}
 .pbtn.wide{width:100%;margin-top:10px;font-size:17px;font-weight:700}
 .pbtn.sm{display:inline-flex;padding:4px 8px;font-size:13px}
 .pbtn small{font-size:11px;opacity:.75}.pbtn .big{font-size:26px}.pbtn em{font-style:normal;color:#ffd27d;font-size:12px}
-#menu{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;gap:4vw;padding:60px 16px 40px;flex-wrap:wrap;overflow:auto}
-#title{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) rotate(-2deg);font-family:"Special Elite",monospace;font-size:clamp(28px,6vw,54px);color:#d8cbb0;letter-spacing:6px;text-shadow:3px 3px 0 #000,0 0 18px rgba(160,20,20,.6);white-space:nowrap;pointer-events:none}
-#title b{color:#b81e1e}
-#idcard{width:300px;max-width:88vw;background:#e8dcc0;color:#2a2018;padding:12px 14px 10px;transform:rotate(-3deg);box-shadow:6px 8px 0 rgba(0,0,0,.55),inset 0 0 0 3px #b8a888;border-radius:6px;font-family:"Special Elite",monospace;position:relative}
-#idcard .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #8a2a1a;padding-bottom:4px;margin-bottom:8px;font-size:12px;letter-spacing:2px;color:#8a2a1a;font-weight:700}
-#idcard .bd{display:flex;gap:10px}
-#idPhoto{background:#3a3a40;border:3px solid #fff;box-shadow:2px 2px 0 rgba(0,0,0,.3);transform:rotate(1.5deg);line-height:0;align-self:flex-start}
-.portrait{image-rendering:pixelated;display:block}
-#idcard label{font-size:10px;opacity:.7;display:block}
-#idName{font-family:"Special Elite",monospace;font-size:20px;width:100%;background:transparent;border:0;border-bottom:2px dashed #6a5a4a;color:#1a120a;padding:2px 0;margin-bottom:6px;user-select:text;-webkit-user-select:text;outline:none}
-#idStats{font-size:12px;line-height:1.5}
-#idcard .stamp{position:absolute;right:10px;bottom:6px;transform:rotate(-14deg);border:3px solid rgba(160,20,20,.75);color:rgba(160,20,20,.75);padding:1px 6px;font-size:14px;font-weight:700;letter-spacing:2px}
-#idNo{font-size:11px}
-#notes{display:flex;flex-direction:column;gap:14px;align-items:center}
-.paper{width:250px;max-width:84vw;font-family:"Special Elite",monospace;color:#1e1a14;font-size:20px;padding:12px 14px;border:0;cursor:pointer;text-align:left;box-shadow:4px 6px 0 rgba(0,0,0,.55);position:relative;display:block}
-.paper:active{transform:translate(2px,3px) rotate(var(--r))!important;box-shadow:2px 3px 0 rgba(0,0,0,.55)}
-.paper small{display:block;font-size:12px;opacity:.7;margin-top:2px}
-.paper::before{content:"";position:absolute;top:-6px;left:50%;width:46px;height:14px;margin-left:-23px;background:rgba(220,210,170,.75);transform:rotate(-3deg)}
-.p1{background:#f0e070;transform:rotate(2deg);--r:2deg}.p2{background:#e8e4d8;transform:rotate(-1.5deg);--r:-1.5deg}.p3{background:#f0d8a0;transform:rotate(1deg);--r:1deg}
-.p2 .row{display:flex;gap:8px;align-items:center;margin-top:6px}
-#joinCode{font-family:"Special Elite",monospace;width:110px;font-size:22px;letter-spacing:6px;text-transform:uppercase;text-align:center;background:transparent;border:0;border-bottom:2px solid #3a3020;color:#1a120a;user-select:text;-webkit-user-select:text;outline:none}
-#mJoin{font-family:inherit;font-size:16px;background:#2a2018;color:#f0e6d0;border:0;padding:6px 12px;cursor:pointer}
-#menuMsg{min-height:20px;color:#ffb0a0;font-size:14px;text-align:center;text-shadow:1px 1px 0 #000;max-width:300px}
-#help{font-family:"Special Elite",monospace;font-size:12px;color:#c8bca4;opacity:.8;max-width:620px;text-align:center;text-shadow:1px 1px 0 #000;position:absolute;bottom:calc(8px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:94vw}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
 #topbar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .pill{background:rgba(16,12,10,.82);border:2px solid #0a0806;box-shadow:inset 0 0 0 2px #3a2c20;padding:5px 10px;font-size:14px;white-space:nowrap}
@@ -203,7 +180,6 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .paperRep .pbtn.red{background:#8a2a1a}
 
 /* ---------- ana menü ayarları (dosya klasörü) ---------- */
-.p4{background:#c8d8e0;transform:rotate(-2deg);--r:-2deg}
 .folder{--acc:#8a2a1a;--bg2:#e8dcc0;--trk:#c8b896;--line:#cbbd9c;--onacc:#fff;--bg3:#e2d4b4;--line2:#b8a888;width:min(620px,100%);background:#d9c69a;color:#2a2018;border-radius:4px 10px 10px 10px;box-shadow:0 18px 40px rgba(0,0,0,.85);position:relative;margin-top:22px;font-family:"Special Elite",monospace;overflow:visible}
 .ftab{position:absolute;top:-24px;left:0;background:#d9c69a;padding:4px 22px 2px;border-radius:8px 8px 0 0;font-size:13px;letter-spacing:3px;color:#5a4030}
 .folder .ptop{background:transparent;border-bottom:2px solid #b8a070}
@@ -221,37 +197,251 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .slot{border-radius:7px;border:2px solid rgba(0,0,0,.85)}
 #dev{border-radius:8px}
 #hud{zoom:var(--ui,1)}
-@media (max-height:500px){#menu{padding-top:54px;padding-bottom:10px}#notes{display:grid;grid-template-columns:repeat(2,minmax(0,200px));gap:12px}.paper{width:auto;font-size:17px;padding:9px 11px}.paper small{font-size:11px}#joinCode{width:80px;font-size:18px}#menuMsg{grid-column:1/-1}#help{display:none}}
+/* =========================================================
+   GECE DOSYASI — tasarım temeli
+   ========================================================= */
+:root{
+  --ke-night:#0b0a09;--ke-soot:#14110f;--ke-soot2:#1c1815;--ke-line:rgba(232,225,210,.09);
+  --ke-bone:#e8e1d2;--ke-text:#b3ac9e;--ke-ash:#6f685c;
+  --ke-paper:#d8cfbb;--ke-paper2:#cbc1aa;--ke-ink:#2a241c;
+  --ke-blood:#9a1f1f;--ke-blood2:#7a1616;--ke-lamp:#c98a3a;
+  --f-title:"Cormorant Garamond",Georgia,serif;--f-type:"Courier Prime","Courier New",monospace;
+  --f-ui:"Barlow Condensed","Arial Narrow",sans-serif;--f-body:Barlow,system-ui,sans-serif;
+  --ease:cubic-bezier(.2,.7,.2,1);--t-fast:.15s;--t-base:.28s
+}
+.ico{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.14em}
+html.noanim #menu *,html.noanim #menu *::before,html.noanim #menu *::after{animation:none!important;transition:none!important}
+
+/* ---------- ana menü ---------- */
+#menu{position:fixed;inset:0;z-index:10;overflow:hidden auto;touch-action:pan-y;background:var(--ke-night);color:var(--ke-text);font-family:var(--f-ui);
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto;align-items:center;column-gap:5vw;
+  padding:max(28px,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left))}
+#mBg{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:radial-gradient(60% 55% at 70% 78%,#232126 0,rgba(35,33,38,0) 70%),radial-gradient(120% 90% at 78% 8%,#1c1b1f 0,#121113 45%,var(--ke-night) 78%)}
+#mBg .moon{position:absolute;right:21%;top:8%;width:min(7vw,64px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 62% 38%,rgba(0,0,0,.18) 0 12%,transparent 13%),radial-gradient(circle at 34% 64%,rgba(0,0,0,.14) 0 9%,transparent 10%),radial-gradient(circle at 42% 40%,#e4dfd2 0,#c3bcac 60%,#9a9384 100%);opacity:.42;box-shadow:0 0 50px 22px rgba(205,200,185,.07),0 0 140px 60px rgba(205,200,185,.035);animation:moonB 9s ease-in-out infinite}
+#mBg .cloud{position:absolute;top:12%;width:60%;height:14%;right:-20%;background:radial-gradient(50% 50% at 30% 60%,rgba(20,19,21,.9),transparent 70%),radial-gradient(40% 45% at 65% 50%,rgba(16,15,17,.85),transparent 70%);animation:cloudM 70s linear infinite}
+#mBg .house{position:absolute;right:1vw;bottom:0;width:min(74vw,960px);height:auto;max-height:80vh}
+#mBg .lit{animation:winF 7s infinite}
+#mBg .cone{animation:coneF 7s infinite;mix-blend-mode:screen}
+#mBg .upper{animation:upW 19s infinite}
+#mBg .shadow{animation:walk 19s infinite}
+#mBg .attic{animation:atticP 5s ease-in-out infinite}
+#mBg .fog{position:absolute;left:0;bottom:-4%;width:200%;height:38%;opacity:.55;will-change:transform;
+  background:radial-gradient(28% 55% at 12% 70%,rgba(120,116,110,.22),transparent 70%),radial-gradient(22% 45% at 38% 80%,rgba(120,116,110,.18),transparent 70%),radial-gradient(30% 60% at 62% 75%,rgba(120,116,110,.2),transparent 70%),radial-gradient(22% 45% at 88% 82%,rgba(120,116,110,.18),transparent 70%);
+  animation:fogM 55s linear infinite}
+#mBg .fog.f2{bottom:-10%;height:30%;opacity:.4;animation-duration:85s;animation-direction:reverse}
+#mBg .vig{position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,10,9,.94) 0,rgba(11,10,9,.7) 34%,rgba(11,10,9,0) 62%),radial-gradient(ellipse at 60% 50%,transparent 50%,rgba(0,0,0,.7) 100%)}
+#mBg .grain{position:absolute;inset:-50%;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grainJ .8s steps(5) infinite}
+@keyframes moonB{50%{opacity:.52}}
+@keyframes cloudM{from{transform:translateX(0)}to{transform:translateX(-160%)}}
+@keyframes fogM{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+@keyframes winF{0%,100%{opacity:1}41%{opacity:1}42%{opacity:.35}43%{opacity:.95}44%{opacity:.5}46%{opacity:1}78%{opacity:.85}}
+@keyframes coneF{0%,100%{opacity:.5}41%{opacity:.5}42%{opacity:.1}43%{opacity:.45}44%{opacity:.18}46%{opacity:.5}78%{opacity:.4}}
+@keyframes upW{0%,30%{opacity:0}33%,62%{opacity:.85}65%,100%{opacity:0}}
+@keyframes walk{0%,36%{transform:translateX(-14px);opacity:0}38%{opacity:1}56%{transform:translateX(16px);opacity:1}58%,100%{transform:translateX(16px);opacity:0}}
+@keyframes atticP{50%{opacity:.25}}
+@keyframes grainJ{0%{transform:translate(0,0)}20%{transform:translate(-7%,4%)}40%{transform:translate(5%,-6%)}60%{transform:translate(-3%,7%)}80%{transform:translate(6%,2%)}}
+@keyframes inUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes inCard{from{opacity:0;transform:translateY(-18px) rotate(6deg)}to{opacity:1;transform:rotate(2deg)}}
+
+#mMain,#idcard,#help{position:relative;z-index:1}
+#mMain{max-width:460px;min-width:0}
+#title{font-family:var(--f-title);font-weight:700;color:var(--ke-bone);font-size:clamp(46px,7.4vw,92px);line-height:.86;letter-spacing:.09em;margin:0;display:flex;flex-direction:column;animation:inUp .7s var(--ease) both}
+#title b{color:var(--ke-blood);font-weight:700;position:relative;width:max-content}
+#title b::after{content:"";position:absolute;left:.06em;right:.12em;bottom:.06em;height:2px;background:var(--ke-blood);opacity:.55;transform-origin:left;animation:strike 1.1s .5s var(--ease) both}
+@keyframes strike{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.msub{font-family:var(--f-type);font-size:12px;letter-spacing:.28em;color:var(--ke-ash);margin:14px 0 clamp(16px,4vh,34px);animation:inUp .7s .1s var(--ease) both}
+.msub span{color:var(--ke-text)}
+#mNav{display:flex;flex-direction:column}
+.mi{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;gap:14px;width:100%;padding:11px 8px 11px 0;cursor:pointer;color:var(--ke-text);border-bottom:1px solid var(--ke-line);transition:color var(--t-fast),padding var(--t-base) var(--ease);animation:inUp .6s var(--ease) both}
+.mi:nth-child(1){animation-delay:.18s}.mi:nth-child(2){animation-delay:.24s}.mi:nth-child(3){animation-delay:.3s}.mi:nth-child(4){animation-delay:.36s}
+.mi::before{content:"";position:absolute;left:-16px;top:50%;width:3px;height:0;background:var(--ke-blood);transform:translateY(-50%);transition:height var(--t-base) var(--ease)}
+.mi .n{font-family:var(--f-type);font-size:12px;color:var(--ke-ash);width:20px;transition:color var(--t-fast)}
+.mi>.ico{font-size:22px;color:var(--ke-ash);transition:color var(--t-fast)}
+.mi .l{display:flex;flex-direction:column;font-size:22px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;line-height:1.05;min-width:0}
+.mi .l small{font-family:var(--f-body);font-size:13px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--ke-ash);margin-top:3px;transition:color var(--t-fast)}
+.mi .go{margin-left:auto;font-size:18px;color:var(--ke-blood);opacity:0;transform:translateX(-6px);transition:opacity var(--t-fast),transform var(--t-base) var(--ease)}
+.mi:hover,.mi:focus-visible,.mi:focus-within{color:var(--ke-bone);padding-left:6px}
+.mi:hover::before,.mi:focus-visible::before,.mi:focus-within::before{height:60%}
+.mi:hover .n,.mi:focus-visible .n,.mi:focus-within .n{color:var(--ke-blood)}
+.mi:hover>.ico,.mi:focus-visible>.ico,.mi:focus-within>.ico{color:var(--ke-bone)}
+.mi:hover .l small,.mi:focus-visible .l small,.mi:focus-within .l small{color:var(--ke-text)}
+.mi:hover .go,.mi:focus-visible .go{opacity:1;transform:none}
+.mi:active{color:#fff}
+.mi.join{cursor:default;flex-wrap:wrap}
+.jr{margin-left:auto;display:flex;align-items:stretch;gap:6px}
+#joinCode{font-family:var(--f-type);font-weight:700;width:96px;font-size:20px;letter-spacing:.32em;text-indent:.32em;text-transform:uppercase;text-align:center;background:rgba(232,225,210,.04);border:1px solid rgba(232,225,210,.16);border-radius:2px;color:var(--ke-bone);padding:6px 0;user-select:text;-webkit-user-select:text;outline:none;transition:border-color var(--t-fast)}
+#joinCode::placeholder{color:var(--ke-ash);letter-spacing:.32em}
+#joinCode:focus{border-color:var(--ke-blood)}
+#mJoin{font-family:var(--f-ui);font-size:15px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;background:var(--ke-blood2);color:var(--ke-bone);border:0;border-radius:2px;padding:0 14px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:background var(--t-fast)}
+#mJoin:hover,#mJoin:focus-visible{background:var(--ke-blood);outline:none}
+#menuMsg{min-height:22px;margin-top:12px;font-family:var(--f-body);font-size:14px;color:#e0a597}
+#menuMsg:empty{visibility:hidden}
+
+#idcard{width:clamp(220px,24vw,290px);background:var(--ke-paper);color:var(--ke-ink);padding:14px 16px 16px;transform:rotate(2deg);box-shadow:0 22px 40px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.08);font-family:var(--f-type);animation:inCard .8s .25s var(--ease) both;
+  background-image:linear-gradient(180deg,rgba(255,255,255,.18),transparent 30%),repeating-linear-gradient(0deg,transparent 0 22px,rgba(60,50,40,.06) 22px 23px)}
+#idcard .pin{position:absolute;top:-7px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#c23b3b,var(--ke-blood2) 60%,#3a0808);box-shadow:0 3px 4px rgba(0,0,0,.5)}
+#idcard .hd{display:flex;justify-content:space-between;gap:8px;font-size:10px;letter-spacing:.16em;color:var(--ke-blood2);border-bottom:1px solid rgba(122,22,22,.5);padding-bottom:5px;margin-bottom:10px;font-weight:700}
+#idNo{font-weight:400;color:var(--ke-ink)}
+#idcard .hd span{white-space:nowrap}
+#idcard .bd{display:flex;gap:12px;align-items:flex-start}
+#idPhoto{background:#3b352e;padding:3px;line-height:0;box-shadow:0 2px 0 rgba(0,0,0,.25);filter:sepia(.35) contrast(1.05) saturate(.75);flex:none}
+#idPhoto .portrait{width:72px;height:auto}
+.portrait{image-rendering:pixelated;display:block}
+#idcard label{font-family:var(--f-ui);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#6b6153;display:flex;align-items:center;gap:5px}
+#idName{font-family:var(--f-type);font-weight:700;font-size:19px;width:100%;background:transparent;border:0;border-bottom:1px dashed #6b6153;color:var(--ke-ink);padding:2px 0 3px;margin:2px 0 8px;user-select:text;-webkit-user-select:text;outline:none;border-radius:0}
+#idName:focus{border-bottom:1px solid var(--ke-blood2)}
+#idStats{font-size:12px;line-height:1.55}
+#idStats div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted rgba(42,36,28,.25)}
+#idStats span{color:#6b6153}
+#idcard .stamp{position:absolute;right:12px;bottom:-12px;transform:rotate(-9deg);border:2px solid var(--ke-blood2);color:var(--ke-blood2);background:rgba(216,207,187,.85);padding:1px 8px;font-size:12px;font-weight:700;letter-spacing:.22em;opacity:.9}
+
+#help{grid-column:1/-1;align-self:end;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;font-family:var(--f-body);font-size:12px;line-height:1.5;color:var(--ke-ash);padding-top:14px;border-top:1px solid var(--ke-line);animation:inUp .7s .45s var(--ease) both}
+#help b{font-weight:500;color:var(--ke-text)}
+#help .ver{font-family:var(--f-type);white-space:nowrap;letter-spacing:.12em}
+
+/* mobil: yatay telefon */
+@media (max-height:520px){
+  #menu{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  #title{font-size:clamp(36px,7vh + 12px,58px);flex-direction:row;gap:.3em}
+  .msub{margin:8px 0 10px;font-size:10px}
+  .mi{padding:6px 6px 6px 0}.mi .l{font-size:18px}.mi .l small{font-size:12px;margin-top:1px}.mi>.ico{font-size:19px}
+  #joinCode{font-size:17px;width:84px;padding:3px 0}
+  #menuMsg{margin-top:6px;min-height:18px}
+  #idcard{width:230px;padding:10px 12px 12px}#idcard .hd{font-size:9px;letter-spacing:.1em;margin-bottom:7px}#idPhoto .portrait{width:54px}#idName{font-size:16px}
+  #help{font-size:11px;padding-top:6px}#help .pc{display:none}
+}
+@media (max-height:400px){.mi .l small{display:none}#help{display:none}#menu{grid-template-rows:1fr}}
+/* mobil: dikey telefon */
+@media (max-width:720px) and (orientation:portrait){
+  #menu{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-content:center;row-gap:22px;padding-left:max(22px,env(safe-area-inset-left));padding-right:max(22px,env(safe-area-inset-right))}
+  #mBg .house{width:150vw;right:-38vw;bottom:auto;top:max(2vh,env(safe-area-inset-top))}
+  #mBg .moon{right:9%;top:3%;width:44px}
+  #mBg .fog{bottom:auto;top:12vh;height:22vh}#mBg .fog.f2{top:16vh}
+  #mBg .vig{background:linear-gradient(180deg,rgba(11,10,9,0) 0,rgba(11,10,9,.15) 22%,rgba(11,10,9,.9) 42%,rgba(11,10,9,.96) 100%)}
+  #mMain{max-width:none}
+  #title{font-size:clamp(48px,16vw,76px)}
+  #menu{align-content:end;padding-top:max(24vh,env(safe-area-inset-top));row-gap:16px}
+  .mi{padding:9px 6px 9px 0}.mi .l{font-size:20px}.mi.join .l small{display:none}.mi.join{flex-wrap:nowrap}.mi.join{gap:10px}.mi.join .l{white-space:nowrap}#mJoin .ico{display:none}#joinCode{width:78px;font-size:17px}#mJoin{padding:0 10px}
+  #title{font-size:clamp(44px,14vw,66px)}.msub{margin:10px 0 14px}
+  .msub{letter-spacing:.18em;font-size:11px}
+  #idPhoto .portrait{width:54px}#idName{font-size:17px;margin-bottom:5px}
+  #idcard{justify-self:center;width:min(290px,86vw);padding:11px 13px 13px;transform:rotate(-1.5deg);animation-name:inUp}
+  #help .pc{display:none}#help{justify-content:center;border-top:0}
+}
 </style>
 </head>
 <body>
 <canvas id="desk"></canvas>
 <canvas id="c"></canvas>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-van" viewBox="0 0 24 24"><path d="M2 16V8a2 2 0 0 1 2-2h10l4 4h2a2 2 0 0 1 2 2v4h-2M14 6v4h6M9 17h6M2 16h3"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-candle" viewBox="0 0 24 24"><path d="M8 21h8M10 21V11h4v10"/><path d="M12 8c-1.6-1.2-1.6-3 0-5 1.6 2 1.6 3.8 0 5z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></symbol>
+  <symbol id="i-stairs" viewBox="0 0 24 24"><path d="M3 20h5v-5h5v-5h5V5h3"/></symbol>
+  <symbol id="i-flashlight" viewBox="0 0 24 24"><path d="M7 3h10v4l-2 3v11H9V10L7 7zM7 7h10M12 13v2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M12 11v3a6 6 0 0 1-1 3.5M8 11a4 4 0 0 1 8 0v2M5 10a7 7 0 0 1 14 0v3M16.6 15a12 12 0 0 1-.6 2"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M8 9l9-5M14 13h3M14 16h3"/><circle cx="9" cy="14.5" r="2"/></symbol>
+  <symbol id="i-salt" viewBox="0 0 24 24"><path d="M8 8h8l1 12H7zM9 8V5h6v3M11 6.5h0M13 6.5h0"/></symbol>
+  <symbol id="i-trap" viewBox="0 0 24 24"><path d="M3 18h18M5 18l2-6M19 18l-2-6M7 12l2 2 3-3 3 3 2-2"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 21V3h12v18M4 21h16M14 12h0"/></symbol>
+  <symbol id="i-house" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 0-7 7c0 2.5 1.2 4 3 5v3h8v-3c1.8-1 3-2.5 3-5a7 7 0 0 0-7-7zM10 18v3M14 18v3"/><circle cx="9.5" cy="10.5" r="1.3"/><circle cx="14.5" cy="10.5" r="1.3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-lira" viewBox="0 0 24 24"><path d="M10 4v15c4 0 7-2.5 7-6.5M6 10.5l8-3M6 14.5l8-3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V4H4v12h4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
 <div id="menu">
-  <div id="title">KATİL <b>EVİ</b></div>
-  <div id="idcard">
-    <div class="hd"><span>KAYIP KİŞİLER BÜROSU</span><span id="idNo">No: 00000</span></div>
+  <div id="mBg" aria-hidden="true">
+    <div class="moon"></div><div class="cloud"></div>
+    <svg class="house" viewBox="0 0 1000 420" preserveAspectRatio="xMaxYMax meet">
+      <defs>
+        <linearGradient id="gWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6a85a"/><stop offset="1" stop-color="#8a461a"/></linearGradient>
+        <linearGradient id="gCone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a3a" stop-opacity=".55"/><stop offset="1" stop-color="#c98a3a" stop-opacity="0"/></linearGradient>
+        <radialGradient id="gGlow"><stop offset="0" stop-color="#c98a3a" stop-opacity=".35"/><stop offset="1" stop-color="#c98a3a" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gRed"><stop offset="0" stop-color="#9a1f1f" stop-opacity=".9"/><stop offset="1" stop-color="#4a0a0a" stop-opacity=".6"/></radialGradient>
+        <pattern id="pFence" width="16" height="34" patternUnits="userSpaceOnUse"><path d="M3 34V6l3-5 3 5v28z" fill="#0a0909"/></pattern>
+        <clipPath id="cUp"><rect x="760" y="205" width="44" height="52"/></clipPath>
+      </defs>
+      <g fill="none" stroke="#0d0c0d" stroke-linecap="round">
+        <path d="M300 385 C302 330 296 280 304 210" stroke-width="12"/>
+        <path d="M302 300 C280 270 262 262 240 230M304 262 C330 236 350 230 372 200M304 230 C296 200 286 186 280 160M300 270 C270 250 250 248 226 252M340 232 C350 214 364 206 380 210M270 252 C258 236 252 226 254 210" stroke-width="5"/>
+        <path d="M240 230 C232 218 230 210 232 198M372 200 C380 188 382 178 380 166M280 160 C276 150 272 144 266 140M226 252 C214 248 206 242 200 232M254 210 C250 200 252 192 256 186" stroke-width="2.5"/>
+      </g>
+      <g fill="#08070800" style="fill:#09080a">
+        <rect x="790" y="96" width="28" height="80"/>
+        <path d="M450 196 L665 70 L880 196Z"/>
+        <rect x="470" y="190" width="390" height="196"/>
+        <path d="M850 256 L910 214 L972 256Z"/><rect x="860" y="252" width="100" height="134"/>
+        <path d="M560 306 L620 290 L730 290 L730 306Z"/>
+      </g>
+      <path d="M450 196 L665 70 L880 196M850 256 L910 214 L972 256" fill="none" stroke="rgba(200,195,185,.13)" stroke-width="1.5"/>
+      <rect x="0" y="384" width="1000" height="36" fill="#090808"/>
+      <rect x="566" y="306" width="6" height="78" fill="#0c0b0c"/><rect x="722" y="306" width="6" height="78" fill="#0c0b0c"/>
+      <rect x="628" y="322" width="36" height="62" fill="#060505"/>
+      <g class="lit">
+        <circle cx="531" cy="311" r="110" fill="url(#gGlow)"/>
+        <rect x="505" y="280" width="52" height="62" fill="url(#gWin)"/>
+      </g>
+      <path class="cone" d="M505 342 L557 342 L640 420 L420 420Z" fill="url(#gCone)"/>
+      <path d="M531 280v62M505 311h52" stroke="#0c0b0c" stroke-width="4"/>
+      <rect x="735" y="280" width="52" height="62" fill="#161315"/><path d="M761 280v62M735 311h52" stroke="#0c0b0c" stroke-width="4"/>
+      <rect x="520" y="205" width="44" height="52" fill="#141214"/><path d="M542 205v52M520 231h44" stroke="#0c0b0c" stroke-width="4"/>
+      <rect x="760" y="205" width="44" height="52" fill="#141214"/>
+      <g class="upper"><rect x="760" y="205" width="44" height="52" fill="#9a5a26" opacity=".8"/>
+        <g clip-path="url(#cUp)"><g class="shadow" fill="#1e0f07"><ellipse cx="782" cy="226" rx="7" ry="8"/><path d="M768 262c0-14 6-22 14-22s14 8 14 22z"/></g></g></g>
+      <path d="M782 205v52M760 231h44" stroke="#0c0b0c" stroke-width="4"/>
+      <circle cx="665" cy="142" r="14" fill="#120f10"/><circle class="attic" cx="665" cy="142" r="11" fill="url(#gRed)" opacity=".7"/>
+      <path d="M651 142h28M665 128v28" stroke="#0c0b0c" stroke-width="3"/>
+      <rect x="890" y="300" width="40" height="44" fill="#141214"/>
+      <rect x="0" y="352" width="1000" height="34" fill="url(#pFence)"/><rect x="0" y="364" width="1000" height="4" fill="#0a0909"/>
+    </svg>
+    <div class="fog"></div><div class="fog f2"></div>
+    <div class="vig"></div><div class="grain"></div>
+  </div>
+
+  <div id="mMain">
+    <h1 id="title"><span>KATİL</span><b>EVİ</b></h1>
+    <div class="msub">KAYIP KİŞİLER BÜROSU · <span>DOSYA 0413</span></div>
+    <nav id="mNav">
+      <button class="mi" id="mHost"><span class="n">01</span><svg class="ico" aria-hidden="true"><use href="#i-van"/></svg><span class="l">Oda kur<small>Karavana bin, kodu arkadaşlarına gönder</small></span><span class="go">›</span></button>
+      <div class="mi join"><span class="n">02</span><svg class="ico" aria-hidden="true"><use href="#i-key"/></svg><span class="l">Odaya katıl<small>4 harfli oda kodu</small></span>
+        <span class="jr"><input id="joinCode" maxlength="4" placeholder="KOD" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Oda kodu"><button id="mJoin">Katıl<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></button></span></div>
+      <button class="mi" id="mSolo"><span class="n">03</span><svg class="ico" aria-hidden="true"><use href="#i-candle"/></svg><span class="l">Tek başına<small>Vakayı yalnız çöz</small></span><span class="go">›</span></button>
+      <button class="mi" id="mSet"><span class="n">04</span><svg class="ico" aria-hidden="true"><use href="#i-sliders"/></svg><span class="l">Ayarlar<small>Ses, görüntü, grafik, tam ekran</small></span><span class="go">›</span></button>
+    </nav>
+    <div id="menuMsg" role="status"></div>
+  </div>
+
+  <aside id="idcard">
+    <span class="pin"></span>
+    <div class="hd"><span>DEDEKTİF KİMLİĞİ</span><span id="idNo">No: 00000</span></div>
     <div class="bd">
       <div id="idPhoto"></div>
       <div style="flex:1;min-width:0">
-        <label>DEDEKTİF ADI (dokun, yaz)</label>
-        <input id="idName" maxlength="12" placeholder="Adın">
+        <label for="idName"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg>Dedektif adı</label>
+        <input id="idName" maxlength="12" placeholder="Adın" autocomplete="off" spellcheck="false">
         <div id="idStats"></div>
       </div>
     </div>
     <div class="stamp">YETKİLİ</div>
-  </div>
-  <div id="notes">
-    <button class="paper p1" id="mHost">🚐 Oda Kur<small>Karavana bin, arkadaşlarına kodu gönder</small></button>
-    <div class="paper p2">🔑 Odaya Katıl
-      <div class="row"><input id="joinCode" maxlength="4" placeholder="KOD"><button id="mJoin">Katıl ›</button></div>
-    </div>
-    <button class="paper p3" id="mSolo">🕯️ Tek Başına<small>Vakayı yalnız çöz</small></button>
-    <button class="paper p4" id="mSet">⚙️ Ayarlar<small>Ses, görüntü, grafik, tam ekran</small></button>
-    <div id="menuMsg"></div>
-  </div>
-  <div id="help">Dokun = yürü · eşyaya dokun = kullan · basılı tut = takip et · çift dokun = koş · Eğil = sessiz, masaların altına gir — PC: WASD, Shift, E, C eğil, F cihaz kullan, 1-4 envanter, Q ifadeler</div>
+  </aside>
+
+  <footer id="help"><span class="keys"><span class="tch"><b>Dokun</b> yürü · <b>eşyaya dokun</b> kullan · <b>basılı tut</b> takip et · <b>çift dokun</b> koş · <b>Eğil</b> sessiz ol, masaların altına gir</span><span class="pc"> — <b>PC:</b> WASD, Shift koş, E kullan, C eğil, F cihaz, 1-4 envanter, Q ifadeler</span></span><span class="ver">KE-OS v8</span></footer>
 </div>
 
 <div id="hud" class="hidden">
@@ -332,14 +522,14 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="char.js?v=7"></script>
-<script src="data.js?v=7"></script>
-<script src="core.js?v=7"></script>
-<script src="draw.js?v=7"></script>
-<script src="game.js?v=7"></script>
-<script src="render.js?v=7"></script>
-<script src="ui.js?v=7"></script>
-<script src="net.js?v=7"></script>
+<script src="char.js?v=8"></script>
+<script src="data.js?v=8"></script>
+<script src="core.js?v=8"></script>
+<script src="draw.js?v=8"></script>
+<script src="game.js?v=8"></script>
+<script src="render.js?v=8"></script>
+<script src="ui.js?v=8"></script>
+<script src="net.js?v=8"></script>
 <script>boot();</script>
 </body>
 </html>

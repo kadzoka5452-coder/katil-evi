@@ -220,60 +220,6 @@ function drawLayoutHints(s, vr, me) {
   ctx.restore();
 }
 
-/* ============== ANA MENÜ: DEDEKTİF MASASI ============== */
-const deskBuf = document.createElement('canvas'); deskBuf.width = 320; deskBuf.height = 180;
-const dbx = deskBuf.getContext('2d');
-let deskStatic = null, lampOn = 1, lampT = 0;
-function buildDeskStatic() {
-  const c = document.createElement('canvas'); c.width = 320; c.height = 180; const m = c.getContext('2d');
-  const P = (x, y, w, h, col) => { m.fillStyle = col; m.fillRect(x, y, w, h); };
-  // ahşap masa
-  for (let y = 0; y < 180; y += 12) { const v = (hash(1, y) - 0.5) * 14; P(0, y, 320, 12, rgb(70 + v, 44 + v * 0.7, 28 + v * 0.5)); P(0, y, 320, 1, '#2a1a10'); for (let k = 0; k < 6; k++) P(hash(k, y) * 320, y + 3 + hash(y, k) * 6, 20 + hash(k * 3, y) * 30, 1, 'rgba(0,0,0,.18)'); }
-  // kahve lekesi
-  m.strokeStyle = 'rgba(40,20,8,.5)'; m.lineWidth = 2; m.beginPath(); m.arc(262, 140, 13, 0.3, 5.6); m.stroke();
-  const paper = (x, y, w, h, rot, col, f) => { m.save(); m.translate(x, y); m.rotate(rot); P(-w / 2 + 2, -h / 2 + 3, w, h, 'rgba(0,0,0,.35)'); P(-w / 2, -h / 2, w, h, col); f && f(m, w, h); m.restore(); };
-  // gazeteler
-  const news = (head, sub) => (m, w, h) => {
-    P(-w / 2 + 4, -h / 2 + 4, w - 8, 2, '#1a1a1a'); m.fillStyle = '#1a1a1a'; m.font = 'bold 9px monospace'; m.textAlign = 'center'; m.fillText(head, 0, -h / 2 + 16);
-    m.font = '5px monospace'; m.fillText(sub, 0, -h / 2 + 23);
-    P(-w / 2 + 5, -h / 2 + 27, w * 0.42, h * 0.38, '#8a8478'); P(-w / 2 + 7, -h / 2 + 29, w * 0.42 - 4, h * 0.38 - 4, '#5a564e');
-    for (let i = 0; i < 9; i++) P(4, -h / 2 + 28 + i * 4, w / 2 - 10, 1, '#6a665e');
-    for (let i = 0; i < 5; i++) P(-w / 2 + 5, h / 2 - 22 + i * 4, w - 10, 1, '#6a665e');
-  };
-  paper(70, 52, 96, 72, -0.12, '#d8d0bc', news('KAYIP!', 'Ihlamur Sk. 13 - 3 kisi'));
-  paper(120, 128, 90, 66, 0.15, '#cfc6b0', news('CINAYET', 'Polis ipucu bulamadi'));
-  // el yazısı notlar
-  const note = (m, w, h) => { for (let i = 0; i < 5; i++) { m.strokeStyle = '#2a3a6a'; m.lineWidth = 1; m.beginPath(); m.moveTo(-w / 2 + 4, -h / 2 + 8 + i * 6); for (let x = -w / 2 + 4; x < w / 2 - 6; x += 4) m.lineTo(x, -h / 2 + 8 + i * 6 + Math.sin(x * 1.7 + i) * 1.2); m.stroke(); } };
-  paper(250, 40, 46, 46, 0.2, '#f0e070', note); paper(205, 25, 40, 40, -0.25, '#f0d8a0', note); paper(30, 140, 44, 50, -0.3, '#e8e4d8', note);
-  // fotoğraflar ve kırmızı ip
-  const pins = [[178, 92], [232, 78], [282, 100]];
-  pins.forEach(([x, y], i) => paper(x, y, 28, 34, (i - 1) * 0.18, '#f4f0e8', (m, w, h) => { P(-w / 2 + 3, -h / 2 + 3, w - 6, h - 10, ['#3a4a5a', '#4a3a3a', '#3a4a3a'][i]); m.fillStyle = '#1a1a1a'; m.beginPath(); m.arc(0, -4, 5, 0, 7); m.fill(); P(-6, 1, 12, 8, '#1a1a1a'); }));
-  m.strokeStyle = '#c81e1e'; m.lineWidth = 1; m.beginPath(); m.moveTo(178, 78); m.lineTo(232, 64); m.lineTo(282, 86); m.moveTo(178, 78); m.lineTo(282, 86); m.stroke();
-  pins.forEach(([x, y]) => { m.fillStyle = '#e83a2a'; m.beginPath(); m.arc(x, y - 14, 2, 0, 7); m.fill(); });
-  // kanlı bıçak
-  m.save(); m.translate(230, 150); m.rotate(-0.5); P(-30, -2, 18, 7, '#3a2414'); P(-29, -1, 16, 2, '#5a3a24'); P(-12, -3, 3, 9, '#8a8a8a'); m.fillStyle = '#cfd4dc'; m.beginPath(); m.moveTo(-9, -2); m.lineTo(26, 0); m.lineTo(-9, 5); m.fill(); P(-9, -1, 30, 1, '#f0f4f8');
-  m.fillStyle = '#8a1010'; m.beginPath(); m.moveTo(8, -1); m.lineTo(26, 0); m.lineTo(8, 4); m.fill(); m.restore();
-  P(250, 160, 3, 2, '#7a0a0a'); P(262, 166, 2, 2, '#7a0a0a');
-  // büyüteç
-  m.strokeStyle = '#2a2a2a'; m.lineWidth = 3; m.beginPath(); m.arc(300, 155, 9, 0, 7); m.stroke(); m.fillStyle = 'rgba(180,210,230,.35)'; m.fill(); P(286, 166, 8, 3, '#3a2414');
-  // masa lambası (sol üst)
-  m.fillStyle = '#1e3a2a'; m.beginPath(); m.ellipse(22, 30, 20, 12, 0, 0, 7); m.fill(); P(18, 10, 6, 22, '#2a2a2a'); m.fillStyle = '#2a5a3a'; m.beginPath(); m.ellipse(30, 14, 16, 9, 0.4, 0, 7); m.fill();
-  return c;
-}
-function drawDesk(now) {
-  const dk = $('desk'), g = dk.getContext('2d');
-  if (!deskStatic) deskStatic = buildDeskStatic();
-  // titreyen lamba
-  lampT -= 1 / 60;
-  if (lampT <= 0) { const r = Math.random(); lampOn = r < 0.08 ? 0.15 : r < 0.2 ? 0.6 : 1; lampT = lampOn < 1 ? 0.05 + Math.random() * 0.12 : 0.4 + Math.random() * 2.5; }
-  dbx.drawImage(deskStatic, 0, 0);
-  const gr = dbx.createRadialGradient(60, 50, 10, 60, 50, 260);
-  gr.addColorStop(0, `rgba(255,214,140,${0.12 * lampOn})`); gr.addColorStop(0.5, `rgba(0,0,0,${0.55 - 0.25 * lampOn})`); gr.addColorStop(1, `rgba(0,0,0,${0.9 - 0.15 * lampOn})`);
-  dbx.fillStyle = gr; dbx.fillRect(0, 0, 320, 180);
-  dbx.fillStyle = `rgba(255,230,170,${0.9 * lampOn})`; dbx.beginPath(); dbx.ellipse(36, 20, 5, 3, 0.4, 0, 7); dbx.fill();
-  // toz zerreleri
-  for (let i = 0; i < 18; i++) { const t = now / 1000 * 0.05 + i * 0.37, x = (hash(i, 3) * 320 + Math.sin(t * 3 + i) * 20) % 320, y = (hash(3, i) * 180 + t * 30) % 180; dbx.fillStyle = `rgba(255,240,200,${0.25 * lampOn})`; dbx.fillRect(x, y, 1, 1); }
-  const sc = Math.max(dk.width / 320, dk.height / 180);
-  g.imageSmoothingEnabled = false; g.fillStyle = '#000'; g.fillRect(0, 0, dk.width, dk.height);
-  g.drawImage(deskBuf, (dk.width - 320 * sc) / 2, (dk.height - 180 * sc) / 2, 320 * sc, 180 * sc);
-}
+/* ============== ANA MENÜ ==============
+   Arka plan artık HTML/SVG (index.html #mBg); tuval boş bırakılır. */
+function drawDesk() { }

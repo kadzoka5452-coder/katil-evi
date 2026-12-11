@@ -19,7 +19,7 @@ function saveGame() {
     localStorage.setItem(SAVE_KEY, js); localStorage.setItem(SAVE_KEY + '_b' + (SAVE.n % 3), js);
   } catch (e) { }
 }
-const SET_DEF = { bright: 0.5, vib: true, names: true, mic: false, ptt: false, vvol: 1, vol: 0.9, sfxv: 1, ambv: 1, gfx: 2, view: 1, shake: true, fps: false, ui: 1, autofs: true };
+const SET_DEF = { bright: 0.5, vib: true, names: true, mic: false, ptt: false, vvol: 1, vol: 0.9, sfxv: 1, ambv: 1, gfx: 2, view: 1, shake: true, fps: false, ui: 1, autofs: true, anim: true };
 const SET = Object.assign({ ...SET_DEF }, (() => { try { return JSON.parse(localStorage.getItem('ke_set') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => { try { localStorage.setItem('ke_set', JSON.stringify(SET)); } catch (e) { } };
 let myName = SAVE.name || 'Dedektif';
@@ -409,6 +409,7 @@ function settingsHTML(inGame) {
     ${sg('gfx', 'Grafik kalitesi', 'Düşük = daha akıcı, pil dostu', [[0, 'Düşük'], [1, 'Orta'], [2, 'Yüksek']])}
     ${sg('view', 'Görüş mesafesi', 'Kamera ne kadar uzağı gösterir', [[0, 'Yakın'], [1, 'Normal'], [2, 'Uzak']])}
     ${sg('ui', 'Arayüz boyutu', '', [[0.85, 'Küçük'], [1, 'Normal'], [1.15, 'Büyük']])}
+    ${tg('anim', 'Menü animasyonları', 'Sis, ışık, geçişler. Düşük grafikte kendiliğinden kapanır')}
     ${tg('shake', 'Ekran sarsıntısı')}
     ${tg('names', 'İsim etiketleri')}
     ${tg('fps', 'FPS sayacı')}
@@ -439,6 +440,7 @@ function bindSettings(root) {
 function applySettings(k) {
   if (!k || k === 'gfx' || k === 'view') resize();
   if (!k || k === 'ui') document.documentElement.style.setProperty('--ui', SET.ui);
+  if (!k || k === 'gfx' || k === 'anim') document.documentElement.classList.toggle('noanim', !SET.anim || SET.gfx === 0);
   if (!k || k === 'fps') $('hFps').classList.toggle('hidden', !SET.fps);
   if (!k || ['vol', 'sfxv', 'ambv'].includes(k)) applyAudio();
   if (k === 'mic' && typeof setMic === 'function') setMic(SET.mic);
@@ -736,8 +738,8 @@ function showMenu() {
   closeOverlays(); $('result').classList.add('hidden'); updateIdCard();
 }
 function updateIdCard() {
-  const box = $('idPhoto'); box.innerHTML = ''; box.appendChild(portrait(myLook(0), 84));
-  $('idName').value = myName; $('idStats').innerHTML = `Kasa: <b>₺${SAVE.money}</b><br>Vaka: ${SAVE.cases || 0} · Çözülen: ${SAVE.solved || 0}`;
+  const box = $('idPhoto'); box.innerHTML = ''; box.appendChild(portrait(myLook(0), 72));
+  $('idName').value = myName; $('idStats').innerHTML = `<div><span>Kasa</span><b>₺${SAVE.money}</b></div><div><span>Vaka</span><b>${SAVE.cases || 0}</b></div><div><span>Çözülen</span><b>${SAVE.solved || 0}</b></div>`;
   $('idNo').textContent = 'No: ' + String(Math.abs(hashStr(myName)) % 90000 + 10000);
 }
 const hashStr = t => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) | 0; return h; };
@@ -761,6 +763,14 @@ $('mHost').onclick = () => { audioInit(); startLocal('host'); };
 $('mSolo').onclick = () => { audioInit(); startLocal('solo'); };
 $('mJoin').onclick = () => { audioInit(); joinRoom($('joinCode').value); };
 $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('mJoin').click(); });
+$('joinCode').addEventListener('input', e => { e.target.value = e.target.value.toLocaleUpperCase('tr').replace(/İ/g, 'I'); });
+// ana menü: ok tuşlarıyla gezin
+addEventListener('keydown', e => {
+  if ($('menu').classList.contains('hidden') || !$('setUI').classList.contains('hidden') || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+  if (e.target === $('idName')) return;
+  const it = [$('mHost'), $('joinCode'), $('mSolo'), $('mSet')], i = it.indexOf(document.activeElement);
+  it[(i + (e.key === 'ArrowDown' ? 1 : it.length - 1 + (i < 0 ? 1 : 0))) % it.length].focus(); e.preventDefault();
+});
 
 /* ---------------- ANA DÖNGÜ ---------------- */
 let lastT = performance.now();

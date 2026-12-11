@@ -26,9 +26,10 @@ function buildHouse() {
   fillR(g, 22, 2, 69, 35, 'g');              // bahçe
   fillR(g, 22, 2, 69, 2, 'F'); fillR(g, 22, 35, 69, 35, 'F'); fillR(g, 22, 2, 22, 35, 'F'); fillR(g, 69, 2, 69, 35, 'F');
   fillR(g, 20, 36, 71, 36, 's'); fillR(g, 20, 37, 71, 40, 'r'); fillR(g, 20, 41, 71, 41, 's');
-  fillR(g, 23, 34, 38, 34, 'h'); fillR(g, 45, 34, 68, 34, 'h'); g[34][28] = 'g'; g[34][60] = 'g';
+  for (const [a, b] of [[23, 27], [29, 30], [33, 37], [45, 51], [61, 63]]) fillR(g, a, 34, b, 34, 'h'); // resimdeki çiçek tarhları
   fillR(g, 64, 8, 68, 14, 'd');              // sebze tarhı
   fillR(g, 41, 30, 42, 35, 'p');             // giriş yolu + bahçe kapısı
+  g[35][39] = 'g'; g[35][40] = 'g'; g[35][43] = 'g'; // geniş bahçe kapısı (resim)
   // ---- ev ----
   fillR(g, 26, 6, 63, 29, '#');
   fillR(g, 27, 7, 34, 13, 'w'); fillR(g, 36, 7, 42, 13, 'c'); fillR(g, 44, 7, 48, 13, 't'); fillR(g, 50, 7, 62, 13, 'w');
@@ -49,55 +50,68 @@ function buildHouse() {
   // pencereler
   for (const [x, y] of [[30, 6], [39, 6], [46, 6], [54, 6], [59, 6], [38, 29], [44, 29], [50, 29], [58, 29], [26, 9], [26, 20], [63, 9], [63, 21], [63, 26]]) add('window', x, y);
   // 0 yatak odası
-  add('rug', 29, 11, 3, 2); add('bed', 27, 8, 3, 2, { col: '#2c3e6b' }); add('nightstand', 27, 7); add('nightstand', 27, 10);
-  add('wardrobe', 34, 7, 1, 2); add('dresser', 31, 7, 2, 1); add('switch', 32, 14, 1, 1, { room: 0 });
+  add('rug', 30, 11, 4, 3); add('bed', 27, 9, 4, 3, { col: '#2c3e6b' }); add('nightstand', 27, 7); add('nightstand', 32, 7);
+  add('wardrobe', 33, 7, 2, 3); add('dresser', 29, 7, 2, 1); add('switch', 32, 14, 1, 1, { room: 0 });
   // 1 çocuk odası
-  add('bed', 36, 9, 3, 2, { col: '#8a3a5a' }); add('toybox', 41, 7); add('shelf', 39, 7); add('wardrobe', 42, 10, 1, 2);
-  add('rug', 38, 11, 3, 2, { col: '#3a5a7a' }); add('switch', 40, 14, 1, 1, { room: 1 });
+  add('bed', 36, 7, 3, 5, { col: '#8a3a5a' }); add('toybox', 42, 11); add('shelf', 39, 7); add('wardrobe', 42, 7, 1, 2);
+  add('rug', 38, 11, 3, 3, { col: '#3a5a7a' }); add('switch', 40, 14, 1, 1, { room: 1 });
   // 2 banyo
-  add('toilet', 45, 7); add('sink', 47, 7); add('shower', 44, 11, 1, 2); add('bathmat', 46, 12, 2, 1); add('cabinet', 48, 9); add('switch', 47, 14, 1, 1, { room: 2 });
+  add('toilet', 44, 7, 1, 2); add('sink', 46, 7); add('shower', 44, 11, 1, 3); add('bathmat', 46, 10, 1, 2); add('cabinet', 48, 10); add('switch', 47, 14, 1, 1, { room: 2 });
   // 3 ebeveyn yatak odası
-  add('rug', 55, 10, 3, 2, { col: '#3a4a3a' }); add('bed', 58, 8, 3, 2, { col: '#d8c8a8', right: 1 }); add('nightstand', 61, 7); add('nightstand', 61, 10);
-  add('wardrobe', 50, 7, 1, 2); add('dresser', 53, 7, 2, 1); add('armchair', 51, 12); add('plant', 62, 13); add('switch', 56, 14, 1, 1, { room: 3 });
+  add('rug', 53, 10, 2, 3, { col: '#3a4a3a' }); add('bed', 57, 7, 4, 5, { col: '#d8c8a8', right: 1 }); add('nightstand', 61, 7); add('nightstand', 62, 11);
+  add('wardrobe', 50, 7, 1, 3); add('dresser', 53, 8, 2, 1); add('armchair', 60, 13); add('plant', 62, 13); add('switch', 56, 14, 1, 1, { room: 3 });
   // 4 koridor
-  add('plant', 27, 15); add('cabinet', 62, 16); add('switch', 43, 17, 1, 1, { room: 4 });
+  add('plant', 28, 15); add('cabinet', 62, 16); add('switch', 43, 17, 1, 1, { room: 4 });
   // 5 çalışma odası (kilitli)
-  add('desk', 31, 20, 2, 1); add('chair', 31, 21); add('shelf', 27, 18); add('shelf', 27, 19); add('shelf', 33, 18); add('armchair', 32, 21);
-  add('rug', 28, 21, 3, 2, { col: '#2a3a4a' }); add('cabinet', 33, 23); add('switch', 31, 17, 1, 1, { room: 5 });
+  add('desk', 27, 18, 3, 2); add('chair', 29, 20); add('shelf', 27, 20); add('shelf', 27, 22); add('shelf', 33, 18, 1, 3); add('armchair', 33, 21);
+  add('rug', 29, 22, 3, 2, { col: '#2a3a4a' }); add('cabinet', 33, 23); add('switch', 31, 17, 1, 1, { room: 5 });
   // 6 kiler (kilitli) — bodrum merdiveni
-  add('stairs', 28, 25, 1, 1, { to: { x: 4.5, y: 6.6 }, down: 1 }); add('crate', 31, 25); add('crate', 32, 25); add('shelf', 33, 28); add('crate', 30, 28); add('switch', 34, 25, 1, 1, { room: 6 });
+  add('stairs', 29, 25, 1, 1, { to: { x: 4.5, y: 6.6 }, down: 1 }); add('crate', 31, 25); add('crate', 32, 25); add('shelf', 33, 28); add('crate', 32, 28); add('switch', 34, 25, 1, 1, { room: 6 });
   // 7 salon
-  add('rug', 38, 22, 5, 3, { col: '#4a2a2a' }); add('sofa', 39, 21, 4, 1); add('ctable', 39, 23, 2, 1); add('tvunit', 35, 22, 1, 2); add('armchair', 44, 23);
-  add('plant', 35, 18); add('shelf', 46, 18); add('shelf', 45, 18); add('floorlamp', 35, 28); add('floorlamp', 46, 28); add('switch', 40, 29, 1, 1, { room: 7 });
+  add('rug', 39, 22, 5, 3, { col: '#4a2a2a' }); add('sofa', 39, 20, 4, 1); add('ctable', 40, 22, 3, 2); add('tvunit', 35, 20, 1, 5); add('armchair', 44, 20);
+  add('plant', 35, 18); add('shelf', 42, 18); add('shelf', 43, 18); add('floorlamp', 35, 25); add('floorlamp', 46, 28); add('switch', 40, 29, 1, 1, { room: 7 });
   // 8 mutfak
   add('fridge', 48, 18); add('stove', 49, 18); add('counter', 50, 18); add('sink', 51, 18, 1, 1, { kitchen: 1 }); add('counter', 52, 18); add('counter', 53, 18);
-  add('table', 50, 21, 2, 1); add('chair', 49, 21); add('chair', 52, 21); add('switch', 55, 17, 1, 1, { room: 8 });
+  add('table', 50, 21, 4, 2); add('chair', 49, 21); add('chair', 54, 21); add('switch', 55, 17, 1, 1, { room: 8 });
   // 9 yemek odası
-  add('table', 58, 20, 3, 2); add('chair', 57, 21); add('chair', 61, 21); add('cabinet', 62, 18); add('plant', 62, 23); add('switch', 56, 19, 1, 1, { room: 9 });
+  add('table', 59, 21, 3, 1); add('chair', 60, 20); add('chair', 60, 22); add('cabinet', 62, 18); add('plant', 62, 23); add('switch', 56, 19, 1, 1, { room: 9 });
   // 10 tuvalet
-  add('toilet', 48, 27); add('sink', 52, 25); add('cabinet', 52, 28); add('switch', 51, 24, 1, 1, { room: 10 });
+  add('toilet', 48, 27, 1, 2); add('sink', 48, 25); add('cabinet', 52, 27, 1, 2); add('switch', 51, 24, 1, 1, { room: 10 });
   // 11 çamaşırlık
-  add('washer', 54, 25); add('washer', 55, 25); add('cabinet', 62, 25); add('shelf', 62, 28); add('crate', 57, 28); add('switch', 60, 24, 1, 1, { room: 11 });
+  add('washer', 51, 25); add('washer', 52, 25); add('cabinet', 62, 25); add('shelf', 62, 28); add('crate', 59, 28); add('switch', 60, 24, 1, 1, { room: 11 });
   // 12 bodrum
-  add('stairs', 3, 5, 1, 1, { to: { x: 28.5, y: 26.6 }, up: 1 }); add('crate', 14, 5); add('crate', 15, 5); add('crate', 16, 8); add('shelf', 3, 9); add('shelf', 3, 10);
-  add('desk', 8, 9, 2, 1, { work: 1 }); add('trash', 16, 13); add('switch', 4, 4, 1, 1, { room: 12 });
+  add('stairs', 3, 5, 1, 1, { to: { x: 29.5, y: 26.6 }, up: 1 }); add('crate', 14, 6); add('crate', 15, 6); add('crate', 16, 8, 1, 2); add('shelf', 8, 6, 2, 2); add('shelf', 10, 6, 2, 2);
+  add('desk', 6, 6, 2, 2, { work: 1 }); add('trash', 16, 14); add('switch', 4, 4, 1, 1, { room: 12 });
   // 13 hücre (kilitli)
   add('bed', 3, 20, 3, 2, { col: '#5a5a50' }); add('crate', 9, 21); add('chains', 5, 15); add('switch', 7, 15, 1, 1, { room: 13 });
   // 14 kazan dairesi
-  add('boiler', 15, 16, 2, 2); add('shelf', 11, 21); add('crate', 16, 21); add('switch', 14, 15, 1, 1, { room: 14 });
+  add('boiler', 14, 10, 3, 4); add('shelf', 11, 20, 2, 2); add('crate', 16, 20, 1, 2); add('switch', 14, 15, 1, 1, { room: 14 });
   // dış duvarda sigorta kutusu
   add('fusebox', 26, 12);
   // bahçe
-  for (const [x, y] of [[24, 4], [30, 3], [66, 30], [24, 31], [67, 4], [48, 3]]) add('tree', x, y);
-  for (const [x, y] of [[24, 15], [24, 24], [66, 22], [33, 32], [55, 32]]) add('bush', x, y);
+  for (const [x, y] of [[26, 4], [24, 16], [67, 32], [24, 23], [66, 5], [49, 4]]) add('tree', x, y);
+  for (const [x, y] of [[24, 19], [24, 25], [24, 30], [31, 4], [56, 4]]) add('bush', x, y);
   for (const [x, y] of [[27, 4], [34, 4], [52, 4], [25, 19], [29, 32], [47, 31], [62, 32], [66, 26], [24, 10], [58, 4]]) add('flowers', x, y);
-  add('mower', 60, 3); add('clpost', 36, 3); add('clpost', 42, 3); add('clothes', 37, 3, 5, 1);
-  add('doghouse', 65, 17, 2, 2); add('dig', 66, 11); add('trash', 65, 27); add('bench', 50, 32, 2, 1);
-  add('porchlamp', 40, 31); add('porchlamp', 43, 31);
+  add('mower', 61, 4, 2, 1); add('clpost', 38, 3); add('clpost', 43, 3); add('clothes', 39, 3, 4, 1);
+  add('doghouse', 66, 17, 2, 2); add('dig', 66, 11); add('trash', 65, 24); add('bench', 54, 32, 3, 2);
+  add('porchlamp', 38, 31); add('porchlamp', 44, 31);
   add('mailbox', 39, 33);
   add('streetlamp', 27, 36); add('streetlamp', 56, 36); add('streetlamp', 27, 41, 1, 1, { far: 1 }); add('streetlamp', 56, 41, 1, 1, { far: 1 });
   add('car', 22, 38, 3, 2); add('drain', 31, 37); add('drain', 52, 37);
   const caravan = add('caravan', 35, 37, 12, 4); add('vandoor', 41, 37);
+  // görünmez engeller: resimde olup listede karşılığı olmayan eşyalar (hep en sona eklenir, sıralama bozulmaz)
+  for (const [x, y, w, h] of [
+    [27, 12, 1, 2], [34, 13, 1, 1], [28, 13, 2, 1],                              // yatak odası: saksılar, sehpa
+    [36, 13, 1, 1], [42, 13, 1, 1], [40, 7, 2, 1],                               // çocuk odası: saksılar, çalışma masası
+    [48, 7, 1, 2],                                                               // banyo: ikinci klozet
+    [50, 10, 1, 4], [51, 13, 1, 1], [56, 7, 1, 1],                               // ebeveyn: dolap devamı, saksı, komodin
+    [27, 26, 1, 3], [30, 25, 1, 2], [33, 27, 1, 1],                              // kiler: raflar, masa
+    [38, 21, 1, 4], [44, 21, 1, 4], [40, 25, 3, 1], [38, 26, 1, 1], [44, 26, 1, 1], [46, 26, 1, 1], [46, 22, 1, 2], [46, 18, 1, 1], [35, 28, 1, 1], // salon
+    [55, 18, 1, 1], [57, 18, 3, 1],                                              // mutfak dolabı, yemek odası büfesi
+    [54, 25, 1, 4], [56, 25, 3, 1], [60, 28, 1, 1], [62, 26, 1, 2],              // çamaşırlık
+    [12, 6, 1, 2], [3, 16, 2, 2], [8, 17, 2, 3], [15, 16, 2, 3], [11, 16, 1, 4], // bodrum, hücre, kazan dairesi
+    [40, 3, 3, 1], [66, 20, 1, 1]                                                // bahçe: salıncak, köpek heykeli
+  ]) add('blk', x, y, w, h);
   const ROOMS = [
     { n: 'Yatak Odası', x0: 27, y0: 7, x1: 34, y1: 13, hold: 1 }, { n: 'Çocuk Odası', x0: 36, y0: 7, x1: 42, y1: 13, hold: 1 },
     { n: 'Banyo', x0: 44, y0: 7, x1: 48, y1: 13, hold: 1 }, { n: 'Ebeveyn Odası', x0: 50, y0: 7, x1: 62, y1: 13, hold: 1 },
@@ -137,7 +151,7 @@ function buildVan() {
    solid: geçilmez · low: alçak (eğilince altına girilir, arkasında saklanma) · op: görüşü keser
    hide: saklanma yeri etiketi · search: aranabilir · wall: duvara asılı (duvar karosunda)  */
 const OT = {
-  door: { solid: 1, op: 1 }, window: { wall: 1 }, switch: { wall: 1 }, fusebox: { wall: 1 },
+  door: { solid: 1, op: 1 }, blk: { solid: 1 }, window: { wall: 1 }, switch: { wall: 1 }, fusebox: { wall: 1 },
   rug: {}, bathmat: {}, flowers: {}, chair: {}, clothes: {}, drain: {}, dig: { search: 'Toprağı Kaz' },
   bed: { solid: 1, hide: 'Altına Gir' }, wardrobe: { solid: 1, hide: 'Dolaba Gir' }, shower: { solid: 1, hide: 'Duşakabine Gir' }, doghouse: { solid: 1, hide: 'Kulübeye Gir', crouchHide: 1 },
   nightstand: { solid: 1, search: 'Çekmeceyi Ara' }, dresser: { solid: 1, search: 'Şifonyeri Ara' }, counter: { solid: 1, search: 'Dolabı Ara' },

@@ -745,7 +745,7 @@ const sfx = {
 };
 /* ---------------- GERÇEK SES KAYITLARI (ses/ klasörü, CC0; kaynaklar ses/KAYNAKLAR.md) ---------------- */
 // Kayıt yüklenemezse eski sentez ses çalar (oyun sessiz kalmaz).
-const SND = {}, SND_LIST = ['chime', 'thud', 'click', 'creak_k1', 'drawer1', 'drawer2', 'door1', 'door2', 'door_close', 'scream1', 'scream2', 'spray', 'shutter', 'static', 'whisper1', 'whisper2', 'switch', 'fuse', 'buzz', 'crash1', 'crash2', 'scrape1', 'scrape2', 'sniff1', 'sniff2', 'knock', 'tin1', 'rattle', 'sting1', 'sting2', 'hunt', 'heart1', 'heart2', 'howl1', 'howl2', 'howl3', 'howl4', 'howl5', 'howl6',
+const SND = {}, SND_LIST = ['chime', 'thud', 'click', 'creak_k1', 'drawer1', 'drawer2', 'door1', 'door2', 'door_close', 'scream1', 'scream2', 'spray', 'shutter', 'static', 'whisper1', 'whisper2', 'switch', 'fuse', 'buzz', 'crash1', 'crash2', 'scrape1', 'scrape2', 'sniff1', 'sniff2', 'knock', 'tin1', 'rattle', 'sting1', 'sting2', 'hunt', 'heart1', 'heart2', 'howl1', 'howl2', 'howl3', 'howl4', 'howl5', 'howl6', 'sob1', 'sob2',
   'owl1', 'owl_b1', 'dog1', 'dog2', 'car', 'fcreak1', 'fcreak2', 'fcreak3', 'drip1', 'drip2', 'drip3', 'tick', 'thunder1', 'thunder2', 'wind', 'rain', 'cricket', 'fridge', 'boiler', 'engine'];
 for (const k of ['w', 't', 'c', 'b', 'g', 's', 'van']) for (let i = 1; i <= 4; i++) SND_LIST.push('step_' + k + i);
 function sndLoad() {
@@ -770,6 +770,7 @@ const SFX_SYN = { ...sfx }, SFX_REC = {
   creak: () => [['drawer1', 'drawer2', 'creak_k1'], 0.45], door: () => [['door1', 'door2', 'door_close'], 0.5], scream: () => [['scream1', 'scream2'], 0.55],
   spray: () => [['spray'], 0.4], shutter: () => [['shutter'], 0.5], static: () => [['static'], 0.35], whisper: () => [['whisper1', 'whisper2'], 0.6],
   switch_: () => [['switch'], 0.45], power: () => [['fuse'], 0.5], hunt: () => [['hunt'], 0.85], crash: () => [['crash1', 'crash2'], 0.55],
+  sob: () => [['sob1', 'sob2'], 0.5],
   howl: () => [['howl1', 'howl2', 'howl3', 'howl4', 'howl5', 'howl6'], 0.55],
   scrape: () => [['scrape1', 'scrape2'], 0.5], sniff: () => [['sniff1', 'sniff2'], 0.55], alarm: () => [['tin1', 'rattle'], 0.45]
 };

@@ -79,3 +79,12 @@ https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm — kayıtlar:
 | howl6 | YELLWolfvCar20160111T22ms2 (2,5–9 sn) |
 
 Ulumalar uzaktan duyulsun diye hafif boğuklaştırıldı ve yankı eklendi.
+
+## Wikimedia Commons — "Cry of woman.ogg" (CC0)
+https://commons.wikimedia.org/wiki/File:Cry_of_woman.ogg — yazar: AlucardsBride (asıl kaynak: https://freesound.org/people/AlucardsBride/sounds/172738/)
+
+| Dosya | Kaynak kayıt |
+|---|---|
+| sob1, sob2 | Cry of woman (1–9 sn, 12–20 sn) |
+
+Uzaktan duyulsun diye hafif boğuklaştırıldı ve yankı eklendi.

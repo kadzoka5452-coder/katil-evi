@@ -207,7 +207,7 @@ function updateMicUI() {
   const b = $('micBtn'); if (!b) return;
   b.classList.toggle('hidden', !micStream); b.classList.toggle('on', !!micStream && (!SET.ptt || pttDown));
   if (micStream) micStream.getAudioTracks().forEach(t => t.enabled = !SET.ptt || pttDown);
-  b.textContent = SET.ptt ? (pttDown ? '🎙️ Konuş…' : '🎙️ Bas-konuş') : '🎙️';
+  b.innerHTML = ico('mic') + `<small>${SET.ptt ? (pttDown ? 'Konuş…' : 'Bas-konuş') : 'Mik · V'}</small>`;
 }
 bindHold($('micBtn'), () => { if (SET.ptt) { pttDown = true; updateMicUI(); } else { SET.ptt = false; const t = micStream && micStream.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; $('micBtn').classList.toggle('on', t.enabled); toast(t.enabled ? '🎙️ Açık' : '🔇 Sessiz'); } } }, () => { if (SET.ptt) { pttDown = false; updateMicUI(); } });
 addEventListener('keydown', e => { if (e.code === 'KeyV' && SET.ptt && micStream && !e.repeat && e.target.tagName !== 'INPUT') { pttDown = true; updateMicUI(); } });

@@ -33,6 +33,10 @@ function buildSceneArt(s) {
       P(px, py, R, R, '#4a3222');
       for (let k = 0; k < 4; k++) P(px, py + k * 8 + 3, R, 2, '#3a2618');
       if ((x + y) % 2) { P(px + 8, py + 4, 3, 6, '#3d7a32'); P(px + 20, py + 18, 3, 6, '#3d7a32'); P(px + 7, py + 3, 5, 2, '#5aa048'); }
+    } else if (ch === 'w' && s.van) { // karavan: çizgili kauçuk zemin
+      const v = (h - 0.5) * 6; P(px, py, R, R, rgb(40 + v, 35 + v, 30 + v));
+      for (let k = 0; k < 4; k++) { P(px, py + k * 8 + 5, R, 2, '#1d1915'); P(px, py + k * 8 + 4, R, 1, 'rgba(255,240,220,.04)'); }
+      if (h < 0.07) { m.fillStyle = 'rgba(70,60,50,.18)'; m.beginPath(); m.ellipse(px + 8 + h * 80, py + 16, 7, 4, 0, 0, 7); m.fill(); }
     } else if (ch === 'w') {
       const van = s.van, base = van ? [122, 86, 54] : [86, 60, 40];
       for (let k = 0; k < 4; k++) {
@@ -41,7 +45,7 @@ function buildSceneArt(s) {
         P(px, py + k * 8, R, 1, 'rgba(0,0,0,.3)'); P(px + ((hh * R) | 0), py + k * 8, 1, 8, 'rgba(0,0,0,.35)');
       }
     } else if (ch === 't') {
-      const a = s.van ? ['#d8d4cc', '#c4c0b8'] : ['#7a8088', '#666c74'];
+      const a = s.van ? (x < 3 && y > 4 ? ['#36322c', '#302c27'] : ['#3a4246', '#343b3f']) : ['#7a8088', '#666c74'];
       for (let k = 0; k < 4; k++) P(px + (k & 1) * 16, py + (k >> 1) * 16, 16, 16, a[((k & 1) + (k >> 1)) & 1]);
       P(px, py, R, 1, 'rgba(0,0,0,.2)'); P(px, py, 1, R, 'rgba(0,0,0,.2)');
     } else if (ch === 'c') {
@@ -56,6 +60,16 @@ function buildSceneArt(s) {
   const isW = (x, y) => inB(s, x, y) && (s.g[y][x] === '#' || s.g[y][x] === 'V');
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
     const ch = s.g[y][x], px = x * R, py = y * R;
+    if (ch === 'V') { // karavan: koyu metal panel
+      P(px, py, R, R, '#2c302b'); P(px + 2, py + 2, R - 4, R - 4, '#333830');
+      if (!isW(x, y - 1) && y > 0) P(px, py, R, 2, '#1a1c19'); if (!isW(x - 1, y) && x > 0) P(px, py, 2, R, '#1a1c19'); if (!isW(x + 1, y) && x < s.w - 1) P(px + R - 2, py, 2, R, '#1a1c19');
+      if ((x + y) % 2 === 0) { P(px + 6, py + 6, 2, 2, '#4a5047'); P(px + 24, py + 6, 2, 2, '#4a5047'); }
+      if (!isW(x, y + 1) && y + 1 < s.h) {
+        P(px, py + 14, R, 18, '#3c4239'); P(px, py + 14, R, 2, '#555c51'); P(px + (x % 2 ? 0 : 31), py + 16, 1, 14, '#2c302b');
+        P(px, py + 24, R, 2, '#5a2a24'); P(px, py + 30, R, 2, 'rgba(0,0,0,.4)');
+      }
+      continue;
+    }
     if (ch === '#' || ch === 'V') {
       const van = ch === 'V', top = van ? '#d8ccb4' : '#8a7c6c', face = van ? '#efe6d4' : '#6e5a46', faceD = van ? '#c8bca4' : '#57452f';
       P(px, py, R, R, top); P(px + 2, py + 2, R - 4, R - 4, van ? '#e4d8c0' : '#9a8c7a');
@@ -78,15 +92,149 @@ function buildSceneArt(s) {
       P(px, py + 28, R, 4, 'rgba(0,0,0,.35)');
     }
   }
+  if (s.van) { // karavan gövdesinin yuvarlak köşeleri
+    const rr = 22, W = s.w * R, H = s.h * R;
+    for (const [cx, cy, a] of [[rr, rr, Math.PI], [W - rr, rr, -Math.PI / 2], [W - rr, H - rr, 0], [rr, H - rr, Math.PI / 2]]) {
+      const ox = cx < W / 2 ? 0 : W, oy = cy < H / 2 ? 0 : H;
+      m.fillStyle = '#000'; m.beginPath(); m.moveTo(ox, oy); m.arc(cx, cy, rr, a, a + Math.PI / 2); m.closePath(); m.fill();
+      m.strokeStyle = '#4a5047'; m.lineWidth = 2; m.beginPath(); m.arc(cx, cy, rr - 3, a, a + Math.PI / 2); m.stroke();
+    }
+  }
   // ----- eşyalar (kapı, lamba, TV hariç statik) -----
   const order = s.O.map((o, i) => i).sort((a, b) => (s.O[a].y + s.O[a].h) - (s.O[b].y + s.O[b].h));
   for (const i of order) { const o = s.O[i]; if (OT[o.t] && OT[o.t].dyn) continue; drawObjArt(m, o, s); }
   return c;
 }
 
+// ---------- karavan iç eşyaları (saha karavanı) ----------
+function drawVanArt(m, o, x, y, w, h) {
+  // Tek bakış açısı: kamera güneyden, yukarıdan. Her eşyanın üst yüzü + güneye bakan yüzü görünür; ışık sol üstten.
+  const P = (a, b, c, d, col) => { m.fillStyle = col; m.fillRect(x + a, y + b, c, d); };
+  const sh = (a, b, c, d, al = 0.38) => P(a, b, c, d, `rgba(0,0,0,${al})`);
+  const circ = (cx, cy, r, col) => { m.fillStyle = col; m.beginPath(); m.arc(x + cx, y + cy, r, 0, 7); m.fill(); };
+  const ell = (cx, cy, rx, ry, col) => { m.fillStyle = col; m.beginPath(); m.ellipse(x + cx, y + cy, rx, ry, 0, 0, 7); m.fill(); };
+  const glow = (cx, cy, r, a, c = '224,160,80') => { const g = m.createRadialGradient(x + cx, y + cy, 0, x + cx, y + cy, r); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); m.fillStyle = g; m.fillRect(x + cx - r, y + cy - r, r * 2, r * 2); };
+  const grain = (a, b, c, d, col) => { for (let k = b + 2; k < b + d - 1; k += 3) P(a + ((k * 7) % 5), k, c - ((k * 3) % 7) - 2, 1, col); };
+  // ahşap tezgâh (sol duvarda, odaya = doğuya bakar)
+  const counter = () => { sh(2, 3, 32, 30, 0.3); P(0, 0, 30, 32, '#6a5442'); grain(0, 0, 28, 32, '#5e4a3a'); P(0, 0, 30, 1, '#7d6550'); P(28, 0, 4, 32, '#4a3a2c'); P(28, 0, 1, 32, '#8a7058'); P(31, 0, 1, 32, '#2e241b'); };
+  switch (o.t) {
+    case 'rug': P(2, 3, w - 4, h - 6, '#3a1a18'); P(6, 7, w - 12, h - 14, '#341715');
+      for (let k = 8; k < w - 8; k += 10) { P(k, 8, 6, 2, '#5a2a24'); P(k, h - 10, 6, 2, '#5a2a24'); }
+      for (let k = 12; k < h - 10; k += 10) { P(8, k, 2, 6, '#5a2a24'); P(w - 10, k, 2, 6, '#5a2a24'); }
+      for (let k = 4; k < w - 4; k += 3) { P(k, 1, 1, 2, '#6a3a30'); P(k, h - 3, 1, 2, '#6a3a30'); }
+      P(w * 0.62, h * 0.3, 18, 9, 'rgba(0,0,0,.14)'); return true;
+    case 'bathmat': P(4, 6, w - 8, h - 12, '#2c3434'); P(4, 6, w - 8, 1, '#3e4848'); for (let k = 6; k < w - 6; k += 3) P(k, 8, 1, h - 16, '#364040'); return true;
+    case 'vtoilet': // üst duvara yaslı: rezervuar arkada, hazne öne (aşağı) bakar
+      sh(8, 12, 19, 20, 0.35);
+      P(7, 0, 18, 9, '#b9c0c2'); P(7, 0, 18, 2, '#d8dee0'); P(7, 9, 18, 3, '#8f9799'); P(14, 2, 4, 2, '#7a8284');
+      ell(16, 21, 9, 10, '#c4cbcd'); ell(16, 22, 7, 8, '#9aa2a4'); ell(16, 23, 5, 6, '#55666c'); ell(15, 21, 2, 2, '#7a9098');
+      P(8, 12, 16, 2, '#dfe5e7'); ell(16, 30, 8, 2, '#7d8587'); return true;
+    case 'vshower': { // köşede: tekne yukarıdan, odaya bakan iki cam yüz
+      P(0, 0, w, h, '#1c2327'); for (let a = 2; a < w - 4; a += 8) for (let b = 2; b < h - 6; b += 8) P(a, b, 7, 7, (a + b) % 16 ? '#263036' : '#222b30');
+      ell(w / 2 + 6, h / 2, 4, 3, '#0f1316'); for (let k = -2; k <= 2; k += 2) P(w / 2 + 4, h / 2 + k, 5, 1, '#6f7a80');
+      P(w - 14, 1, 10, 4, '#8f989b'); P(w - 11, 5, 4, 3, '#6f7a80'); for (let k = 0; k < 4; k++) P(w - 12 + k * 2, 9 + k, 1, 6, 'rgba(160,200,220,.18)');
+      P(w - 22, 2, 2, 10, '#9aa3a6'); P(w - 24, 10, 6, 3, '#d8cfbb'); // duş başlığı hortumu ve sabunluk
+      P(0, 0, 3, h, '#7d878c'); P(1, 0, 1, h, '#b5bec2'); // sol cam çerçeve
+      P(0, h - 8, w, 8, 'rgba(150,190,210,.22)'); P(0, h - 8, w, 2, '#9aa3a6'); P(0, h - 1, w, 1, '#3e464a'); // ön cam yüzü
+      for (let k = 6; k < w - 6; k += 14) P(k, h - 7, 6, 1, 'rgba(255,255,255,.25)'); P(w / 2 - 1, h - 7, 2, 6, '#c8d0d4');
+      return true; }
+    case 'vsink': if (o.kitchen) { // tezgâhta evye: musluk duvar (sol) tarafında
+        counter(); P(6, 5, 19, 22, '#7b8387'); P(8, 7, 15, 18, '#3e4548'); P(8, 7, 15, 2, '#2c3235'); circ(16, 21, 1.5, '#1c2023');
+        P(1, 13, 7, 4, '#9aa3a6'); P(2, 11, 3, 8, '#b5bec1'); P(6, 14, 4, 2, '#c4cbcd');
+        P(27, 6, 5, 14, '#7a2a24'); P(27, 6, 5, 2, '#9a3a30'); for (let k = 9; k < 20; k += 3) P(27, k, 5, 1, '#5a1e1a'); // bez
+      } else { // banyo lavabosu: duvara monte, musluk solda
+        sh(5, 6, 24, 24, 0.3); ell(16, 15, 12, 11, '#c4cbcd'); ell(17, 15, 9, 8, '#8a979c'); ell(18, 16, 6, 5, '#5a6a70'); circ(18, 17, 1.2, '#2a3236');
+        P(2, 12, 6, 5, '#b5bec1'); P(6, 14, 4, 2, '#d8dee0'); P(4, 26, 24, 4, '#7d8587');
+        P(24, 3, 6, 9, '#d8cfbb'); P(24, 3, 6, 1, '#efe8da'); } return true;
+    case 'vstove': // tezgâhta ocak: gözler odaya yakın, düğmeler ön (sağ) kenarda
+      counter(); P(4, 3, 22, 26, '#141312'); P(4, 3, 22, 1, '#2c2a28');
+      for (const [a, b] of [[10, 9], [20, 9], [10, 22], [20, 22]]) { circ(a, b, 4.5, '#2a2826'); circ(a, b, 3, '#1a1918'); circ(a, b, 1, '#3a3836'); }
+      ell(20, 10, 6, 5, '#7b8387'); ell(19, 9, 5, 4, '#9aa3a6'); P(25, 8, 5, 2, '#4a5054'); P(17, 4, 6, 2, '#2e3336'); // çaydanlık
+      for (let k = 0; k < 4; k++) P(29, 5 + k * 7, 2, 3, '#c9bfa8'); return true;
+    case 'vfridge': // uzun dolap: üst yüz + güney yüzü, kapı ve kol odaya (doğuya) bakar
+      sh(4, 6, 30, 28, 0.4);
+      P(1, 0, 27, 16, '#9aa2a5'); P(1, 0, 27, 1, '#c4cbcd'); P(1, 0, 1, 16, '#b5bdc0'); P(4, 3, 9, 6, '#d8cfbb'); P(5, 4, 6, 1, '#6b6153'); P(5, 6, 5, 1, '#6b6153'); circ(8, 3, 1.4, '#b02a24');
+      P(1, 16, 27, 15, '#6e777a'); P(1, 16, 27, 1, '#848d90'); P(1, 30, 27, 2, '#3e4547'); for (let k = 4; k < 26; k += 4) P(k, 19, 2, 9, '#5f686b');
+      P(28, 0, 4, 31, '#7f888b'); P(28, 0, 1, 31, '#aab2b5'); P(29, 5, 2, 8, '#2e3336'); P(29, 17, 2, 9, '#2e3336'); P(28, 14, 4, 1, '#4a5254'); return true;
+    case 'speaker': glow(16, 24, 28, 0.24); P(14, 10, 4, 6, '#2a2420'); P(9, 15, 14, 3, '#6b5236'); P(9, 15, 14, 1, '#8a6c4a'); ell(16, 21, 6, 5, '#d9c08a'); ell(16, 21, 4, 3, '#ffe0a0'); P(11, 24, 10, 2, '#c99a5a'); return true;
+    case 'tvwall': {
+      P(2, 0, w - 4, 31, '#5a4430'); P(2, 0, w - 4, 1, '#7a5e42'); P(4, 2, w - 8, 27, '#9a7a50');
+      for (let k = 0; k < 60; k++) P(6 + ((k * 37) % (w - 14)), 4 + ((k * 13) % 23), 1, 1, k & 1 ? '#86683f' : '#ae8d60');
+      const it = [[10, 5, 14, 17, 1], [32, 8, 12, 12, 1], [52, 4, 16, 11, 0], [74, 8, 12, 15, 1], [94, 5, 15, 12, 0], [112, 9, 10, 14, 1]], pins = [];
+      for (const [a, b, c, d, ph] of it) { if (a + c > w - 4) continue; sh(a + 1, b + 1, c, d, 0.35); P(a, b, c, d, ph ? '#e8e1d2' : '#d8cfbb');
+        if (ph) { P(a + 2, b + 2, c - 4, d - 7, '#4a4038'); P(a + c / 2 - 2, b + 4, 4, 4, '#7a6a58'); P(a + 2, b + 2 + (d - 7) * 0.6, c - 4, 1, '#5a5048'); } else for (let k = 0; k < 3; k++) P(a + 2, b + 3 + k * 3, c - 4 - k * 2, 1, '#6b6153');
+        pins.push([a + c / 2, b + 1]); }
+      m.strokeStyle = '#b02a24'; m.lineWidth = 1; m.beginPath(); pins.forEach(([a, b], i) => i ? m.lineTo(x + a, y + b) : m.moveTo(x + a, y + b)); m.moveTo(x + pins[0][0], y + pins[0][1]); if (pins[3]) m.lineTo(x + pins[3][0], y + pins[3][1] + 10); m.stroke();
+      for (const [a, b] of pins) { circ(a, b, 1.7, '#c8281e'); P(a - 1, b - 1, 1, 1, '#ff8a7a'); }
+      P(w / 2 - 14, 23, 28, 5, '#e8e1d2'); P(w / 2 - 12, 25, 24, 1, '#9a1f1f'); return true;
+    }
+    case 'console': { // üst duvara yaslı masa: üst yüz + çekmeceli ön yüz, ekran güneye bakar
+      glow(w - 14, 8, 72, 0.2);
+      sh(2, 6, w, 28, 0.35);
+      P(0, 0, w, 20, '#4a3424'); grain(0, 0, w, 20, '#402c1e'); P(0, 0, w, 1, '#5e4430');
+      P(0, 20, w, 11, '#35251a'); P(0, 20, w, 1, '#6a4c34'); P(0, 30, w, 2, '#1c140e');
+      for (const a of [6, w / 2 + 26, w - 34]) { P(a, 22, 26, 7, '#2c1e14'); P(a + 11, 25, 4, 1, '#c9a46a'); }
+      // tüplü ekran: kasa üstü + öne bakan ekran
+      P(w / 2 - 20, 0, 40, 6, '#2c2926'); P(w / 2 - 20, 0, 40, 1, '#45413c'); P(w / 2 - 22, 6, 44, 15, '#1e1c1a'); P(w / 2 - 19, 8, 38, 11, '#241c0e');
+      for (let k = 0; k < 3; k++) P(w / 2 - 16, 10 + k * 3, [24, 30, 16][k], 1, '#d9963e'); P(w / 2 - 16, 10, 1, 1, '#ffd08a'); glow(w / 2, 14, 22, 0.12, '217,150,62');
+      P(w / 2 - 15, 21, 30, 3, '#3a3632'); for (let k = 0; k < 7; k++) P(w / 2 - 13 + k * 4, 21, 3, 1, '#7a7468');
+      P(7, 6, 20, 12, '#d8cfbb'); P(10, 4, 18, 13, '#ece5d6'); for (let k = 0; k < 4; k++) P(13, 7 + k * 2.5, 12 - (k & 1) * 5, 1, '#6b6153'); P(20, 5, 1, 4, '#9a1f1f');
+      ell(w - 36, 13, 4, 3, '#e8e1d2'); ell(w - 36, 13, 2.5, 2, '#3a2416');
+      P(w - 16, 15, 9, 3, '#2a2420'); P(w - 13, 4, 2, 12, '#3a322a'); ell(w - 12, 4, 6, 3, '#c98a3a'); ell(w - 12, 5, 3, 1.5, '#ffe0a0'); return true;
+    }
+    case 'extinguisher': sh(10, 26, 15, 5); P(11, 7, 10, 21, '#9a1f1f'); P(12, 7, 3, 21, '#c0463a'); P(19, 7, 2, 21, '#6e1414'); ell(16, 7, 5, 2, '#b83a2e'); P(13, 2, 6, 5, '#1c1a18'); P(18, 3, 6, 2, '#1c1a18'); P(12, 14, 8, 6, '#d8cfbb'); P(13, 16, 6, 1, '#6b6153'); return true;
+    case 'vsofa': { // L şeklinde bank: sırtlar duvarda (üstte ve sağda), minderler odaya bakar
+      const back = '#2c201a', backT = '#3e2e24', seat = '#5a4234', seatHi = '#6e5242', seatSh = '#45322a', face = '#2a1d16';
+      if (o.vert) {
+        sh(3, 2, w - 2, h, 0.32);
+        P(w - 9, 0, 9, h, back); P(w - 9, 0, 9, h, backT); P(w - 9, 0, 1, h, '#4e3a2e'); P(w - 2, 0, 2, h, '#1e1612'); // sırt (duvarda)
+        P(3, 0, w - 12, h - 8, seat); for (let k = 0; k < o.h; k++) { const b = k * R; P(4, b + 2, w - 14, R - 4, seat); P(4, b + 2, w - 14, 2, seatHi); P(4, b + R - 4, w - 14, 2, seatSh); P(4, b + 2, 1, R - 4, seatHi); }
+        P(2, h - 9, w - 2, 5, '#4e382c'); P(2, h - 9, w - 2, 1, '#6a4c3a'); P(2, h - 4, w - 2, 4, face); // alt kolçak + ön yüzü
+        P(6, R + 8, 12, 10, '#7a2a24'); P(6, R + 8, 12, 2, '#9a3a30'); P(7, R + 17, 10, 1, '#4a1814'); // yastık
+      } else {
+        sh(2, 4, w, h, 0.32);
+        P(0, 0, w, 9, backT); P(0, 0, w, 1, '#4e3a2e'); P(0, 8, w - 9, 2, '#1e1612'); P(w - 9, 0, 9, h, backT); P(w - 9, 0, 1, h, '#4e3a2e'); // sırt + köşe
+        P(0, 2, 6, h - 4, '#4e382c'); P(0, 2, 6, 1, '#6a4c3a'); P(0, h - 6, 6, 4, face); // sol kolçak
+        for (let k = 0; k < 2; k++) { const a = 6 + k * 24; P(a, 10, k ? w - a - 9 : 23, h - 16, seat); P(a, 10, k ? w - a - 9 : 23, 2, seatHi); P(a + (k ? 0 : 22), 10, 1, h - 16, seatSh); }
+        P(6, h - 6, w - 15, 4, face); P(6, h - 6, w - 15, 1, '#3a2a20'); // oturağın ön yüzü
+      }
+      return true; }
+    case 'vtable': // dört ayaklı masa: üst yüz + kenar + ayaklar
+      sh(5, 12, w - 4, h - 8, 0.32);
+      P(2, 2, w - 4, h - 12, '#6a5238'); grain(2, 2, w - 6, h - 12, '#5e4832'); P(2, 2, w - 4, 1, '#84684a'); P(2, h - 10, w - 4, 3, '#4a3826'); P(2, h - 7, w - 4, 1, '#2e2216');
+      P(5, h - 7, 3, 6, '#3a2c1e'); P(w - 8, h - 7, 3, 6, '#3a2c1e');
+      P(9, 7, 32, 24, '#d8cfbb'); P(9, 7, 32, 1, '#ece5d6'); P(40, 8, 1, 23, '#b8ad96'); m.strokeStyle = '#8a9a7a'; m.lineWidth = 1; m.strokeRect(x + 12.5, y + 10.5, 10, 8); m.strokeRect(x + 26.5, y + 14.5, 11, 10); m.strokeRect(x + 14.5, y + 21.5, 8, 6);
+      m.strokeStyle = '#b02a24'; m.beginPath(); m.moveTo(x + 15, y + 27); m.lineTo(x + 22, y + 18); m.lineTo(x + 33, y + 20); m.stroke(); circ(33, 20, 2, '#b02a24');
+      ell(50, 36, 5, 4, '#e8e1d2'); ell(50, 36, 3.5, 2.5, '#3a2416'); P(54, 34, 3, 3, '#e8e1d2'); P(44, 14, 10, 5, '#2a2622'); P(45, 15, 8, 3, '#3e4a50'); return true;
+    case 'rack': { // alt duvara yaslı açık raf: odaya (yukarı) bakar, kasaların içi yukarıdan görünür
+      sh(2, 3, w, 29, 0.35);
+      P(0, 0, w, 30, '#4a4f4d'); P(0, 0, w, 2, '#6c7270'); P(0, 0, 2, 30, '#5c6260'); P(w - 2, 0, 2, 30, '#353937'); P(w / 2 - 1, 0, 2, 30, '#3a3e3c');
+      for (const a of [3, w / 2 + 2]) { P(a, 3, w / 2 - 5, 25, '#4a3c2c'); P(a + 2, 5, w / 2 - 9, 21, '#231b13'); P(a, 3, w / 2 - 5, 1, '#6a5640'); }
+      // sol kasa: fener, kamera, kablo
+      P(7, 7, 4, 15, '#c9bfa8'); P(6, 7, 6, 4, '#e8e1d2'); P(7, 8, 4, 2, '#fff2c8');
+      P(14, 9, 13, 9, '#2c2a28'); P(14, 9, 13, 1, '#4a4642'); circ(20, 13.5, 3, '#6a7a80'); circ(20, 13.5, 1.5, '#1a2024'); P(24, 10, 2, 2, '#c8281e');
+      m.strokeStyle = '#1a1a1a'; m.lineWidth = 1.5; m.beginPath(); m.arc(x + 20, y + 22, 4, 0, Math.PI * 1.6); m.stroke();
+      // sağ kasa: termometre, telsiz, tuz
+      P(w / 2 + 7, 8, 3, 16, '#b02a24'); circ(w / 2 + 8.5, 24, 2.5, '#b02a24'); P(w / 2 + 8, 8, 1, 14, '#e88a7a');
+      P(w / 2 + 14, 7, 8, 14, '#4a4a3a'); P(w / 2 + 14, 7, 8, 1, '#6a6a56'); P(w / 2 + 16, 3, 1, 5, '#2a2a2a'); P(w / 2 + 15, 10, 6, 3, '#9ab06a');
+      P(w / 2 + 24, 9, 5, 9, '#e8e1d2'); P(w / 2 + 24, 9, 5, 2, '#5a6a70');
+      P(0, 28, w, 2, '#2a2d2b'); return true; }
+    case 'mirror': P(5, 6, 22, 20, '#3a2e24'); P(5, 6, 22, 1, '#5a4836'); P(7, 8, 18, 16, '#4e5c62'); P(9, 10, 3, 11, '#8a9aa0'); P(13, 10, 1, 6, '#6e7e84'); return true;
+    case 'vanexit': // alt duvardaki kapı: duvar boşluğu, eşik, kapının üst kenarı; önünde paspas ve kırmızı lamba ışığı
+      glow(16, -6, 30, 0.2, '200,40,30');
+      P(4, -26, 24, 20, '#2a2320'); P(4, -26, 24, 1, '#3a302a'); for (let k = -23; k < -8; k += 4) P(6, k, 20, 2, '#352c26');
+      P(0, 0, 32, 32, '#14110e'); P(0, 0, 5, 32, '#3a2e24'); P(27, 0, 5, 32, '#3a2e24'); P(0, 0, 5, 1, '#5a4836'); P(27, 0, 5, 1, '#5a4836');
+      P(5, 0, 22, 4, '#6a6e70'); P(5, 0, 22, 1, '#9aa0a2'); for (let k = 7; k < 26; k += 4) P(k, 1, 2, 2, '#4a4e50');
+      P(5, 12, 22, 5, '#4a3a2c'); P(5, 12, 22, 1, '#6a5640'); P(22, 13, 3, 3, '#c98a3a');
+      circ(16, 30, 2.4, '#c8281e'); circ(16, 30, 1, '#ff9a8a'); return true;
+  }
+  return false;
+}
+
 // ---------- tek tek eşya çizimleri (sanat pikseli) ----------
 function drawObjArt(m, o, s) {
   const x = o.x * R, y = o.y * R, w = o.w * R, h = o.h * R;
+  if (s && s.van && drawVanArt(m, o, x, y, w, h)) return;
   const P = (a, b, c, d, col) => { m.fillStyle = col; m.fillRect(x + a, y + b, c, d); };
   const sh = (a, b, c, d) => P(a, b, c, d, 'rgba(0,0,0,.35)');
   const circ = (cx, cy, r, col) => { m.fillStyle = col; m.beginPath(); m.arc(x + cx, y + cy, r, 0, 7); m.fill(); };
@@ -202,20 +350,23 @@ function drawObjArt(m, o, s) {
 }
 function drawCaravanExt(m, x, y, w, h) {
   const P = (a, b, c, d, col) => { m.fillStyle = col; m.fillRect(x + a, y + b, c, d); };
-  P(6, 10, w - 4, h - 8, 'rgba(0,0,0,.4)');
-  P(0, 0, w, h - 8, '#e8dcc4'); P(0, 0, w, 4, '#fff4dc'); P(0, h - 14, w, 6, '#c8bca4');
-  P(0, 30, w, 6, '#b8342a'); P(0, 38, w, 2, '#b8342a');
-  // pencereler
-  for (const wx of [24, 96, 240, 300]) { P(wx, 10, 40, 16, '#3a3a40'); P(wx + 2, 12, 36, 12, '#f0d890'); P(wx + 2, 12, 36, 2, '#fff0b0'); }
+  P(6, 10, w - 4, h - 8, 'rgba(0,0,0,.45)');
+  m.fillStyle = '#56604f'; m.beginPath(); m.roundRect ? m.roundRect(x, y, w, h - 8, 10) : m.rect(x, y, w, h - 8); m.fill();
+  P(4, 0, w - 8, 4, '#76806c'); P(0, h - 14, w, 6, '#363c32');
+  for (let k = 40; k < w; k += 48) P(k, 4, 1, h - 18, '#454e40');
+  P(0, 31, w, 3, '#8a2a22');
+  // pencereler: içeriden sıcak lamba ışığı
+  for (const wx of [24, 96, 240, 300]) { P(wx, 10, 40, 16, '#1c1f1b'); P(wx + 2, 12, 36, 12, '#c98a3a'); P(wx + 2, 12, 36, 2, '#e0a858'); P(wx + 2, 12, 5, 12, '#5a2420'); P(wx + 31, 12, 5, 12, '#5a2420'); }
   // kapı (vandoor x=22 → 6. karo)
-  P(6 * R + 2, 0, 28, h - 12, '#c8bca4'); P(6 * R + 4, 2, 24, h - 16, '#dccfb4'); P(6 * R + 8, 6, 16, 14, '#3a3a40'); P(6 * R + 10, 8, 12, 10, '#f0d890'); P(6 * R + 24, 40, 3, 6, '#5a5a5a');
+  P(6 * R + 2, 0, 28, h - 12, '#363c32'); P(6 * R + 4, 2, 24, h - 16, '#4a5442'); P(6 * R + 8, 6, 16, 14, '#1c1f1b'); P(6 * R + 10, 8, 12, 10, '#c98a3a'); P(6 * R + 24, 40, 3, 6, '#9aa0a0');
+  m.fillStyle = '#c8281e'; m.beginPath(); m.arc(x + 6 * R + 16, y + 3, 2, 0, 7); m.fill();
   // tekerlekler, çeki demiri
   m.fillStyle = '#141414'; for (const wx of [80, 280]) { m.beginPath(); m.arc(x + wx, y + h - 8, 11, 0, 7); m.fill(); m.fillStyle = '#5a5a5a'; m.beginPath(); m.arc(x + wx, y + h - 8, 4, 0, 7); m.fill(); m.fillStyle = '#141414'; }
   P(w, h / 2 - 2, 26, 5, '#3a3a3a'); P(w + 22, h / 2 - 6, 8, 12, '#2a2a2a');
   // basamak
-  P(6 * R - 2, -6, 36, 6, '#6a6a6a');
+  P(6 * R - 2, -6, 36, 6, '#5a5a5a');
 }
-OT.door.dyn = 1; OT.porchlamp.dyn = 0; OT.tvwall.dyn = 1; OT.vwindow.dyn = 1; OT.switch.dyn = 0;
+OT.door.dyn = 1; OT.porchlamp.dyn = 0; OT.tvwall.dyn = 0; OT.vwindow.dyn = 1; OT.switch.dyn = 0;
 
 /* ---------- dinamik eşyalar (her karede) ---------- */
 function drawDynamic(g, s, now) {
@@ -238,8 +389,7 @@ function drawDynamic(g, s, now) {
       const on = G.power && G.lights[o.room]; g.fillStyle = on ? '#ffe680' : '#555'; g.fillRect(o.x + 0.44, o.y + 0.66, 0.12, 0.12);
     } else if (o.t === 'fusebox' && G) {
       g.fillStyle = G.power ? '#4cff6a' : '#ff3a3a'; g.fillRect(o.x + 0.62, o.y + 0.5, 0.1, 0.1);
-    } else if (o.t === 'tvwall') drawTV(g, o, now);
-    else if (o.t === 'vwindow') drawVanWindow(g, s, o, now);
+    } else if (o.t === 'vwindow') drawVanWindow(g, s, o, now);
   }
 }
 // TV: akan yol ve çevre
@@ -265,7 +415,7 @@ function drawTV(g, o, now) {
 function drawVanWindow(g, s, o, now) {
   const vert = o.x === 0 || o.x === s.w - 1;
   const x = o.x + (vert ? 0.3 : 0.1), y = o.y + (vert ? 0.1 : 0.3), w = vert ? 0.4 : 0.8, h = vert ? 0.8 : 0.4;
-  g.fillStyle = '#8a7a6a'; g.fillRect(x - 0.05, y - 0.05, w + 0.1, h + 0.1);
+  g.fillStyle = '#4a4f48'; g.fillRect(x - 0.06, y - 0.06, w + 0.12, h + 0.12);
   g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
   const moving = G && (G.phase === 'lobby' || G.phase === 'travel'), spd = G && G.phase === 'travel' ? 4 : 1.4;
   g.fillStyle = '#0c1220'; g.fillRect(x, y, w, h);
@@ -278,6 +428,7 @@ function drawVanWindow(g, s, o, now) {
   }
   g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + w * 0.1, y + h * 0.1, w * 0.15, h * 0.8);
   g.restore();
+  g.fillStyle = '#5a2420'; if (vert) { g.fillRect(x - 0.08, y - 0.04, w + 0.16, 0.12); g.fillRect(x - 0.08, y + h - 0.08, w + 0.16, 0.12); } else { g.fillRect(x - 0.04, y - 0.08, 0.12, h + 0.16); g.fillRect(x + w - 0.08, y - 0.08, 0.12, h + 0.16); }
 }
 
 /* ---------- karakterler ---------- */

@@ -128,7 +128,7 @@ function buildVan() {
   add('speaker', 6, 0); add('tvwall', 7, 0, 4, 1); add('speaker', 11, 0); add('console', 7, 1, 4, 1); add('extinguisher', 12, 1);
   add('vwindow', 13, 0); add('vwindow', 0, 3); add('vwindow', 0, 6); add('vwindow', 15, 3); add('vwindow', 15, 6);
   add('vsofa', 13, 1, 2, 1); add('vsofa', 14, 2, 1, 5, { vert: 1 }); add('vtable', 12, 3, 2, 2);
-  add('rug', 6, 4, 6, 3, { col: '#5a1e1e' }); add('rack', 11, 7, 2, 1); add('mirror', 1, 4, 1, 1);
+  add('rug', 6, 4, 6, 3, { col: '#5a1e1e' }); add('rack', 11, 7, 2, 1); add('mirror', 3, 4, 1, 1);
   add('vanexit', 8, 8);
   return { id: 'van', name: 'Karavan', w: W, h: H, g, O, ROOMS: [], van: true, spawn: { x: 8.5, y: 6.5 }, exitIn: { x: 8.5, y: 7.3 } };
 }

@@ -114,7 +114,7 @@ function tgtPoint(t) {
 }
 function tgtDist(me, t) { if (t.kind === 'obj') { const o = curScene().O[t.i]; return o ? objRectDist(o, me.x, me.y) : 99; } const p = tgtPoint(t); return p ? dist(me, p) : 99; }
 const FLAVOR = {
-  mirror: 'Aynada yorgun bir dedektif görüyorsun.', tvwall: 'TV yolu gösteriyor. Konsoldan vaka seçebilirsin.', extinguisher: 'Yangın söndürücü. Umarım gerekmez.',
+  mirror: 'Aynada yorgun bir dedektif görüyorsun.', tvwall: 'Mantar pano: fotoğraflar, notlar, kırmızı ip. Vakayı konsoldan seçebilirsin.', extinguisher: 'Yangın söndürücü. Umarım gerekmez.',
   tvunit: 'Eski bir televizyon. Ekranında karıncalar…', car: 'Kilitli bir araba. İçinde kimse yok.', mower: 'Paslı bir çim biçme makinesi.', fridge: null
 };
 function targetCtx(me, t) {
@@ -132,6 +132,7 @@ function targetCtx(me, t) {
   const s = curScene(), o = s.O[t.i]; if (!o) return null;
   const T = OT[o.t] || {};
   if (d > (o.t === 'vandoor' ? 1.6 : 1.25)) return null;
+  if (o.t === 'mirror' && me.y < o.y + 1) return null; // ayna mutfağa bakar: banyo tarafından kullanılmaz
   const caseOn = G.phase === 'case';
   if (o.t === 'door') return doorLocked(s, t.i) ? { a: 'door', d: { i: t.i }, label: '🔒 Kilitli', instant: 1, tgt: t } : { a: 'door', d: { i: t.i }, label: doorOpen(s, t.i) ? 'Kapat' : 'Aç', instant: 1, tgt: t };
   if (o.t === 'stairs') return caseOn ? { a: 'stairs', d: { i: t.i }, label: o.down ? '⬇️ Bodruma in' : '⬆️ Yukarı çık', need: 0.6, tgt: t } : null;
@@ -259,11 +260,12 @@ function buildInv() {
   const el = $('inv'); el.innerHTML = '';
   inv.forEach((it, i) => {
     const b = document.createElement('div'); b.className = 'slot' + (i === sel ? ' on' : '');
-    b.innerHTML = it ? `<span>${ITEMS[it].e}</span><i>${i + 1}</i>` : `<i>${i + 1}</i>`;
+    if (!it) b.className += ' e';
+    b.innerHTML = it ? `${itIco(it)}<small>${itShort(it)}</small><i>${i + 1}</i>` : `<i>${i + 1}</i>`; b.title = it ? `${ITEMS[it].n} (${i + 1})` : `Boş yuva (${i + 1})`;
     bindHold(b, () => { audioInit(); if (i === sel && it && ITEMS[it].use) useItem(); else selectSlot(i); });
     el.appendChild(b);
   });
-  const it = heldItem(); $('useBtn').classList.toggle('hidden', !it || !ITEMS[it].use); if (it && ITEMS[it].use) $('useBtn').textContent = ITEMS[it].use;
+  const it = heldItem(); $('useBtn').classList.toggle('hidden', !it || !ITEMS[it].use); if (it && ITEMS[it].use) $('useBtn').innerHTML = `${ico('hand')}${ITEMS[it].use}<small>F</small>`;
 }
 function consume() { inv[sel] = null; saveInv(); buildInv(); }
 function requestEv(k) { if (!G || !G.C || G.evidence.has(k) || (evSent[k] && performance.now() - evSent[k] < 3000)) return; evSent[k] = performance.now(); doAction('ev', { k }); }
@@ -333,8 +335,10 @@ function deviceTick(dt, me) {
   }
   if (bat < 0.25 && inHouse) html += ` <span style="color:#ff8a6a">🔋 ${Math.round(bat * 100)}%</span>`;
   dev.classList.toggle('hidden', !html); if (html) dev.innerHTML = html;
-  $('fearFill').style.width = fear + '%'; $('fearFill').style.background = fear > 60 ? '#7dd87a' : fear > 30 ? '#e8c050' : '#e84a3a';
-  $('boosts').textContent = (energyT > 0 ? '🥤' + Math.ceil(energyT) + ' ' : '') + (scentT > 0 ? '🌫️' + Math.ceil(scentT) : '');
+  $('fearFill').style.width = fear + '%'; $('fearFill').style.background = fear > 60 ? '#c9bfa8' : fear > 30 ? '#c98a3a' : '#b02a24';
+  $('fearVal').textContent = Math.round(fear);
+  setHTML('boosts', (energyT > 0 ? `<span title="Enerji içeceği">${ico('it-enerji')}${Math.ceil(energyT)}</span>` : '') + (scentT > 0 ? `<span title="Koku spreyi">${ico('it-koku')}${Math.ceil(scentT)}</span>` : ''));
+  setHTML('hBat', inHouse ? `<span class="${bat < 0.25 ? 'low' : ''}" title="Fener pili">${ico('it-pil')}${Math.round(bat * 100)}%</span>` : '');
 }
 
 /* ---------------- EKİPMAN RAFI (stoklu) ---------------- */
@@ -478,6 +482,8 @@ const susFit = k => [...G.evidence].every(e => SUSPECTS[k].ev.includes(e));
 let kInfo = new Set(), planLvl = null, shopCat = 'dev';
 const IT_ICO = { uv: 'flashlight', radyo: 'radio', pusula: 'ev-P', kamera: 'camera', video: 'ev-B', tuz: 'salt', mum: 'candle', kapan: 'trap' };
 const itIco = (k, c) => ico(IT_ICO[k] || 'it-' + k, c);
+const IT_SHORT = { termo: 'Termo', radyo: 'Radyo', kamera: 'Fotoğraf', video: 'Video', kit: 'Delil kiti', enerji: 'Enerji', koku: 'Koku', pil: 'Pil', mum: 'Mum', su: 'Su', ayna: 'Ayna', muhur: 'Mühür', kapan: 'Kapan', et: 'Yem', alarm: 'Alarm', tel: 'Tel', uv: 'UV', lum: 'Luminol' };
+const itShort = k => IT_SHORT[k] || ITEMS[k].n.split(' ')[0];
 /* kat planı: kurşun kalem çizimi (sadece oda, kapı, merdiven ve oyuncular) */
 const PLAN_LV = { main: { x0: 25, y0: 5, x1: 64, y1: 30 }, base: { x0: 1, y0: 3, x1: 18, y1: 23 } };
 function drawPlan(cv, lv) {
@@ -820,22 +826,26 @@ function handleEvent(e) {
 
 /* ---------------- HUD ---------------- */
 let hudAcc = 0;
+const _hc = {};
+function setHTML(id, h) { if (_hc[id] !== h) { _hc[id] = h; $(id).innerHTML = h; } }
+const ACT_ICO = { door: 'door', stairs: 'stairs', hide: 'eye', unhide: 'exit', search: 'search', inspect: 'search', switch: 'bulb', fuse: 'bolt', '@console': 'monitor', '@rack': 'bag', van_in: 'van', van_out: 'exit', '@say': 'eye', lead: 'users', rescue: 'hand', free: 'hand' };
+function actIco(c) { const me = G && G.players[myId]; if (me && me.dead) return ico('ghost'); if (/Kilitli/.test(c.label)) return ico('lock'); return ico(ACT_ICO[c.a] || (c.label && /^✝/.test(c.label) ? 'skull' : 'hand')); }
 function hudTick(dt) {
   $('act').style.setProperty('--p', hold ? (hold.t / hold.need).toFixed(3) : 0);
   hudAcc += dt; if (hudAcc < 0.1) return; hudAcc = 0;
   const me = G.players[myId], s = SC[me.scene], C = G.C;
   let ph = '';
-  if (G.phase === 'lobby') ph = '🚐 Yolda — konsoldan vaka seç';
-  else if (G.phase === 'travel') ph = `🚐 Varışa ${Math.max(0, Math.ceil(G.travelT || 0))} sn`;
-  else if (G.phase === 'case') ph = G.caseT < C.prepEnd ? `⏳ Hazırlık ${fmtT(C.prepEnd - G.caseT)}` : G.hunt ? '🩸 AV!' : '🌫️ Sakin';
-  else if (G.phase === 'result') ph = '📋 Vaka kapandı';
-  $('hPhase').textContent = ph; $('hPhase').classList.toggle('red', G.phase === 'case' && G.hunt);
+  if (G.phase === 'lobby') ph = ico('van') + 'Yolda<span class="hx">· konsoldan vaka seç</span>';
+  else if (G.phase === 'travel') ph = ico('van') + `Varışa <b>${Math.max(0, Math.ceil(G.travelT || 0))}</b> sn`;
+  else if (G.phase === 'case') ph = G.caseT < C.prepEnd ? ico('hourglass') + `Hazırlık <b>${fmtT(C.prepEnd - G.caseT)}</b>` : G.hunt ? ico('skull') + 'AV!' : ico('moon') + 'Sakin';
+  else if (G.phase === 'result') ph = ico('filecheck') + 'Vaka kapandı';
+  setHTML('hPhase', ph); $('hPhase').classList.toggle('red', G.phase === 'case' && G.hunt);
   const ri = me.scene === 'house' ? roomAt(s, me.x, me.y) : -1;
-  $('hRoom').textContent = '📍 ' + (me.scene === 'van' ? 'Karavan' : ri >= 0 ? s.ROOMS[ri].n : isIndoor(s, me.x, me.y) ? 'Koridor' : 'Dışarısı');
-  if (C) { const found = C.persons.filter(p => p.st !== 'lost' && (p.alive || p.st === 'found')).length; $('hGoal').textContent = `👤 ${found}/${C.persons.length} · 🔎 ${G.evidence.size}`; $('hGoal').style.display = ''; }
+  setHTML('hRoom', ico('pin') + (me.scene === 'van' ? 'Karavan' : ri >= 0 ? s.ROOMS[ri].n.replace(/^\P{L}+/u, '') : isIndoor(s, me.x, me.y) ? 'Koridor' : 'Dışarısı'));
+  if (C) { const found = C.persons.filter(p => p.st !== 'lost' && (p.alive || p.st === 'found')).length; setHTML('hGoal', `<span title="Bulunan kişi">${ico('users')}<b>${found}/${C.persons.length}</b></span><span title="Kanıt">${ico('search')}<b>${G.evidence.size}</b></span>`); $('hGoal').style.display = ''; }
   else $('hGoal').style.display = 'none';
-  $('hCode').style.display = role !== 'solo' && roomCode ? '' : 'none'; $('hCode').textContent = '🔗 ' + roomCode;
-  const c = curCtx; $('actL').innerHTML = c ? c.label : '—'; $('act').classList.toggle('off', !c || !c.a);
+  $('hCode').style.display = role !== 'solo' && roomCode ? '' : 'none'; setHTML('hCode', ico('link') + `<b>${roomCode}</b>`);
+  const c = curCtx; setHTML('actL', c ? actIco(c) + `<span>${String(c.label).replace(/^[^\p{L}\d]+/u, '')}</span>` : ico('hand') + '<span>—</span>'); $('act').classList.toggle('off', !c || !c.a);
   $('crBtn').classList.toggle('on', !!me.cr);
   let st = '';
   if (me.dead) st = '👻 Hayaletsin — izliyorsun';

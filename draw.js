@@ -25,7 +25,7 @@ function buildSceneArt(s) {
     } else if (ch === 'r') {
       P(px, py, R, R, '#2a2a2e');
       for (let k = 0; k < 10; k++) P(px + hash(x + k, y * 3) * 31, py + hash(x * 5, y + k) * 31, 1, 1, '#36363a');
-      if (y === 30 && x % 3 === 0) P(px + 4, py - 2, 18, 3, '#c8b048');
+      if (y === (s.roadMid || 30) && x % 3 === 0) P(px + 4, py - 2, 18, 3, '#c8b048');
     } else if (ch === 'p') {
       P(px, py, R, R, '#3a3a34');
       for (let k = 0; k < 4; k++) { const ox = (k & 1) * 16 + (y & 1) * 4, oy = (k >> 1) * 16; P(px + ox + 1, py + oy + 1, 13, 13, k % 3 ? '#77736a' : '#6a665e'); P(px + ox + 1, py + oy + 1, 13, 1, '#86827a'); }
@@ -45,7 +45,11 @@ function buildSceneArt(s) {
       for (let k = 0; k < 4; k++) P(px + (k & 1) * 16, py + (k >> 1) * 16, 16, 16, a[((k & 1) + (k >> 1)) & 1]);
       P(px, py, R, 1, 'rgba(0,0,0,.2)'); P(px, py, 1, R, 'rgba(0,0,0,.2)');
     } else if (ch === 'c') {
-      P(px, py, R, R, '#3d2a40');
+      P(px, py, R, R, '#3d2a40'); if (h < 0.3) P(px + 6 + h * 40, py + 8, 3, 3, '#4a3550');
+    } else if (ch === 'b') { // beton (bodrum, kiler)
+      P(px, py, R, R, '#4a4a48'); P(px, py, R, 1, '#55554f'); P(px, py, 1, R, '#3c3c3a');
+      for (let k = 0; k < 5; k++) P(px + hash(x * 9 + k, y) * 30, py + hash(x, y * 7 + k) * 30, 2, 1, '#3e3e3c');
+      if (h < 0.12) { m.fillStyle = 'rgba(30,30,28,.5)'; m.beginPath(); m.ellipse(px + 16, py + 18, 8, 4, 0, 0, 7); m.fill(); }
     }
   }
   // ----- duvarlar ve çitler -----
@@ -53,8 +57,11 @@ function buildSceneArt(s) {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
     const ch = s.g[y][x], px = x * R, py = y * R;
     if (ch === '#' || ch === 'V') {
-      const van = ch === 'V', top = van ? '#d8ccb4' : '#2a2026', face = van ? '#efe6d4' : '#5a4636', faceD = van ? '#c8bca4' : '#463428';
-      P(px, py, R, R, top); P(px + 2, py + 2, R - 4, R - 4, van ? '#e4d8c0' : '#33282e');
+      const van = ch === 'V', top = van ? '#d8ccb4' : '#8a7c6c', face = van ? '#efe6d4' : '#6e5a46', faceD = van ? '#c8bca4' : '#57452f';
+      P(px, py, R, R, top); P(px + 2, py + 2, R - 4, R - 4, van ? '#e4d8c0' : '#9a8c7a');
+      if (!van) { // komşu duvar olmayan kenarlara koyu çizgi: oda sınırları karanlıkta seçilsin
+        if (!isW(x, y - 1)) P(px, py, R, 2, '#2a2018'); if (!isW(x - 1, y)) P(px, py, 2, R, '#2a2018'); if (!isW(x + 1, y)) P(px + R - 2, py, 2, R, '#2a2018');
+      }
       if (!isW(x, y + 1) && y + 1 < s.h) {
         P(px, py + 14, R, 18, face); P(px, py + 14, R, 2, van ? '#fff8ea' : '#6e5844');
         if (!van) { for (let k = 0; k < 3; k++) P(px, py + 18 + k * 5, R, 1, faceD); P(px + (x % 2) * 16, py + 18, 1, 14, faceD); }
@@ -156,6 +163,19 @@ function drawObjArt(m, o, s) {
       P(0, 10, 4, 10, '#e8e0a0'); P(w - 4, 10, 4, 10, '#a83a2a'); circ(18, h - 6, 6, '#111'); circ(w - 18, h - 6, 6, '#111'); circ(18, 2, 6, '#111'); circ(w - 18, 2, 6, '#111'); break;
     }
     case 'caravan': drawCaravanExt(m, x, y, w, h); break;
+    case 'stairs': {
+      P(0, 0, w, h, '#1a1612');
+      for (let k = 0; k < 5; k++) { const c = o.down ? 70 - k * 12 : 30 + k * 12; P(2, 2 + k * 6, w - 4, 5, rgb(c + 40, c + 26, c + 10)); P(2, 2 + k * 6, w - 4, 1, rgb(c + 70, c + 56, c + 40)); }
+      P(0, 0, 2, h, '#5a4030'); P(w - 2, 0, 2, h, '#5a4030'); break;
+    }
+    case 'desk': sh(3, 8, w - 2, 24); P(0, 4, w, 20, o.work ? '#6a5a44' : '#5a3a22'); P(0, 4, w, 4, o.work ? '#7e6c54' : '#704a2e'); P(4, 24, 4, 6, '#3a2414'); P(w - 8, 24, 4, 6, '#3a2414');
+      if (o.work) { P(8, 6, 14, 4, '#8a8a90'); P(30, 7, 10, 3, '#a03a2a'); } else { P(8, 6, 16, 10, '#e8e4d8'); P(10, 8, 12, 1, '#8a8478'); P(10, 11, 10, 1, '#8a8478'); P(36, 5, 10, 8, '#2a2a30'); P(48, 6, 6, 6, '#c8a040'); } break;
+    case 'toybox': sh(4, 12, 26, 18); P(3, 10, 26, 18, '#c84a3a'); P(3, 10, 26, 4, '#e86a5a'); P(8, 18, 6, 6, '#f0d040'); P(18, 17, 6, 7, '#4a8ad0'); P(12, 4, 8, 8, '#e8c8a0'); P(14, 6, 1, 1, '#000'); P(17, 6, 1, 1, '#000'); break;
+    case 'crate': sh(3, 6, 28, 26); P(2, 3, 28, 26, '#7a5a34'); P(2, 3, 28, 3, '#9a7848'); P(2, 14, 28, 2, '#5a3e20'); P(2, 3, 2, 26, '#5a3e20'); P(28, 3, 2, 26, '#5a3e20'); P(5, 6, 22, 2, 'rgba(0,0,0,.15)'); break;
+    case 'washer': sh(3, 6, 28, 26); P(2, 2, 28, 28, '#e4e4e8'); P(2, 2, 28, 6, '#cfcfd6'); P(5, 4, 6, 2, '#5a8ad0'); circ(16, 19, 8, '#9aa0aa'); circ(16, 19, 6, '#3a5a7a'); circ(14, 17, 2, '#8ab0d0'); break;
+    case 'boiler': sh(4, 6, w - 4, h - 4); P(4, 2, w - 8, h - 6, '#6a6e72'); P(4, 2, w - 8, 6, '#8a8e92'); P(10, 14, w - 20, 10, '#3a3e42'); P(14, 18, 8, 3, '#e86a2a'); P(w - 14, 4, 6, h - 12, '#5a5e62');
+      P(0, 10, 6, 4, '#7a5a3a'); P(w - 6, 26, 6, 4, '#7a5a3a'); break;
+    case 'chains': P(8, 6, 2, 24, '#7a7a80'); P(22, 6, 2, 24, '#7a7a80'); for (let k = 0; k < 4; k++) { P(6, 8 + k * 6, 6, 3, '#8a8a90'); P(20, 8 + k * 6, 6, 3, '#8a8a90'); } P(4, 28, 24, 3, '#5a5a60'); break;
     // ---- karavan içi ----
     case 'vtoilet': P(9, 2, 14, 8, '#f0f0f0'); P(8, 10, 16, 16, '#e8e8e8'); P(11, 13, 10, 10, '#a8c8d8'); break;
     case 'vshower': P(0, 0, w, h, '#c8d8e0'); P(2, 2, w - 4, h - 4, 'rgba(160,200,230,.6)'); P(w / 2 - 3, 4, 6, 4, '#a0a8b0'); P(w / 2 - 2, h - 10, 4, 4, '#606870'); break;
@@ -206,12 +226,13 @@ function drawDynamic(g, s, now) {
       if (o.v) { // dikey duvardaki kapı (yan görünüş)
         g.fillStyle = '#1d1820'; g.fillRect(x, y, 1, 1);
         if (open) { g.fillStyle = '#5a4030'; g.fillRect(x + 0.05, y, 0.12, 1); g.fillStyle = '#2a2026'; g.fillRect(x + 0.2, y, 0.8, 1); g.fillStyle = '#3a3030'; g.fillRect(x + 0.2, y, 0.8, 0.08); }
-        else { g.fillStyle = '#6b4a30'; g.fillRect(x + 0.3, y, 0.4, 1); g.fillStyle = '#7e5a3c'; g.fillRect(x + 0.3, y, 0.4, 0.08); g.fillStyle = '#d4b06a'; g.fillRect(x + 0.42, y + 0.48, 0.16, 0.1); }
+        else { g.fillStyle = o.lock && doorLocked(s, i) ? '#4a3a3a' : '#6b4a30'; g.fillRect(x + 0.3, y, 0.4, 1); g.fillStyle = '#7e5a3c'; g.fillRect(x + 0.3, y, 0.4, 0.08); g.fillStyle = '#d4b06a'; g.fillRect(x + 0.42, y + 0.48, 0.16, 0.1); }
       } else {
         g.fillStyle = '#1d1820'; g.fillRect(x, y, 1, 1);
-        const col = o.front ? '#7a2420' : '#6b4a30';
+        const col = o.front ? '#7a2420' : o.lock && doorLocked(s, i) ? '#4a3a3a' : '#6b4a30';
         if (open) { g.fillStyle = '#141014'; g.fillRect(x + 0.06, y + 0.1, 0.88, 0.9); g.fillStyle = col; g.fillRect(x + 0.82, y + 0.1, 0.14, 0.9); }
-        else { g.fillStyle = col; g.fillRect(x + 0.06, y + 0.1, 0.88, 0.9); g.fillStyle = shade(col, -25); g.fillRect(x + 0.18, y + 0.22, 0.64, 0.66); g.fillStyle = '#d4b06a'; g.fillRect(x + 0.74, y + 0.55, 0.1, 0.1); }
+        else { g.fillStyle = col; g.fillRect(x + 0.06, y + 0.1, 0.88, 0.9); g.fillStyle = shade(col, -25); g.fillRect(x + 0.18, y + 0.22, 0.64, 0.66); g.fillStyle = '#d4b06a'; g.fillRect(x + 0.74, y + 0.55, 0.1, 0.1);
+          if (o.lock && doorLocked(s, i)) { g.fillStyle = '#c8a040'; g.fillRect(x + 0.4, y + 0.42, 0.2, 0.16); g.strokeStyle = '#c8a040'; g.lineWidth = 0.04; g.beginPath(); g.arc(x + 0.5, y + 0.42, 0.07, Math.PI, 0); g.stroke(); } }
       }
     } else if (o.t === 'switch' && G) {
       const on = G.power && G.lights[o.room]; g.fillStyle = on ? '#ffe680' : '#555'; g.fillRect(o.x + 0.44, o.y + 0.66, 0.12, 0.12);

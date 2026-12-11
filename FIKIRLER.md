@@ -302,3 +302,10 @@ Hepsini tek seferde değil, oynanabilir aşamalarla yapmak:
 - Bir tuzağı şüpheliye yakalat.
 - Tüm kayıpları diri kurtar.
 
+
+
+### 34. Büyük ev haritası ✅ (YAPILDI, 2026-12-11)
+- 15 oda, 3 kilitli kapı + anahtar sistemi, kilerden bodrum. Kayıplar sadece iç mekânda.
+- Duvar/kapı görünürlüğü, eşya çarpışma kutuları, posta kutusu bahçeye taşındı.
+- Misafir konum denetimi: duvar içine / uzağa sıçrayan konum reddedilir. Merdiven sadece merdiven noktasında, oda sahibinin kontrolüyle.
+- Yedek: git etiketi `yedek-buyuk-ev-oncesi` ve ../KatilEvi_yedek_2026-12-11/

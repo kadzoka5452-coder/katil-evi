@@ -65,10 +65,16 @@ function render(dt) {
     const dark = clamp(0.965 - SET.bright * 0.12, 0.7, 0.98);
     dctx.fillStyle = `rgba(2,3,8,${dark})`; dctx.fillRect(0, 0, w, h);
     dctx.setTransform(S, 0, 0, S, -camX * S, -camY * S); dctx.globalCompositeOperation = 'destination-out';
-    if (s.indoor) { // ay ışığı (dışarısı)
-      const I = s.indoor; dctx.fillStyle = 'rgba(0,0,0,.28)'; dctx.beginPath(); dctx.rect(-2, -2, s.w + 4, s.h + 4); dctx.rect(I.x0 + 1, I.y0 + 1, I.x1 - I.x0 - 1, I.y1 - I.y0 - 1); dctx.fill('evenodd');
+    if (s.indoors) { // ay ışığı (dışarısı; ev ve bodrum hariç)
+      dctx.fillStyle = 'rgba(0,0,0,.28)'; dctx.beginPath(); dctx.rect(-2, -2, s.w + 4, s.h + 4);
+      for (const I of s.indoors) dctx.rect(I.x0 + 1, I.y0 + 1, I.x1 - I.x0 - 1, I.y1 - I.y0 - 1);
+      dctx.fill('evenodd');
     }
-    if (G.power && !G.flick) s.ROOMS.forEach((r, i) => { if (G.lights[i]) { dctx.fillStyle = 'rgba(0,0,0,.9)'; dctx.fillRect(r.x0, r.y0 - 0.5, r.x1 - r.x0 + 1, r.y1 - r.y0 + 1.5); } });
+    if (!me.dead) { // oyuncunun hemen çevresi hafif seçilir (duvar/kapı okunabilirliği)
+      const gr = dctx.createRadialGradient(vr.x, vr.y, 0, vr.x, vr.y, 3.2); gr.addColorStop(0, 'rgba(0,0,0,.32)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      dctx.fillStyle = gr; dctx.fillRect(vr.x - 3.2, vr.y - 3.2, 6.4, 6.4);
+    }
+    if (G.power && !G.flick) s.ROOMS.forEach((r, i) => { if (G.lights[i]) { dctx.fillStyle = 'rgba(0,0,0,.9)'; dctx.fillRect(r.x0 - 0.5, r.y0 - 0.5, r.x1 - r.x0 + 2, r.y1 - r.y0 + 2); } });
     for (const o of s.O) {
       if (o.t !== 'streetlamp' && !(o.t === 'porchlamp' && G.power)) continue;
       const r = o.t === 'streetlamp' ? 4.2 : 2.8, cx = o.x + 0.5, cy = o.y + 0.3;
@@ -84,6 +90,7 @@ function render(dt) {
     if (me.dead) { dctx.fillStyle = 'rgba(0,0,0,.5)'; dctx.fillRect(camX - 1, camY - 1, w / S + 2, h / S + 2); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkC, 0, 0);
     ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
+    if (s.indoors) drawLayoutHints(s, vr, me);
   }
   // UV fener: mor ışık ve ayak izleri
   const held = heldItem();
@@ -183,6 +190,35 @@ function render(dt) {
   } else cv.style.transform = '';
 }
 let shakeT = 0, pings = [];
+/* karanlıkta harita okunabilirliği: oyuncunun çevresindeki duvar kenarları ve kapı çerçeveleri
+   ince bir çizgiyle gösterilir (duvar arkasındaki varlıklar yine görünmez) */
+function wallEdges(s) {
+  if (s._we) return s._we;
+  const E = [], W = (x, y) => inB(s, x, y) && s.g[y][x] === '#', open = (x, y) => inB(s, x, y) && !W(x, y) && s.g[y][x] !== 'x';
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    if (!W(x, y)) continue;
+    if (open(x, y - 1)) E.push([x, y, x + 1, y]); if (open(x, y + 1)) E.push([x, y + 1, x + 1, y + 1]);
+    if (open(x - 1, y)) E.push([x, y, x, y + 1]); if (open(x + 1, y)) E.push([x + 1, y, x + 1, y + 1]);
+  }
+  return (s._we = E);
+}
+function drawLayoutHints(s, vr, me) {
+  const RAD = 9, now = performance.now();
+  ctx.save(); ctx.lineWidth = 0.05; ctx.strokeStyle = 'rgba(205,190,165,.28)'; ctx.beginPath();
+  for (const e of wallEdges(s)) { const mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2; if (Math.abs(mx - vr.x) > RAD || Math.abs(my - vr.y) > RAD) continue; ctx.moveTo(e[0], e[1]); ctx.lineTo(e[2], e[3]); }
+  ctx.stroke();
+  s.O.forEach((o, i) => {
+    if (o.t !== 'door' && o.t !== 'stairs') return;
+    const d = Math.hypot(o.x + 0.5 - vr.x, o.y + 0.5 - vr.y); if (d > RAD) return;
+    const a = 0.65 * (1 - d / RAD) + 0.15, locked = o.t === 'door' && doorLocked(s, i), open = o.t === 'door' && doorOpen(s, i);
+    ctx.strokeStyle = locked ? `rgba(230,150,90,${a})` : o.t === 'stairs' ? `rgba(150,200,255,${a})` : `rgba(240,205,140,${a})`; ctx.lineWidth = 0.06;
+    ctx.strokeRect(o.x + 0.08, o.y + 0.08, 0.84, 0.84);
+    if (locked && d < 5) emoIcon(ctx, '🔒', o.x + 0.5, o.y + 0.5, 0.36);
+    else if (o.t === 'stairs' && d < 5) emoIcon(ctx, o.down ? '⬇️' : '⬆️', o.x + 0.5, o.y + 0.45 + Math.sin(now / 300) * 0.05, 0.34);
+    else if (open && d < 4) { ctx.fillStyle = `rgba(240,205,140,${a * 0.25})`; ctx.fillRect(o.x + 0.08, o.y + 0.08, 0.84, 0.84); }
+  });
+  ctx.restore();
+}
 
 /* ============== ANA MENÜ: DEDEKTİF MASASI ============== */
 const deskBuf = document.createElement('canvas'); deskBuf.width = 320; deskBuf.height = 180;

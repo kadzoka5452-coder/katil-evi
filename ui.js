@@ -91,7 +91,7 @@ function holdDir(me) {
 }
 
 /* ---------------- HEDEFLER ve BAĞLAM EYLEMİ ---------------- */
-const INTERACT = new Set(['door', 'switch', 'fusebox', 'console', 'rack', 'vandoor', 'vanexit', 'mirror', 'tvwall', 'extinguisher', 'tvunit', 'car', 'mower', 'doghouse', 'fridge']);
+const INTERACT = new Set(['stairs', 'door', 'switch', 'fusebox', 'console', 'rack', 'vandoor', 'vanexit', 'mirror', 'tvwall', 'extinguisher', 'tvunit', 'car', 'mower', 'doghouse', 'fridge']);
 const isInter = o => INTERACT.has(o.t) || (OT[o.t] && (OT[o.t].hide || OT[o.t].search));
 const curScene = () => SC[G.players[myId].scene];
 const persons = () => (G.C && G.players[myId].scene === 'house') ? G.C.persons : [];
@@ -133,7 +133,8 @@ function targetCtx(me, t) {
   const T = OT[o.t] || {};
   if (d > (o.t === 'vandoor' ? 1.6 : 1.25)) return null;
   const caseOn = G.phase === 'case';
-  if (o.t === 'door') return { a: 'door', d: { i: t.i }, label: doorOpen(s, t.i) ? 'Kapat' : 'Aç', instant: 1, tgt: t };
+  if (o.t === 'door') return doorLocked(s, t.i) ? { a: 'door', d: { i: t.i }, label: '🔒 Kilitli', instant: 1, tgt: t } : { a: 'door', d: { i: t.i }, label: doorOpen(s, t.i) ? 'Kapat' : 'Aç', instant: 1, tgt: t };
+  if (o.t === 'stairs') return caseOn ? { a: 'stairs', d: { i: t.i }, label: o.down ? '⬇️ Bodruma in' : '⬆️ Yukarı çık', need: 0.6, tgt: t } : null;
   if (T.hide) { if (!caseOn) return null; return G.players.some(p => p.hid === t.i) ? { a: null, label: 'Dolu', tgt: t } : { a: 'hide', d: { i: t.i }, label: T.hide, instant: 1, tgt: t }; }
   if (T.search) { if (!caseOn) return null; return G.searched.has(t.i) ? { a: null, label: 'Boş', tgt: t } : { a: 'search', d: { i: t.i }, label: T.search, need: 1.6, tgt: t }; }
   if (o.t === 'switch') return { a: 'switch', d: { i: t.i }, label: '💡 Işık', instant: 1, tgt: t };
@@ -682,6 +683,10 @@ function handleEvent(e) {
     case 'holy': if (e.id === myId) toast(e.ok ? '💧 Ruh çığlık attı ve çekildi!' : '💧 Su yere döküldü… yakında ruh yok.'); if (e.ok) sfx.scream(); break;
     case 'mirror': if (e.id === myId) toast(e.ok ? '🪞 Gelin kendi yüzünü gördü ve kaçtı!' : '🪞 Aynada sadece kendini görüyorsun.'); break;
     case 'bride': if (e.id === myId) { toast('👰 Gözlerin buğulandı… BİRİ SENİ SEÇTİ.'); vib([60, 60, 60]); } break;
+    case 'key': { const nm = e.by === myId ? 'Sen' : pname(e.by); toast(`🗝️ ${nm} ${e.n} anahtarını buldu! Kapının kilidi açıldı.`); sfx.chime(); break; }
+    case 'locked': toast(`🔒 ${SC.house.O[e.i].ln || 'Kapı'} kilitli. Anahtar evin bir yerindeki eşyalarda saklı.`); sfx.click(); break;
+    case 'stairs': if (e.id === myId) { toast(e.down ? '⬇️ Bodruma indin. Burası çok soğuk…' : '⬆️ Kilere çıktın.'); sfx.step(0.4); } break;
+    case 'kstairs': if (nearMe(e.x, e.y, 10)) { toast('⚠️ Merdivenden ayak sesleri… peşinden geliyor!'); sfx.sting(); } break;
     case 'needkit': toast('🦴 Burada bir şey var ama toplamak için elinde 🧪 Delil Kiti olmalı.'); break;
     case 'qm': { const p = G.players[e.id]; if (!p) break; p.qm = { k: e.k, t: performance.now() }; pings.push({ x: e.x, y: e.y, e: QMSG[e.k].e, sc: e.sc, t: performance.now() }); if (e.id !== myId) { toast(`${QMSG[e.k].e} ${p.name}: ${QMSG[e.k].t}`); sfx.click(); } break; }
     case 'hunt': if (G.players[myId].scene === 'house' || e.on) { toast(e.on ? '🩸 AV BAŞLADI! Saklan ya da kaç!' : '🌫️ Sessizlik… şüpheli çekildi.'); if (e.on) { sfx.hunt(); vib([100, 50, 100]); } } break;

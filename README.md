@@ -23,3 +23,10 @@ Dosyalar: `data.js` (harita, şüpheliler, kanıtlar), `core.js` (çarpışma, y
 ## Menüler ve ayarlar
 - 🖥️ Karavan konsolu bilgisayar arayüzü (KE-OS): yan menü, başlık çubuğu, saat, CRT efekti
 - ⚙️ Ana menüde ve konsolda ayarlar: tam ekran, parlaklık, grafik kalitesi, görüş mesafesi, arayüz boyutu, ekran sarsıntısı, FPS sayacı, ana ses / efekt / ortam sesi, titreşim, sesli sohbet
+
+## Büyük ev (2026-12-11)
+- 🏠 15 odalı aile evi: 4 yatak/çocuk odası, salon, mutfak, yemek odası, banyo, tuvalet, çamaşırlık, koridor
+- 🔒 Kilitli Çalışma Odası, Kiler ve Bodrum Hücresi; anahtarlar evdeki eşyalarda saklı (her vakada farklı yerde)
+- ⬇️ Kilerden bodruma merdiven (Bodrum, Hücre, Kazan Dairesi)
+- 👤 Kayıplar sadece evin içinde; en az biri kilitli odada ya da bodrumda
+- 🧱 Karanlıkta duvar kenarları ve kapılar seçilir; küçük eşyaların çarpışması kendi boyutunda

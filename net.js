@@ -52,7 +52,11 @@ function onHostData(c, d) {
   }
   const id = c._pid, p = id !== undefined && G.players[id]; if (!p) return;
   if (d.t === 'p') {
-    if (d.tp === p.tp && !p.down && p.hid < 0) { p.x = d.x; p.y = d.y; p.dir = d.d; }
+    if (d.tp === p.tp && !p.down && p.hid < 0) {
+      // konum denetimi: duvarın / haritanın dışına ya da bir anda uzağa sıçrayan konum kabul edilmez
+      const nx = +d.x, ny = +d.y, sc = SC[p.scene];
+      if (Number.isFinite(nx) && Number.isFinite(ny) && Math.hypot(nx - p.x, ny - p.y) < 4 && !hits(sc, nx, ny, PR * 0.7, p.cr ? 'pc' : 'p')) { p.x = nx; p.y = ny; p.dir = +d.d || 0; }
+    }
     const ok = active(p) && p.hid < 0;
     p.run = !!d.r && ok; p.cr = !!d.c && ok; p.srch = !!d.s && ok; p.spd = +d.v || 0; p.hand = ITEMS[d.h] ? d.h : null;
     p.fear = clamp(+d.f || 0, 0, 100); p.scentT = G.t + (+d.sc || 0); p.shoes = !!d.sh; p.tz = !!d.tz; p.talk = !!d.tk && ok;
@@ -96,11 +100,11 @@ function unpackCase(o) {
   };
 }
 function packFull() {
-  return { phase: G.phase, mapId: G.mapId, diff: G.diff, caseId: G.caseId, C: G.C ? packCase(G.C) : null, roster: G.players.map(p => p && { id: p.id, name: p.name, look: p.look, col: p.col, pk: p.pk }) };
+  return { phase: G.phase, mapId: G.mapId, diff: G.diff, caseId: G.caseId, U: Object.keys(G.unlocked || {}).map(Number), C: G.C ? packCase(G.C) : null, roster: G.players.map(p => p && { id: p.id, name: p.name, look: p.look, col: p.col, pk: p.pk }) };
 }
 function unpackFull(W) {
   const pl = W.roster.map((r, i) => { if (!r) return newPlayer(i, '?', DEFAULT_LOOKS[i]); const p = newPlayer(r.id, r.name, r.look); p.col = r.col; p.pk = r.pk; return p; });
-  const g = newWorld(pl); g.phase = W.phase; g.mapId = W.mapId; g.diff = W.diff; g.caseId = W.caseId; if (W.C) g.C = unpackCase(W.C);
+  const g = newWorld(pl); g.phase = W.phase; g.mapId = W.mapId; g.diff = W.diff; g.caseId = W.caseId; (W.U || []).forEach(k => g.unlocked[k] = true); if (W.C) g.C = unpackCase(W.C);
   return g;
 }
 function packState() {
@@ -108,7 +112,7 @@ function packState() {
   const slow = netTickN % 5 === 0;
   const o = {
     t: 's', ph: G.phase, md: G.mapId, df: G.diff, ct: r2(G.caseT || 0), tt: r2(G.travelT || 0), hu: G.hunt ? 1 : 0, fl: G.flick ? 1 : 0, pw: G.power ? 1 : 0,
-    L: Object.keys(G.lights).filter(k => G.lights[k]).map(Number), D: Object.keys(G.doors).filter(k => G.doors[k]).map(k => +k.slice(5)),
+    U: Object.keys(G.unlocked || {}).map(Number), L: Object.keys(G.lights).filter(k => G.lights[k]).map(Number), D: Object.keys(G.doors).filter(k => G.doors[k]).map(k => +k.slice(5)),
     P: G.players.map(p => [p.scene === 'house' ? 1 : 0, r2(p.x), r2(p.y), r2(p.dir), p.hid, p.down ? 1 : 0, p.dead ? 1 : 0, p.run ? 1 : 0, p.cr ? 1 : 0, p.gone ? 1 : 0, p.emote ? p.emote.k : 0, p.hand || 0, r2(p.spd || 0), p.tp || 0, Math.ceil(p.downT || 0), p.tz ? 1 : 0])
   };
   if (G.C) { const K = G.C.K; o.K = [r2(K.x), r2(K.y), r2(K.dir), KSN.indexOf(K.state), K.moving ? 1 : 0, K.target, K.bride]; o.Q = G.C.persons.map(p => [r2(p.x), r2(p.y), r2(p.dir), PST.indexOf(p.st), p.follow, p.alive ? 1 : 0]); o.cid = G.caseId; }
@@ -124,6 +128,7 @@ function applyState(d) {
   G.phase = d.ph; G.mapId = d.md; G.diff = d.df; G.caseT = d.ct; G.travelT = d.tt; G.hunt = !!d.hu; G.flick = !!d.fl; G.power = !!d.pw;
   G.lights = {}; d.L.forEach(k => G.lights[k] = true);
   G.doors = {}; d.D.forEach(k => G.doors['house' + k] = true);
+  G.unlocked = {}; (d.U || []).forEach(k => G.unlocked[k] = true);
   d.P.forEach((a, i) => {
     let p = G.players[i];
     if (!p) { p = G.players[i] = newPlayer(i, '…', DEFAULT_LOOKS[i]); }

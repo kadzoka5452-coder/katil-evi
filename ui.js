@@ -132,12 +132,14 @@ function targetCtx(me, t) {
   const s = curScene(), o = s.O[t.i]; if (!o) return null;
   const T = OT[o.t] || {};
   if (d > (o.t === 'vandoor' ? 1.6 : 1.25)) return null;
-  if (o.t === 'mirror' && me.y < o.y + 1) return null; // ayna mutfağa bakar: banyo tarafından kullanılmaz
+  if (o.t === 'mirror' && me.y < o.y + 1) return null;
+  if (o.t === 'fusebox' && isIndoor(s, me.x, me.y)) return null; // sigorta dış duvarda: yalnız dışarıdan kullanılır // ayna mutfağa bakar: banyo tarafından kullanılmaz
   const caseOn = G.phase === 'case';
   if (o.t === 'door') return doorLocked(s, t.i) ? { a: 'door', d: { i: t.i }, label: '🔒 Kilitli', instant: 1, tgt: t } : { a: 'door', d: { i: t.i }, label: doorOpen(s, t.i) ? 'Kapat' : 'Aç', instant: 1, tgt: t };
   if (o.t === 'stairs') return caseOn ? { a: 'stairs', d: { i: t.i }, label: o.down ? '⬇️ Bodruma in' : '⬆️ Yukarı çık', need: 0.6, tgt: t } : null;
   if (T.hide) { if (!caseOn) return null; return G.players.some(p => p.hid === t.i) ? { a: null, label: 'Dolu', tgt: t } : { a: 'hide', d: { i: t.i }, label: T.hide, instant: 1, tgt: t }; }
   if (T.search) { if (!caseOn) return null; return G.searched.has(t.i) ? { a: null, label: 'Boş', tgt: t } : { a: 'search', d: { i: t.i }, label: T.search, need: 1.6, tgt: t }; }
+  if (o.t === 'switch') { const v = SW_DIR[switchFace(s, o)], fx = o.x + 0.5 + v[0], fy = o.y + 0.5 + v[1]; if (Math.abs(me.x - fx) > 0.6 || Math.abs(me.y - fy) > 0.6) return null; } // yalnız önündeki kareden
   if (o.t === 'switch') return { a: 'switch', d: { i: t.i }, label: '💡 Işık', instant: 1, tgt: t };
   if (o.t === 'fusebox') return { a: 'fuse', label: '⚡ Sigorta', need: 0.8, tgt: t };
   if (o.t === 'console') return { a: '@console', label: '🖥️ Konsol', instant: 1, tgt: t };

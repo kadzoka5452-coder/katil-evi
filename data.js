@@ -58,21 +58,21 @@ function buildHouse() {
   // 2 banyo
   add('toilet', 45, 7); add('sink', 46, 7); add('shower', 44, 11, 1, 3); add('bathmat', 46, 11, 1, 2); add('cabinet', 47, 7, 1, 1, { white: 1 }); add('switch', 47, 14, 1, 1, { room: 2 });
   // 3 ebeveyn yatak odası
-  add('rug', 55, 9, 6, 4, { col: '#6a2626' }); add('bed', 57, 7, 4, 5, { col: '#6a3a6a' }); add('nightstand', 61, 7); add('nightstand', 62, 9);
-  add('wardrobe', 50, 7, 1, 3); add('dresser', 53, 8, 2, 1); add('armchair', 60, 13); add('plant', 62, 13); add('switch', 56, 14, 1, 1, { room: 3 });
+  add('rug', 55, 9, 6, 4, { col: '#6a2626' }); add('bed', 57, 7, 4, 5, { col: '#6a3a6a' }); add('nightstand', 61, 7); add('nightstand', 62, 9, 1, 1, { face: 'w' });
+  add('wardrobe', 50, 7, 1, 3); add('dresser', 53, 7, 2, 1); add('armchair', 60, 13); add('plant', 62, 13); add('switch', 56, 14, 1, 1, { room: 3 });
   // 4 koridor
   add('plant', 27, 15); add('cabinet', 62, 16, 1, 1, { ecza: 1 }); add('switch', 43, 17, 1, 1, { room: 4 });
   // 5 çalışma odası (kilitli)
   add('desk', 27, 18, 2, 4); add('chair', 29, 20); add('shelf', 29, 18); add('shelf', 27, 22, 2, 2); add('shelf', 32, 18, 2, 1); add('armchair', 33, 21);
   add('rug', 30, 21, 3, 3, { col: '#2a4a7a' }); add('cabinet', 33, 23); add('switch', 31, 17, 1, 1, { room: 5 });
   // 6 kiler (kilitli) — bodrum merdiveni
-  add('stairs', 29, 25, 1, 1, { to: { x: 3.5, y: 6.6 }, down: 1 }); add('crate', 31, 25); add('crate', 32, 25); add('shelf', 33, 28, 1, 1, { pantry: 1 }); add('crate', 32, 28); add('switch', 34, 25, 1, 1, { room: 6 });
+  add('stairs', 29, 25, 1, 1, { to: { x: 3.5, y: 6.6 }, down: 1 }); add('crate', 31, 25); add('crate', 32, 25); add('shelf', 33, 28, 1, 1, { pantry: 1 }); add('crate', 32, 28); add('switch', 30, 24, 1, 1, { room: 6 });
   // 7 salon
   add('rug', 39, 21, 5, 4, { col: '#6a361f' }); add('tvunit', 40, 20, 3, 1); add('ctable', 40, 22, 3, 2); add('tvunit', 35, 22, 1, 3); add('armchair', 43, 25, 1, 1, { art: 'diamond' });
   add('plant', 35, 18); add('shelf', 46, 19, 1, 2); add('shelf', 46, 21, 1, 3); add('floorlamp', 35, 25); add('floorlamp', 45, 28); add('switch', 40, 29, 1, 1, { room: 7 });
   // 8 mutfak
   add('fridge', 48, 18); add('stove', 52, 18); add('counter', 50, 18); add('sink', 51, 18, 1, 1, { kitchen: 1 }); add('counter', 49, 18); add('counter', 53, 18);
-  add('table', 50, 21, 4, 2, { plant: 1 }); add('chair', 49, 21, 1, 1, { back: 'w' }); add('chair', 54, 21, 1, 1, { back: 'e' }); add('switch', 55, 17, 1, 1, { room: 8 });
+  add('table', 50, 21, 4, 2, { plant: 1 }); add('chair', 49, 21, 1, 1, { back: 'w' }); add('chair', 54, 21, 1, 1, { back: 'e' }); add('switch', 56, 21, 1, 1, { room: 8 });
   // 9 oyun odası
   add('table', 59, 20, 2, 3, { billiard: 1 }); add('chair', 58, 20, 1, 2, { cue: 1 }); add('chair', 61, 20, 1, 2, { cue: 1 }); add('cabinet', 62, 18, 1, 1, { ecza: 1 }); add('plant', 62, 23); add('switch', 56, 19, 1, 1, { room: 9 });
   // 10 tuvalet
@@ -101,11 +101,11 @@ function buildHouse() {
   const caravan = add('caravan', 35, 37, 12, 4); add('vandoor', 41, 37);
   // resimdeki ek eşyalar: çizilen katı engeller (art = çizim türü). Hep en sona eklenir, sıralama bozulmaz.
   for (const [x, y, w, h, art, p] of [
-    [27, 12, 1, 1, 'plant'], [27, 13, 1, 1, 'cab'], [34, 13, 1, 1, 'plant'],                                  // yatak odası
+    [27, 12, 1, 1, 'plant'], [27, 13, 1, 1, 'cab', { face: 'e' }], [34, 13, 1, 1, 'plant'],                                  // yatak odası
     [40, 7, 2, 1, 'desk', { plant: 1 }], [42, 13, 1, 1, 'plant'], [36, 13, 1, 1, 'ptable'],                                  // çocuk odası
     [48, 7, 1, 3, 'cabin'], [48, 13, 1, 1, 'plant'],                        // banyo
-    [50, 10, 1, 4, 'cab'], [56, 7, 1, 1, 'cab'], [62, 10, 1, 2, 'cab'], [52, 13, 1, 1, 'plant'],              // ebeveyn
-    [27, 16, 1, 1, 'cab'],                                                                                     // koridor
+    [50, 10, 1, 4, 'cab', { face: 'e' }], [56, 7, 1, 1, 'nightstand'], [62, 10, 1, 2, 'cab', { face: 'w' }], [52, 13, 1, 1, 'plant'],              // ebeveyn
+    [27, 16, 1, 1, 'cab', { face: 'e' }],                                                                                     // koridor
     [33, 20, 1, 1, 'plant'],                                                                                   // çalışma
     [27, 25, 1, 4, 'pantry'], [30, 27, 2, 1, 'table', { plain: 1 }], [33, 25, 1, 1, 'pantry'], [33, 27, 1, 1, 'pantry'], // kiler
     [39, 25, 1, 1, 'diamond'], [40, 25, 3, 1, 'sofaS', { cushions: 3 }], [39, 20, 1, 1, 'plant'], [43, 20, 1, 1, 'plant'],     // salon

@@ -238,8 +238,15 @@ function hBooks(x, y, w, h) {
   if (w >= h) { for (let i = x + 4; i < x + w - 4; i += 3) { const hh = 4 + ((hash(i, y) * 4) | 0); hP(i, y + h - 4 - hh - 2, 2, hh + 2, BC[(hash(y, i) * BC.length) | 0]); } hP(x + 3, y + h - 5, w - 6, 2, '#2e1a0e'); if (h > 40) for (let i = x + 4; i < x + w - 4; i += 3) hP(i, y + 6 + ((hash(i, 3) * 3) | 0), 2, 8, BC[(hash(i, 9) * BC.length) | 0]); }
   else for (let r = 0; r < Math.floor((h - 6) / 13); r++) { const yy = y + 4 + r * 13; hP(x + 3, yy + 10, w - 6, 2, '#2e1a0e'); for (let i = x + 4; i < x + w - 5; i += 3) hP(i, yy + 2 + ((hash(i, r) * 3) | 0), 2, 8 - ((hash(i, r) * 3) | 0), BC[(hash(r, i) * BC.length) | 0]); }
 }
-function hCab(x, y, w, h, kind) {
+function hCab(x, y, w, h, kind, face) {
   hSh(x + 2, y + 3, w, h);
+  if (face === 'e' || face === 'w') { // duvara yandan dayalı dolap: ön yüzü odaya bakar (e: sağa, w: sola), boyuna göre kapaklı
+    hBox(x, y, w, h, '#6e4322', '#94603a'); const fx = face === 'e' ? x + w - 7 : x + 6, hx = face === 'e' ? x + w - 5 : x + 3; hP(fx, y + 2, 1, h - 4, '#4a2a15');
+    const n = Math.max(1, Math.round(h / 28)), dh = h / n;
+    for (let k = 0; k < n; k++) { const yy = y + k * dh; if (k) hP(x + 2, Math.round(yy), w - 4, 1, '#4a2a15'); hP(hx, Math.round(yy + dh / 2 - 2), 2, 4, '#c99a5a'); }
+    if (w >= 24 && h >= 24) { const px = face === 'e' ? x + 5 : x + w - 12; hP(px, y + 6, 7, 7, '#e8e0d0'); hP(px + 1, y + 7, 5, 3, '#3a6a8a'); }
+    return;
+  }
   if (kind === 'ecza') { hBox(x, y, w, h, '#ecdcae', '#fff4cc'); const cx = x + w / 2, cy = y + h / 2; hP(cx - 2, cy - 7, 5, 14, '#d24a24'); hP(cx - 7, cy - 2, 14, 5, '#d24a24'); return; }
   if (kind === 'white') { hBox(x, y, w, h, '#e4e0d6', '#fffaf0'); hP(x + w / 2, y + 4, 1, h - 8, '#a8a294'); hP(x + w / 2 - 4, y + h / 2 - 2, 2, 4, '#7a7468'); hP(x + w / 2 + 3, y + h / 2 - 2, 2, 4, '#7a7468'); return; }
   hBox(x, y, w, h, '#6e4322', '#94603a'); hP(x + 2, y + h - 7, w - 4, 1, '#4a2a15'); hP(x + w / 2 - 1, y + h - 5, 3, 2, '#c99a5a');
@@ -277,7 +284,8 @@ function drawHouseArt(m, o, x, y, w, h, s) {
       }
       break;
     }
-    case 'nightstand': hSh(x + 5, y + 6, 26, 26); hBox(x + 3, y + 3, 26, 26, '#6e4322', '#94603a'); hP(x + 5, y + 19, 22, 1, '#4a2a15'); hP(x + 14, y + 22, 4, 2, '#c99a5a'); hSmallLamp(x + 16, y + 11); break;
+    case 'nightstand': if (o.face === 'w') { hSh(x + 5, y + 6, 26, 26); hBox(x + 3, y + 3, 26, 26, '#6e4322', '#94603a'); hP(x + 8, y + 5, 1, 22, '#4a2a15'); hP(x + 5, y + 14, 2, 4, '#c99a5a'); hSmallLamp(x + 19, y + 11); break; }
+      hSh(x + 5, y + 6, 26, 26); hBox(x + 3, y + 3, 26, 26, '#6e4322', '#94603a'); hP(x + 5, y + 19, 22, 1, '#4a2a15'); hP(x + 14, y + 22, 4, 2, '#c99a5a'); hSmallLamp(x + 16, y + 11); break;
     case 'wardrobe': {
       hSh(x + 3, y + 4, w - 2, h - 2); hBox(x + 1, y + 1, w - 2, h - 3, '#4e2c16', '#7a4a28');
       if (w >= h) { hP(x + w / 2 - 1, y + 4, 2, h - 9, OLC); hP(x + 5, y + 6, w / 2 - 8, h - 14, '#5a341c'); hP(x + w / 2 + 3, y + 6, w / 2 - 8, h - 14, '#5a341c'); hP(x + w / 2 - 5, y + h / 2 - 3, 2, 6, '#c99a5a'); hP(x + w / 2 + 3, y + h / 2 - 3, 2, 6, '#c99a5a'); }
@@ -290,7 +298,7 @@ function drawHouseArt(m, o, x, y, w, h, s) {
       else { hSh(x + 5, y + 5, 26, 24); hBox(x + 3, y + 3, 26, 24, '#efefef', '#ffffff'); hP(x + 7, y + 9, 18, 13, '#8ab0c8'); hP(x + 8, y + 10, 6, 3, '#c8e0ee'); hP(x + 15, y + 4, 3, 6, '#a8acb4'); } break;
     case 'shower': case 'tub': { hSh(x + 3, y + 4, w - 2, h - 2); hBox(x + 1, y + 1, w - 2, h - 4, '#f2f2f4', '#ffffff'); hP(x + 6, y + 8, w - 12, h - 18, '#5a88b8'); hP(x + 7, y + 9, w - 14, h - 20, '#8cbce0'); hP(x + 8, y + 11, 3, h - 26, '#c8e6f8'); hP(x + w / 2 - 3, y + 3, 6, 4, '#a8acb4'); break; }
     case 'cabinet': hCab(x + 2, y + 2, w - 4, h - 4, o.ecza ? 'ecza' : o.white ? 'white' : ''); break;
-    case 'cab': hCab(x + 2, y + 2, w - 4, h - 4, o.kind || ''); break;
+    case 'cab': hCab(x + 2, y + 2, w - 4, h - 4, o.kind || '', o.face); break;
     case 'ecza': hCab(x + 4, y + 6, w - 8, h - 10, 'ecza'); break;
     case 'counter': { hSh(x, y + 4, w, h - 2); hP(x, y, w, h - 2, OLC); hP(x, y + 2, w, h - 6, '#5a6070'); hP(x, y + 2, w, 1, '#7a8090'); hP(x, y + h - 8, w, 4, '#3e2a1a'); const r = hash(o.x, o.y); if (r < 0.33) { hP(x + 6, y + 6, 12, 10, '#a8703f'); hP(x + 6, y + 6, 12, 1, '#c99a5a'); } else if (r < 0.66) { hP(x + 10, y + 6, 8, 9, OLC); hP(x + 11, y + 7, 6, 7, '#c8ccd4'); } else { hP(x + 8, y + 6, 5, 7, '#e8dcc0'); hP(x + 16, y + 7, 5, 6, '#d24a24'); } break; }
     case 'island': hSh(x + 2, y + 4, w, h - 2); hBox(x, y + 2, w, h - 6, '#6e4322', '#94603a'); hP(x + 6, y + 6, w - 12, h - 16, '#4a4f5a'); for (let i = x + 12; i < x + w - 12; i += 22) { hP(i, y + 8, 8, 6, '#3a8a8a'); hP(i + 1, y + 9, 3, 2, '#7ac8c0'); } break;
@@ -524,6 +532,15 @@ function drawVanArt(m, o, x, y, w, h) {
 }
 
 // ---------- tek tek eşya çizimleri (sanat pikseli) ----------
+// ışık anahtarının ön yüzü: yaktığı odaya bakan taraf (n/s/w/e). Anahtar yalnız bu yüzün önündeki kareden kullanılır.
+const SW_DIR = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
+function switchFace(s, o) {
+  if (o.face) return o.face;
+  const fl = (x, y) => y >= 0 && y < s.h && x >= 0 && x < s.w && 'wtcbgdhGsrp'.includes(s.g[y][x]);
+  let f = null;
+  for (const k in SW_DIR) { const x = o.x + SW_DIR[k][0], y = o.y + SW_DIR[k][1]; if (fl(x, y) && roomAt(s, x + 0.5, y + 0.5) === o.room) { f = k; break; } }
+  return (o.face = f || (fl(o.x, o.y + 1) ? 's' : 'n'));
+}
 function drawObjArt(m, o, s) {
   const x = o.x * R, y = o.y * R, w = o.w * R, h = o.h * R;
   if (s && s.van && drawVanArt(m, o, x, y, w, h)) return;
@@ -544,7 +561,7 @@ function drawObjArt(m, o, s) {
     case 'nightstand': sh(4, 8, 26, 24); P(3, 3, 26, 24, '#6a4628'); P(3, 3, 26, 5, '#7e5634'); P(6, 12, 20, 1, '#3a2414'); P(14, 15, 4, 2, '#d4b06a'); P(10, 4, 6, 4, '#f0e0a0'); break;
     case 'wardrobe': sh(4, 6, w - 2, h - 2); P(1, 0, w - 2, h - 4, '#5b3a22'); P(3, 2, w / 2 - 4, h - 8, '#6e4a2e'); P(w / 2 + 1, 2, w / 2 - 4, h - 8, '#6e4a2e'); P(w / 2 - 1, 2, 2, h - 8, '#2e1d10'); P(w / 2 - 5, h / 2 - 4, 3, 7, '#d4b06a'); P(w / 2 + 2, h / 2 - 4, 3, 7, '#d4b06a'); break;
     case 'dresser': sh(3, 8, w - 2, 24); P(1, 2, w - 2, 26, '#7a5232'); P(1, 2, w - 2, 4, '#8e6440'); for (let k = 0; k < 2; k++) { P(4, 9 + k * 9, w - 8, 7, '#6a4428'); P(w / 2 - 3, 11 + k * 9, 6, 2, '#d4b06a'); } P(8, 0, 10, 4, '#a0c8d8'); break;
-    case 'switch': P(12, 18, 8, 10, '#e8e4d8'); P(14, 20, 4, 6, '#b8b4a8'); break;
+    case 'switch': { const f = s ? switchFace(s, o) : 's', q = { s: [12, 20], n: [12, 2], w: [2, 11], e: [22, 11] }[f]; P(q[0], q[1], 8, 10, '#e8e4d8'); P(q[0] + 2, q[1] + 2, 4, 6, '#b8b4a8'); break; }
     case 'fusebox': P(6, 14, 20, 16, '#5a6a6a'); P(8, 16, 16, 12, '#7a8a8a'); P(12, 19, 8, 2, '#ffcc33'); P(8, 16, 16, 1, '#9aaaaa'); break;
     case 'window': {
       const vert = s.g[o.y][o.x - 1] !== '#' && s.g[o.y][o.x + 1] !== '#';

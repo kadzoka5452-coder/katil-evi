@@ -379,12 +379,12 @@ buildQMenu();
 
 /* ---------------- KONSOL ---------------- */
 let conTab = 'case';
-function openConsole(tab) { if (tab) conTab = tab; $('console').classList.remove('hidden'); renderConsole(); sfx.click(); }
+function openConsole(tab) { if (tab) conTab = tab; planLvl = null; $('console').classList.remove('hidden'); renderConsole(); sfx.click(); }
 function closeOverlays() { $('console').classList.add('hidden'); $('rackUI').classList.add('hidden'); $('setUI').classList.add('hidden'); }
 function conStatus() {
   const d = new Date(); $('conClock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   const n = G ? G.players.filter(p => p && !p.gone).length : 1;
-  $('conNet').textContent = role === 'solo' ? '● Tek kişilik' : `● Çevrimiçi · ${n} kişi`; $('conNet').style.color = role === 'solo' ? '#9fb5ad' : '#5fe0b0';
+  $('conNet').textContent = role === 'solo' ? '● Tek kişilik' : `● Çevrimiçi · ${n} kişi`; $('conNet').style.color = role === 'solo' ? '' : '#c9bfa8';
 }
 
 /* ---------------- AYARLAR (oyunda ve ana menüde ortak) ---------------- */
@@ -455,67 +455,159 @@ function portrait(look, sz = 64) {
   const c = document.createElement('canvas'); c.width = 32; c.height = 30; c.className = 'portrait'; c.style.width = sz + 'px'; c.style.height = (sz * 30 / 32) + 'px';
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#2a2a30'; g.fillRect(0, 0, 32, 30); g.drawImage(charSpr(look, 0, 0), 0, 2, 32, 48, 0, 0, 32, 48); return c;
 }
-function evChip(k, on) { return `<span class="chip${on ? ' on' : ''}">${EVID[k].e} ${EVID[k].n}</span>`; }
+const ico = (n, c = '') => `<svg class="ico${c ? ' ' + c : ''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+function evChip(k, on) { return `<span class="chip${on ? ' on' : ''}">${ico('ev-' + k)} ${EVID[k].n}</span>`; }
+const evDev = k => { const E = EVID[k]; return E.dev ? ITEMS[E.dev].n : k === 'D' ? 'Eşyaları ara' : 'Fotoğraf çek'; };
+const susFit = k => [...G.evidence].every(e => SUSPECTS[k].ev.includes(e));
+let kInfo = new Set(), planLvl = null;
+/* kat planı: kurşun kalem çizimi (sadece oda, kapı, merdiven ve oyuncular) */
+const PLAN_LV = { main: { x0: 25, y0: 5, x1: 64, y1: 30 }, base: { x0: 1, y0: 3, x1: 18, y1: 23 } };
+function drawPlan(cv, lv) {
+  const s = SC.house, V = PLAN_LV[lv], T = 16, W = V.x1 - V.x0 + 1, H = V.y1 - V.y0 + 1;
+  cv.width = W * T; cv.height = H * T; const g = cv.getContext('2d');
+  const X = x => (x - V.x0) * T, Y = y => (y - V.y0) * T, base = lv === 'base';
+  const rooms = s.ROOMS.map((r, i) => [r, i]).filter(([r]) => !!r.base === base);
+  g.fillStyle = '#d8cfbb'; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = 'rgba(60,50,40,.07)'; g.lineWidth = 1;
+  for (let x = 0; x <= W; x++) { g.beginPath(); g.moveTo(x * T + .5, 0); g.lineTo(x * T + .5, cv.height); g.stroke(); }
+  for (let y = 0; y <= H; y++) { g.beginPath(); g.moveTo(0, y * T + .5); g.lineTo(cv.width, y * T + .5); g.stroke(); }
+  for (const [r] of rooms) { g.fillStyle = r.lock ? '#cfc3ab' : r.hall ? '#d3c9b4' : '#e2dac7'; g.fillRect(X(r.x0), Y(r.y0), (r.x1 - r.x0 + 1) * T, (r.y1 - r.y0 + 1) * T); }
+  for (let y = V.y0; y <= V.y1; y++) for (let x = V.x0; x <= V.x1; x++) if (s.g[y] && s.g[y][x] === '#') { g.fillStyle = '#3b352d'; g.fillRect(X(x), Y(y), T, T); }
+  s.O.forEach((o, k) => {
+    if (o.x < V.x0 || o.x > V.x1 || o.y < V.y0 || o.y > V.y1) return;
+    if (o.t === 'door') {
+      const locked = doorLocked(s, k), open = G.doors['house' + k];
+      g.fillStyle = '#e2dac7'; g.fillRect(X(o.x), Y(o.y), T, T);
+      g.strokeStyle = locked ? '#7a1616' : '#3b352d'; g.lineWidth = 2; g.beginPath();
+      if (o.v) { g.moveTo(X(o.x) + T / 2, Y(o.y) + 1); g.lineTo(X(o.x) + T / 2 + (open ? 6 : 0), Y(o.y) + T - 1); }
+      else { g.moveTo(X(o.x) + 1, Y(o.y) + T / 2); g.lineTo(X(o.x) + T - 1, Y(o.y) + T / 2 + (open ? 6 : 0)); }
+      g.stroke();
+      if (locked) { const cx = X(o.x) + T / 2, cy = Y(o.y) + T / 2; g.fillStyle = '#7a1616'; g.fillRect(cx - 5, cy - 1, 10, 7); g.strokeStyle = '#7a1616'; g.lineWidth = 1.6; g.beginPath(); g.arc(cx, cy - 1, 3.2, Math.PI, 0); g.stroke(); }
+    } else if (o.t === 'stairs') {
+      g.strokeStyle = '#2a4a6a'; g.lineWidth = 1.4;
+      for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(X(o.x) + 2, Y(o.y) + 3 + i * 3.5); g.lineTo(X(o.x) + T - 2, Y(o.y) + 3 + i * 3.5); g.stroke(); }
+      g.strokeRect(X(o.x) + 1.5, Y(o.y) + 1.5, T - 3, T - 3);
+    }
+  });
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [r] of rooms) {
+    const w = (r.x1 - r.x0 + 1) * T, fs = w < 6 * T ? 12 : 15;
+    g.font = `600 ${fs}px "Barlow Condensed",sans-serif`; g.fillStyle = r.lock ? '#7a1616' : '#4a4238';
+    const cx = X(r.x0) + w / 2, cy = Y(r.y0) + (r.y1 - r.y0 + 1) * T / 2, words = r.n.toLocaleUpperCase('tr').split(' ');
+    if (g.measureText(words.join(' ')).width < w - 6) g.fillText(words.join(' '), cx, cy);
+    else words.forEach((wd, i) => g.fillText(wd, cx, cy + (i - (words.length - 1) / 2) * (fs + 1)));
+  }
+  G.players.forEach((p, i) => {
+    if (!p || p.gone || p.scene !== 'house' || p.x < V.x0 || p.x > V.x1 + 1 || p.y < V.y0 || p.y > V.y1 + 1) return;
+    const px = X(p.x), py = Y(p.y), me = i === myId;
+    g.fillStyle = me ? '#9a1f1f' : '#2a241c'; g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill();
+    g.strokeStyle = '#e2dac7'; g.lineWidth = 1.5; g.stroke();
+    g.font = '700 12px "Courier Prime",monospace'; g.fillStyle = me ? '#7a1616' : '#2a241c'; g.fillText((p.name || '?').slice(0, 8), px, py - 11);
+  });
+}
 function renderConsole() {
   document.querySelectorAll('#conTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === conTab));
   const B = $('conBody'), C = G.C, admin = myId === 0, D = DIFFS[G.diff];
   $('conMoney').textContent = `₺${SAVE.money}`;
   let h = '';
   if (conTab === 'case') {
-    if (!C) h = `<h3>Aktif vaka yok</h3><p>Karavan yolda. ${admin ? '<b>🗺️ Harita</b> sekmesinden yer ve zorluk seç, vakayı başlat.' : 'Oda sahibinin vaka seçmesini bekle.'}</p>
-      <div class="note">📌 <b>Nasıl oynanır?</b><br>Vardığınızda karavandan çıkın. Kayıp kişileri bulun: <b>diri</b> olanların ipini çözüp karavana getirin, <b>ölü</b> olanları inceleyip fotoğraflayın. Raftaki cihazlarla kanıt toplayın ve şüpheliyi tahmin edin. Herkes karavana dönünce <b>Rapor</b> sekmesinden vakayı kapatın.</div>`;
+    if (!C) h = `<div class="kempty"><h3>Aktif vaka yok</h3><div class="ksub">Karavan · bekleme</div>
+      <p>${admin ? 'Harita sekmesinden yer ve zorluk seç, vakayı başlat.' : 'Oda sahibinin vaka seçmesini bekle.'}</p>
+      <div class="note"><b>Nasıl oynanır?</b><br>Vardığınızda karavandan çıkın. Kayıp kişileri bulun: <b>diri</b> olanların ipini çözüp karavana getirin, <b>ölü</b> olanları inceleyip fotoğraflayın. Raftaki cihazlarla kanıt toplayın ve şüpheliyi tahmin edin. Herkes karavana dönünce <b>Rapor</b> sekmesinden vakayı kapatın.</div></div>`;
     else {
-      const M = SC[G.mapId];
-      h = `<h3>📁 ${M.name}</h3><p class="dim">${M.addr} · Zorluk: <b>${D.n}</b>${G.phase === 'travel' ? ' · 🚐 Yoldayız…' : ''}</p>`;
-      if (G.phase === 'case') h += `<p>${G.caseT < C.prepEnd ? `⏳ Hazırlık süresi: <b>${fmtT(C.prepEnd - G.caseT)}</b> — şüpheli henüz saldırmıyor.` : G.hunt ? '🩸 <b style="color:#ff6a5a">AV SÜRÜYOR</b> — saklan!' : '🌫️ Şüpheli sakin… şimdilik.'}</p>`;
-      h += `<div class="note">🗣️ Tanık: ${C.witness}</div><h4>Kayıp kişiler</h4><div class="cards" id="pcards"></div>
-        <h4>Görevler</h4><ul class="tasks"><li>${C.persons.every(p => p.st === 'saved' || !p.alive) ? '✅' : '⬜'} Kayıpları bul — dirileri karavana getir</li><li>${G.evidence.size >= 3 ? '✅' : '⬜'} Kanıt topla (${G.evidence.size}/3)</li><li>${G.report.guess ? '✅' : '⬜'} Şüpheliyi tahmin et</li><li>⬜ Herkes karavanda → Vakayı kapat</li></ul><h4>🏅 Yan görevler (+₺100)</h4><ul class="tasks">${(C.challenges || []).map(k => `<li>▫️ ${CHALLENGES[k].n}</li>`).join('')}</ul>`;
+      const M = SC[G.mapId], inCase = G.phase === 'case', prep = inCase && G.caseT < C.prepEnd;
+      const allP = C.persons.every(p => p.st === 'saved' || !p.alive), evOk = G.evidence.size >= 3, gOk = !!G.report.guess;
+      const tasks = [['Kayıpları bul', 'Dirileri karavana getir, ölüleri fotoğrafla', allP], [`Kanıt topla · ${G.evidence.size}/3`, 'Raftaki cihazlarla evi tara', evOk], ['Şüpheliyi tahmin et', 'Şüpheli sekmesinden seç', gOk], ['Vakayı kapat', 'Herkes karavanda → Rapor sekmesi', false]];
+            let tl = `<li class="${G.phase === 'travel' ? 'now' : 'done'}"><span class="tl">Varış</span><small>${G.phase === 'travel' ? 'Yoldayız…' : M.addr}</small></li>`;
+      tl += `<li class="${prep ? 'now' : inCase || G.phase === 'result' ? 'done' : ''}"><span class="tl">Hazırlık</span><small>${prep ? `Kalan <b>${fmtT(C.prepEnd - G.caseT)}</b> · şüpheli henüz saldırmıyor` : D.prep ? 'Bitti' : 'Bu zorlukta hazırlık yok'}</small></li>`;
+      if (inCase && !prep) tl += `<li class="now"><span class="tl">Soruşturma</span><small class="${G.hunt ? 'hunt' : ''}">${G.hunt ? 'AV SÜRÜYOR — saklan!' : 'Şüpheli sakin… şimdilik.'}</small></li>`;
+      tasks.forEach((t, i) => tl += `<li class="${t[2] ? 'done' : ''}"><span class="tl">${t[0]}</span><small>${t[1]}</small></li>`);
+      h = `<h3>${M.name}</h3><div class="ksub">${M.addr} · Zorluk <b>${D.n}</b> · ${C.persons.length} kayıp</div>
+        <div class="kgrid2"><div><div class="kquote"><b>TANIK İFADESİ</b>${C.witness}</div><h4>Kayıp kişiler</h4><div id="pcards"></div></div>
+        <div><h4>Zaman çizelgesi</h4><ul class="ktl">${tl}</ul><h4>Yan görevler · +₺100</h4><ul class="kside">${(C.challenges || []).map(k => `<li>${ico('file')}${CHALLENGES[k].n}</li>`).join('')}</ul></div></div>`;
+    }
+  } else if (conTab === 'ev') {
+    const n = G.evidence.size, left = SUSPECT_IDS.filter(susFit).length;
+    h = `<h3>Kanıt panosu</h3><div class="ksub">${n} kanıt bulundu · ${left} şüpheli uyuyor</div>
+      <div class="kmeter">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}<span>Şüpheliyi kesinleştirmek için 3 kanıt</span></div>
+      <div class="kboard">${Object.keys(EVID).map((k, i) => { const on = G.evidence.has(k); return `<div class="kev${on ? '' : ' off'}" style="--r:${[-2, 1.5, -1, 2, -1.5, 1, -2.5][i]}deg">${ico('ev-' + k)}<span class="en">${EVID[k].n}</span><span class="ed">${on ? 'Bulundu · ' : ''}${evDev(k)}</span></div>`; }).join('')}</div>`;
+  } else if (conTab === 'sus') {
+    if (!C) h = '<h3>Şüpheliler</h3><div class="ksub">Aktif vaka yok</div><p>Vaka başlayınca şüpheli kartları burada açılır.</p>';
+    else {
+      const out = SUSPECT_IDS.filter(k => !susFit(k)).length;
+      h = `<h3>Şüpheliler</h3><div class="ksub">${G.evidence.size} kanıt bulundu · ${out} şüpheli elendi${G.report.guess ? ' · tahmin: <b>' + SUSPECTS[G.report.guess].n + '</b>' : ''}</div>
+        <div class="kevrow">${Object.keys(EVID).map(k => `<span class="${G.evidence.has(k) ? 'on' : ''}">${ico('ev-' + k)}${EVID[k].n}</span>`).join('')}</div><div class="ksgrid">`;
+      for (const k of SUSPECT_IDS) {
+        const S = SUSPECTS[k], pick = G.report.guess === k;
+        h += `<div class="ksus${pick ? ' on' : ''}${susFit(k) ? '' : ' no'}${kInfo.has(k) ? ' open' : ''}" role="button" tabindex="0" data-g="${k}" aria-pressed="${pick}">${pick ? '<span class="kstamp">TAHMİN</span>' : ''}
+          <div class="st">${ico('s-' + k)}${S.n}</div><div class="sk">${S.kind}</div><div class="se">${S.ev.map(e => `<span title="${EVID[e].n}">${ico('ev-' + e, G.evidence.has(e) ? 'y' : '')}</span>`).join('')}</div>
+          <div class="kinfo"><div><b>Güçlü</b>${S.plus}</div><div><b>Zayıf</b>${S.minus}</div><div><b>İpucu</b>${S.hint}</div></div>
+          <button class="si" data-si="${k}" aria-label="${S.n} bilgisi">${ico('info')}</button></div>`;
+      }
+      h += '</div><p class="dim" style="margin-top:12px">Karta dokun: tahmin olarak işaretle. Tekrar dokun: kaldır.</p>';
     }
   } else if (conTab === 'report') {
-    if (!C) h = '<h3>Rapor</h3><p>Aktif vaka yok.</p>';
+    if (!C) h = '<h3>Rapor</h3><div class="ksub">Aktif vaka yok</div>';
     else {
-      h = '<h3>📝 Rapor</h3><h4>Kayıp kişiler</h4>';
+      const M = SC[G.mapId];
+      h = `<h3>Rapor</h3><div class="ksub">Vaka kapanmadan önce doldur</div><div class="kform"><div class="fh"><span>KAYIP KİŞİLER BÜROSU</span><span>${M.addr.toLocaleUpperCase('tr')}</span></div><h4>Kayıp kişilerin durumu</h4>`;
       C.persons.forEach(ps => {
-        const v = G.report.persons[ps.id] || '?', known = ps.st === 'saved' ? '🚐 kurtarıldı' : ps.st === 'found' ? '✝️ ceset bulundu' : ps.st === 'follow' || ps.st === 'wait' ? '🙂 bulundu' : '';
-        h += `<div class="rrow"><b>${ps.name}</b> <small class="dim">${known}</small><span class="seg">${['alive', 'dead', '?'].map(o => `<button data-rp="${ps.id}" data-v="${o}" class="${v === o ? 'on' : ''}">${o === 'alive' ? 'Diri' : o === 'dead' ? 'Ölü' : '?'}</button>`).join('')}</span></div>`;
+        const v = G.report.persons[ps.id] || '?', known = ps.st === 'saved' ? 'kurtarıldı' : ps.st === 'found' ? 'ceset bulundu' : ps.st === 'follow' || ps.st === 'wait' ? 'bulundu' : 'aranıyor';
+        h += `<div class="rrow"><b>${ps.name}</b> <small>${known}</small><span class="seg">${['alive', 'dead', '?'].map(o => `<button data-rp="${ps.id}" data-v="${o}" class="${v === o ? 'on' : ''}">${o === 'alive' ? 'Diri' : o === 'dead' ? 'Ölü' : '?'}</button>`).join('')}</span></div>`;
       });
-      h += `<h4>Bulunan kanıtlar</h4><div>${Object.keys(EVID).map(k => evChip(k, G.evidence.has(k))).join(' ')}</div><h4>Şüpheli tahmini</h4><div class="cards">`;
-      for (const k of SUSPECT_IDS) {
-        const S = SUSPECTS[k], fit = [...G.evidence].every(e => S.ev.includes(e));
-        h += `<button class="scard${G.report.guess === k ? ' on' : ''}${fit ? '' : ' no'}" data-g="${k}"><span class="big">${S.e}</span><b>${S.n}</b> <small>${S.kind}</small><div>${S.ev.map(e => evChip(e, G.evidence.has(e))).join('')}</div></button>`;
-      }
-      h += `</div><p class="dim">📷 Fotoğraflar: ${G.photos.size} · Kanıt başına ₺15, doğru şüpheli ₺250, kurtarılan kişi ₺150 (× zorluk ${D.mult})</p>`;
-      h += admin ? `<button class="pbtn wide red" id="bClose" ${G.phase !== 'case' ? 'disabled' : ''}>🚐 VAKAYI KAPAT</button><p class="dim">Herkes karavanda olmalı.</p>` : '<p class="dim">Vakayı oda sahibi kapatır (herkes karavandayken).</p>';
+      h += `<h4>Özet</h4><dl class="kdl"><dt>Kanıt</dt><dd>${G.evidence.size} / 3 ${[...G.evidence].map(k => EVID[k].n).join(', ') ? '· ' + [...G.evidence].map(k => EVID[k].n).join(', ') : ''}</dd><dt>Şüpheli</dt><dd>${G.report.guess ? SUSPECTS[G.report.guess].n : '— (Şüpheli sekmesinden seç)'}</dd><dt>Fotoğraf</dt><dd>${G.photos.size}</dd></dl>
+        <div class="kfoot">Kanıt başına ₺15, doğru şüpheli ₺250, kurtarılan kişi ₺150 (× zorluk ${D.mult})</div></div>`;
+      h += admin ? `<button class="pbtn wide red" id="bClose" ${G.phase !== 'case' ? 'disabled' : ''}>${ico('van')}Vakayı kapat</button><p class="dim">Herkes karavanda olmalı.</p>` : '<p class="dim">Vakayı oda sahibi kapatır (herkes karavandayken).</p>';
     }
   } else if (conTab === 'guide') {
-    h = '<h3>📖 Rehber</h3><h4>Kanıtlar ve cihazlar</h4><table class="tbl">';
-    for (const k in EVID) { const E = EVID[k]; h += `<tr><td>${E.e} <b>${E.n}</b></td><td>${E.dev ? ITEMS[E.dev].e + ' ' + ITEMS[E.dev].n : k === 'D' ? '🔍 Eşyaları ara' : '📷 Fotoğraf çek'}</td></tr>`; }
-    h += '</table><h4>Şüpheliler</h4>';
-    for (const k of SUSPECT_IDS) { const S = SUSPECTS[k]; h += `<div class="note"><b>${S.e} ${S.n}</b> <small>(${S.kind})</small><br>${S.ev.map(e => evChip(e, false)).join('')}<br>➕ ${S.plus}<br>➖ ${S.minus}<br>👂 ${S.hint}</div>`; }
-    h += '<h4>Ritüel ve tuzaklar</h4><div class="note">🧂 Tuz, 🕯️ mum, 🔯 mühür ve 💧 kutsanmış su sadece <b>ruhlara</b> işler. 🪤 Kapan ve 🥩 et yemi <b>insan ve canavarlara</b>; et yemi sadece canavarları çeker. ⏰ Alarm herkesi çeker, 🧵 tel şüpheli geçince öter.</div>';
+    h = '<h3>Rehber</h3><div class="ksub">Kanıtlar · şüpheliler · tuzaklar</div><h4>Kanıtlar ve cihazlar</h4><table class="tbl">';
+    for (const k in EVID) h += `<tr><td>${ico('ev-' + k, 'kico')}${EVID[k].n}</td><td>${evDev(k)}</td></tr>`;
+    h += '</table><h4>Şüpheliler</h4><div class="kguide">';
+    for (const k of SUSPECT_IDS) { const S = SUSPECTS[k]; h += `<div class="note"><div class="gh">${ico('s-' + k)}${S.n}<small>${S.kind.toLocaleUpperCase('tr')}</small></div><div style="margin:5px 0">${S.ev.map(e => evChip(e, false)).join(' ')}</div><div class="gl"><b>Güçlü</b>${S.plus}</div><div class="gl"><b>Zayıf</b>${S.minus}</div><div class="gl"><b>İpucu</b>${S.hint}</div></div>`; }
+    h += '</div><h4>Ritüel ve tuzaklar</h4><div class="note">Tuz, mum, mühür ve kutsanmış su sadece <b>ruhlara</b> işler. Kapan ve et yemi <b>insan ve canavarlara</b>; et yemi sadece canavarları çeker. Alarm herkesi çeker, tel şüpheli geçince öter.</div>';
   } else if (conTab === 'map') {
     const can = admin && G.phase === 'lobby';
-    h = `<h3>🗺️ Harita ve zorluk</h3>${can ? '' : `<p class="dim">${admin ? 'Vaka sürerken değiştirilemez.' : 'Sadece oda sahibi seçebilir.'}</p>`}<div class="cards">`;
-    for (const m of MAPS) h += `<button class="pbtn${G.mapId === m.id ? ' on' : ''}" data-map="${m.id}" ${m.open && can ? '' : 'disabled'}><b>${m.n}</b><small>${m.open ? '' : '🔒 Yakında'}</small></button>`;
-    h += '</div><h4>Zorluk</h4><div class="cards">';
-    DIFFS.forEach((d, i) => h += `<button class="pbtn${G.diff === i ? ' on' : ''}" data-diff="${i}" ${can ? '' : 'disabled'}><b>${d.n}</b><small>Hazırlık ${d.prep ? fmtT(d.prep) : 'yok'} · ${d.persons} kayıp · ×${d.mult} para</small></button>`);
-    h += '</div>' + (admin ? `<button class="pbtn wide red" id="bStart" ${can ? '' : 'disabled'}>▶ VAKAYI BAŞLAT</button>` : '');
+    if (C && G.mapId === 'house' && G.phase !== 'lobby') {
+      const me = G.players[myId]; if (!planLvl) planLvl = me && me.scene === 'house' && me.x < 20 ? 'base' : 'main';
+      h = `<div class="kplanwrap"><h3>Kat planı</h3><div class="ksub">${SC.house.name} · ${SC.house.addr}</div><div class="kplanbar"><span class="seg2"><button data-lv="main" class="${planLvl === 'main' ? 'on' : ''}">Ana kat</button><button data-lv="base" class="${planLvl === 'base' ? 'on' : ''}">Bodrum</button></span></div>
+        <div class="kplan"><canvas id="planCv"></canvas></div>
+        <div class="klegend"><span><i style="background:#3b352d"></i>Duvar</span><span><i style="background:#7a1616"></i>Kilitli kapı</span><span><i style="border:1.5px solid #2a4a6a"></i>Merdiven</span><span><i style="background:#9a1f1f;border-radius:50%"></i>Sen</span><span><i style="background:#2a241c;border-radius:50%"></i>Ekip</span></div></div>`;
+    } else {
+      h = `<h3>Harita ve zorluk</h3><div class="ksub">${can ? 'Vaka yerini ve zorluğu seç' : admin ? 'Vaka sürerken değiştirilemez' : 'Sadece oda sahibi seçebilir'}</div><h4>Yer</h4><div class="kopts">`;
+      for (const m of MAPS) h += `<button class="pbtn${G.mapId === m.id ? ' on' : ''}" data-map="${m.id}" ${m.open && can ? '' : 'disabled'}><b>${ico(m.open ? 'house' : 'lock', 'kico')}${m.n.replace(/^\S+\s/, '')}</b><small>${m.open ? 'Ihlamur Sokak · 15 oda, bodrum' : 'Yakında'}</small></button>`;
+      h += '</div><h4>Zorluk</h4><div class="kopts">';
+      DIFFS.forEach((d, i) => h += `<button class="pbtn${G.diff === i ? ' on' : ''}" data-diff="${i}" ${can ? '' : 'disabled'}><b>${d.n}</b><small>Hazırlık ${d.prep ? fmtT(d.prep) : 'yok'} · ${d.persons} kayıp · ×${d.mult} para</small></button>`);
+      h += '</div>' + (admin ? `<button class="pbtn wide red" id="bStart" ${can ? '' : 'disabled'}>${ico('play')}Vakayı başlat</button>` : '');
+    }
   } else if (conTab === 'shop') {
-    h = `<h3>🛒 Mağaza</h3><p>Paran: <b>₺${SAVE.money}</b> · Çözülen vaka: ${SAVE.solved || 0}/${SAVE.cases || 0}</p><p class="dim">Aldıkların karavandaki 🎒 rafa gelir. Cihazlar kalıcı; takviye, ritüel ve tuzaklar tek kullanımlık. Ölürsen üstündekileri kaybedersin.</p>`;
+    h = `<h3>Mağaza</h3><div class="ksub">Kasa ₺${SAVE.money} · çözülen vaka ${SAVE.solved || 0}/${SAVE.cases || 0}</div><p class="dim">Aldıkların karavandaki rafa gelir. Cihazlar kalıcı; takviye, ritüel ve tuzaklar tek kullanımlık. Ölürsen üstündekileri kaybedersin.</p>`;
     for (const c in CATS) {
       h += `<h4>${CATS[c]}</h4><div class="cards">`;
       for (const k in ITEMS) { const I = ITEMS[k]; if (I.cat !== c) continue; const own = SAVE.own[k] || 0, done = c === 'dev' && own; h += `<button class="pbtn shopb" data-buy="${k}" ${done || SAVE.money < I.p ? 'disabled' : ''}><span class="big">${I.e}</span><b>${I.n}</b><small>${I.d}</small><em>${done ? '✔ Sende var' : '₺' + I.p + (c !== 'dev' ? ` · stok ${own}` : '')}</em></button>`; }
       h += '</div>';
     }
   } else if (conTab === 'set') {
-    h = `<h3>⚙️ Ayarlar</h3>${settingsHTML(true)}
-      ${role !== 'solo' ? `<h4>Oda</h4><p>Kod: <b class="codeTxt">${roomCode}</b> <button class="pbtn sm" id="bShare">📤 Paylaş</button></p>` : ''}
-      <button class="pbtn wide" id="bQuit">🚪 Ana menüye dön</button>`;
+    h = `<h3>Ayarlar</h3><div class="ksub">Görüntü · ses · sesli sohbet</div>${settingsHTML(true)}
+      ${role !== 'solo' ? `<h4>Oda</h4><p>Kod: <b class="codeTxt">${roomCode}</b> <button class="pbtn sm" id="bShare">${ico('share')} Paylaş</button></p>` : ''}
+      <button class="pbtn wide" id="bQuit">${ico('exit')}Ana menüye dön</button>`;
   }
   B.innerHTML = h;
-  if (conTab === 'case' && C) { const pc = $('pcards'); C.persons.forEach(ps => { const d = document.createElement('div'); d.className = 'pcard'; d.appendChild(portrait(ps.look, 58)); d.insertAdjacentHTML('beforeend', `<div><b>${ps.name}</b><br><small>${ps.g === 'm' ? 'Erkek' : 'Kadın'}, ${ps.age} · ${ps.seen} gündür kayıp</small><br><small class="dim">${ps.note}</small></div>`); pc.appendChild(d); }); }
+  if (conTab === 'case' && C) {
+    const pc = $('pcards');
+    C.persons.forEach(ps => {
+      const d = document.createElement('div'); d.className = 'kperson'; d.appendChild(portrait(ps.look, 58));
+      const stp = ps.st === 'saved' ? '<span class="kstamp ok">KURTARILDI</span>' : ps.st === 'found' ? '<span class="kstamp">CESET</span>' : ps.st === 'follow' || ps.st === 'wait' ? '<span class="kstamp ok">BULUNDU</span>' : '';
+      d.insertAdjacentHTML('beforeend', `<div>${stp}<div class="pn">${ps.name}</div><div class="pm">${ps.g === 'm' ? 'ERKEK' : 'KADIN'} · ${ps.age} · ${ps.seen} GÜNDÜR KAYIP</div><div class="pt">${ps.note}</div></div>`); pc.appendChild(d);
+    });
+  }
+  const pcv = $('planCv'); if (pcv) drawPlan(pcv, planLvl);
+  B.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { planLvl = b.dataset.lv; renderConsole(); sfx.click(); });
   B.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { doAction('rep', { pi: +b.dataset.rp, v: b.dataset.v }); G.report.persons[+b.dataset.rp] = b.dataset.v; renderConsole(); sfx.click(); });
-  B.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const g = G.report.guess === b.dataset.g ? null : b.dataset.g; doAction('rep', { guess: g }); G.report.guess = g; renderConsole(); sfx.click(); });
+  B.querySelectorAll('[data-si]').forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.si; kInfo.has(k) ? kInfo.delete(k) : kInfo.add(k); renderConsole(); sfx.click(); });
+  B.querySelectorAll('[data-g]').forEach(b => {
+    b.onclick = () => { const g = G.report.guess === b.dataset.g ? null : b.dataset.g; doAction('rep', { guess: g }); G.report.guess = g; renderConsole(); sfx.click(); };
+    b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.onclick(); } };
+  });
   B.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { doAction('setmap', { v: b.dataset.map }); setTimeout(renderConsole, 80); });
   B.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { doAction('setdiff', { v: +b.dataset.diff }); setTimeout(renderConsole, 80); });
   const bs = $('bStart'); if (bs) bs.onclick = () => { doAction('start'); closeOverlays(); };
@@ -524,8 +616,8 @@ function renderConsole() {
   const bq = $('bQuit'); if (bq) bq.onclick = quitToMenu;
   B.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(b.dataset.buy));
   bindSettings(B);
-  const TT = { case: 'Vaka Dosyası', report: 'Rapor', guide: 'Rehber', map: 'Harita ve Zorluk', shop: 'Mağaza', set: 'Ayarlar' };
-  $('conTitle').textContent = '— ' + TT[conTab]; conStatus();
+  const TT = { case: 'Vaka dosyası', ev: 'Kanıt panosu', sus: 'Şüpheliler', report: 'Rapor', guide: 'Rehber', map: 'Harita', shop: 'Mağaza', set: 'Ayarlar' };
+  $('conTitle').textContent = '/ ' + TT[conTab]; conStatus();
 }
 function shareCode() {
   const url = location.href.split('#')[0] + '#' + roomCode, txt = `Katil Evi'ne gel! Oda kodu: ${roomCode}\n${url}`;
@@ -729,7 +821,7 @@ function hudTick(dt) {
   else if (C && C.K.state === 'chase' && C.K.target === myId && G.hunt) st = '🔪 KOVALIYOR!';
   else if (me.cr && me.scene === 'house') st = lowAt(s, me.x, me.y) ? '🫣 Eşyanın altındasın' : '';
   $('status').textContent = st;
-  if (!$('console').classList.contains('hidden')) { if ((conTab === 'case' || conTab === 'report') && Math.random() < 0.1) renderConsole(); else if (Math.random() < 0.02) conStatus(); }
+  if (!$('console').classList.contains('hidden')) { if ((conTab === 'case' || conTab === 'report' || (conTab === 'map' && G.phase === 'case')) && Math.random() < 0.1) renderConsole(); else if (Math.random() < 0.02) conStatus(); }
 }
 
 /* ---------------- EKRANLAR / ANA MENÜ ---------------- */

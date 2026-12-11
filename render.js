@@ -132,7 +132,7 @@ function drawWeather(s, now, w, h, S) {
   ctx.restore();
   if (wxFlash > 0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(190,205,255,${0.16 * wxFlash})`; ctx.fillRect(0, 0, w, h); ctx.restore(); }
 }
-let dpr = 1, ppt = 50, camX = 0, camY = 0, flashT = 0, sprayFx = [];
+let dpr = 1, ppt = 50, camX = 0, camY = 0, lookX = 0, lookY = 0, flashT = 0, sprayFx = [];
 function resize() {
   dpr = Math.min([1, 1.5, 2][SET.gfx] ?? 2, devicePixelRatio || 1);
   cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
@@ -164,7 +164,12 @@ function render(dt) {
   for (const p of G.players) if (!p.gone && p.scene === me.scene) rpm[p.id] = rpos(p, 'p' + p.id, dt, p !== me);
   const vr = rpm[me.id];
   // kamera
-  let tcx = vr.x - w / S / 2, tcy = vr.y - 0.5 - h / S / 2;
+  { // bakış yönüne kayma: fenerin aydınlattığı alan ekranda kalsın (dar dikey ekranda oransal)
+    const look = !s.van && !me.dead && me.hid < 0, k = Math.min(1, dt * 2.5);
+    lookX += ((look ? Math.cos(vr.dir) * Math.min(2.6, w / S * 0.25) : 0) - lookX) * k;
+    lookY += ((look ? Math.sin(vr.dir) * Math.min(2.6, h / S * 0.25) : 0) - lookY) * k;
+  }
+  let tcx = vr.x + lookX - w / S / 2, tcy = vr.y - 0.5 + lookY - h / S / 2;
   if (s.w <= w / S) tcx = s.w / 2 - w / S / 2; else tcx = clamp(tcx, -1, s.w + 1 - w / S);
   if (s.h <= h / S) tcy = s.h / 2 - h / S / 2; else tcy = clamp(tcy, -1, s.h + 1 - h / S);
   camX += (tcx - camX) * Math.min(1, dt * 10); camY += (tcy - camY) * Math.min(1, dt * 10);
@@ -203,10 +208,6 @@ function render(dt) {
         dctx.fillStyle = `rgba(0,0,0,${0.22 * wxFlash})`; for (const I of s.indoors) dctx.fillRect(I.x0 + 1, I.y0 + 1, I.x1 - I.x0 - 1, I.y1 - I.y0 - 1);
       }
     }
-    if (!me.dead) { // oyuncunun hemen çevresi hafif seçilir (duvar/kapı okunabilirliği)
-      const gr = dctx.createRadialGradient(vr.x, vr.y, 0, vr.x, vr.y, 3.2); gr.addColorStop(0, 'rgba(0,0,0,.32)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      dctx.fillStyle = gr; dctx.fillRect(vr.x - 3.2, vr.y - 3.2, 6.4, 6.4);
-    }
     if (G.power && !G.flick) s.ROOMS.forEach((r, i) => { if (G.lights[i]) { dctx.fillStyle = 'rgba(0,0,0,.9)'; dctx.fillRect(r.x0 - 0.5, r.y0 - 0.5, r.x1 - r.x0 + 2, r.y1 - r.y0 + 2); } });
     for (const o of s.O) {
       if (o.t !== 'streetlamp' && !(o.t === 'porchlamp' && G.power)) continue;
@@ -214,15 +215,11 @@ function render(dt) {
       const gr = dctx.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(0,0,0,.95)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       dctx.fillStyle = gr; dctx.fillRect(cx - r, cy - r, r * 2, r * 2);
     }
-    for (const L of lights) {
-      const isMe = L.p === me, R0 = (L.hid ? 2.4 : 7) * L.sc, pts = lightPoly(s, L.x, L.y, L.dir, L.hid, L.sc);
-      const gr = dctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, R0);
-      gr.addColorStop(0, `rgba(0,0,0,${isMe ? 1 : 0.85})`); gr.addColorStop(L.hid ? 0.3 : 0.55, L.hid ? 'rgba(0,0,0,.55)' : `rgba(0,0,0,${isMe ? 0.92 : 0.75})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      dctx.fillStyle = gr; dctx.beginPath(); dctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) dctx.lineTo(pts[i], pts[i + 1]); dctx.closePath(); dctx.fill();
-    }
+    for (const L of lights) { L.isMe = L.p === me; drawFlash(dctx, s, L, now); }
     if (me.dead) { dctx.fillStyle = 'rgba(0,0,0,.5)'; dctx.fillRect(camX - 1, camY - 1, w / S + 2, h / S + 2); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkC, 0, 0);
     ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
+    for (const L of lights) if (L.isMe) flashTint(ctx, L);
     if (s.indoors) drawLayoutHints(s, vr, me);
     if (s.id === 'house' && G.C) drawWeather(s, now, w, h, S);
   }

@@ -661,21 +661,51 @@ function drawObjArt(m, o, s) {
 }
 function drawCaravanExt(m, x, y, w, h) {
   const P = (a, b, c, d, col) => { m.fillStyle = col; m.fillRect(x + a, y + b, c, d); };
-  P(6, 10, w - 4, h - 8, 'rgba(0,0,0,.45)');
-  m.fillStyle = '#56604f'; m.beginPath(); m.roundRect ? m.roundRect(x, y, w, h - 8, 10) : m.rect(x, y, w, h - 8); m.fill();
-  P(4, 0, w - 8, 4, '#76806c'); P(0, h - 14, w, 6, '#363c32');
-  for (let k = 40; k < w; k += 48) P(k, 4, 1, h - 18, '#454e40');
-  P(0, 31, w, 3, '#8a2a22');
-  // pencereler: içeriden sıcak lamba ışığı
-  for (const wx of [24, 96, 240, 300]) { P(wx, 10, 40, 16, '#1c1f1b'); P(wx + 2, 12, 36, 12, '#c98a3a'); P(wx + 2, 12, 36, 2, '#e0a858'); P(wx + 2, 12, 5, 12, '#5a2420'); P(wx + 31, 12, 5, 12, '#5a2420'); }
-  // kapı (vandoor x=22 → 6. karo)
-  P(6 * R + 2, 0, 28, h - 12, '#363c32'); P(6 * R + 4, 2, 24, h - 16, '#4a5442'); P(6 * R + 8, 6, 16, 14, '#1c1f1b'); P(6 * R + 10, 8, 12, 10, '#c98a3a'); P(6 * R + 24, 40, 3, 6, '#9aa0a0');
-  m.fillStyle = '#c8281e'; m.beginPath(); m.arc(x + 6 * R + 16, y + 3, 2, 0, 7); m.fill();
-  // tekerlekler, çeki demiri
-  m.fillStyle = '#141414'; for (const wx of [80, 280]) { m.beginPath(); m.arc(x + wx, y + h - 8, 11, 0, 7); m.fill(); m.fillStyle = '#5a5a5a'; m.beginPath(); m.arc(x + wx, y + h - 8, 4, 0, 7); m.fill(); m.fillStyle = '#141414'; }
-  P(w, h / 2 - 2, 26, 5, '#3a3a3a'); P(w + 22, h / 2 - 6, 8, 12, '#2a2a2a');
-  // basamak
-  P(6 * R - 2, -6, 36, 6, '#5a5a5a');
+  const O = '#140b06', BODY = '#d6ccb2', BODYL = '#e8e0c8', BODYD = '#a89c80', TEAL = '#2f5b5a', TEALD = '#1f3e3d', RED = '#8a2a22';
+  const roofT = 8, roofB = h - 46, sideB = h - 12, cab = w - 74, DX = 6 * R;
+  // gölge
+  P(6, roofT + 8, w - 2, h - roofT - 6, 'rgba(0,0,0,.42)');
+  // tekerlekler (yan yüzün altından taşar)
+  const WH = [64, 150, w - 54];
+  const disc = (cx, cy, r, col, top) => { for (let dy = -r; dy <= r; dy++) { if (top && dy > 0) break; const hw = Math.round(Math.sqrt(r * r - dy * dy)); P(cx - hw, cy + dy, hw * 2, 1, col); } }; // piksel daire (top: yalnız üst yarı)
+  // gövde dış çizgisi
+  P(0, roofT - 2, w, sideB - roofT + 2, O);
+  // güney yan yüzü: iki tonlu boya, şeritler, pencereler, kapaklar
+  P(2, roofB, w - 4, sideB - roofB - 2, BODY); P(2, roofB, w - 4, 2, BODYL);
+  P(2, roofB + 20, w - 4, 4, TEAL); P(2, roofB + 24, w - 4, 2, RED); P(2, sideB - 8, w - 4, 6, BODYD);
+  for (const wx of WH) { disc(wx, sideB - 2, 16, O, 1); disc(wx, sideB - 2, 14, '#1a1a1a', 1); disc(wx, sideB, 12, O); disc(wx, sideB, 11, '#262626'); disc(wx, sideB, 6, '#6a6a6a'); disc(wx, sideB, 4, '#a8a8a8'); P(wx - 1, sideB - 1, 2, 2, '#3a3a3a'); P(wx - 16, sideB + 11, 32, 2, 'rgba(0,0,0,.4)'); } // çamurluk kemeri + lastik + jant
+  for (const wx of [92, 204, 244]) { P(wx, roofB + 4, 32, 14, O); P(wx + 2, roofB + 6, 28, 10, '#c98a3a'); P(wx + 2, roofB + 6, 28, 2, '#e8b468'); P(wx + 2, roofB + 6, 5, 10, '#5a2420'); P(wx + 25, roofB + 6, 5, 10, '#5a2420'); P(wx + 2, roofB + 16, 28, 1, '#3a2010'); }
+  for (const hx of [20, 172]) { P(hx, roofB + 5, 24, 13, BODYD); P(hx, roofB + 5, 24, 1, O); P(hx, roofB + 17, 24, 1, O); P(hx + 10, roofB + 10, 4, 3, '#5a5040'); } // bagaj kapakları
+  for (let i = 8; i < w - 8; i += 31) P(i + ((i * 7) % 11), sideB - 7 - ((i >> 3) % 3), 3, 2, '#7a5a3a'); // pas lekeleri
+  P(2, roofB + 4, 6, 14, '#b02a20'); P(3, roofB + 5, 4, 5, '#ff5a40'); // arka stop lambası
+  // kabin yan yüzü: yan cam ve kapı
+  P(cab + 8, roofB + 3, 30, 15, O); P(cab + 10, roofB + 5, 26, 11, '#3a5a6a'); P(cab + 11, roofB + 5, 9, 3, '#8ab0c0');
+  P(cab + 5, roofB + 1, 2, sideB - roofB - 10, O); P(cab + 40, roofB + 1, 2, sideB - roofB - 10, O); P(cab + 30, roofB + 20, 7, 3, '#9aa0a0');
+  P(w - 9, roofB + 6, 7, 9, '#f0e6a0'); P(w - 8, roofB + 7, 5, 6, '#fffbe0'); // far
+  P(w - 12, sideB - 10, 10, 6, '#5a5a5a'); // tampon
+  // tavan
+  P(2, roofT, cab - 2, roofB - roofT, BODYL); P(2, roofT, cab - 2, 2, '#f6f0dc'); P(2, roofB - 4, w - 4, 2, BODYD); P(2, roofB - 2, w - 4, 2, O);
+  for (let sx = 50; sx < cab - 10; sx += 50) P(sx, roofT + 2, 1, roofB - roofT - 5, '#cfc6ac'); // tavan saç birleşimleri
+  P(4, roofT + 4, 3, roofB - roofT - 10, '#8a8270'); P(9, roofT + 4, 3, roofB - roofT - 10, '#8a8270'); for (let ly = roofT + 8; ly < roofB - 6; ly += 9) P(4, ly, 8, 2, '#8a8270'); // arka merdiven
+  // klima ünitesi
+  P(118, roofT + 14, 46, 40, O); P(120, roofT + 16, 42, 36, '#e4e2dc'); P(120, roofT + 16, 42, 3, '#ffffff'); for (let gy = roofT + 24; gy < roofT + 48; gy += 5) P(126, gy, 30, 2, '#9a9a96');
+  // havalandırma kapakları
+  for (const vx of [36, 214]) { P(vx, roofT + 22, 24, 24, O); P(vx + 2, roofT + 24, 20, 20, '#bcb6a4'); P(vx + 4, roofT + 26, 16, 16, '#5a6670'); P(vx + 5, roofT + 27, 6, 3, '#9ab0c0'); }
+  // güneş paneli
+  for (const sx of [250, 282]) { P(sx, roofT + 10, 28, 46, O); P(sx + 2, roofT + 12, 24, 42, '#22325a'); for (let gy = roofT + 22; gy < roofT + 54; gy += 10) P(sx + 2, gy, 24, 1, '#4a5a8a'); P(sx + 13, roofT + 12, 1, 42, '#4a5a8a'); P(sx + 3, roofT + 13, 6, 3, '#6a7ab0'); }
+  // tavanda kir ve yaprak
+  for (const [lx, ly] of [[70, 60], [180, 22], [236, 68], [96, 30]]) { P(lx, roofT + ly - 8, 4, 3, '#8a7a50'); P(lx + 2, roofT + ly - 7, 3, 2, '#6a5a30'); }
+  // kabin: kaput ve ön cam (tepeden), aynalar
+  P(cab, roofT + 2, w - cab - 2, roofB - roofT - 2, BODY); P(cab, roofT + 2, 2, roofB - roofT - 2, BODYD);
+  P(cab + 4, roofT + 6, 22, roofB - roofT - 10, O); P(cab + 5, roofT + 7, 20, roofB - roofT - 12, '#2a4050'); P(cab + 7, roofT + 9, 5, roofB - roofT - 22, '#6a90a8'); // ön cam
+  P(cab + 30, roofT + 6, w - cab - 36, roofB - roofT - 10, '#c8bea4'); P(cab + 30, roofT + 6, w - cab - 36, 2, BODYL); P(w - 10, roofT + 10, 4, roofB - roofT - 18, '#9a9a96'); // kaput, ızgara
+  P(cab + 10, roofT - 6, 8, 6, O); P(cab + 11, roofT - 5, 6, 4, '#4a4a4a'); // ayna
+  P(2, roofT + 2, 2, roofB - roofT - 4, TEALD); // arka kenar şeridi
+  // kuzey kenarda giriş kapısı: kapı üst kasası, lamba, katlı tente, basamak
+  P(DX - 40, roofT - 3, 112, 7, O); for (let i = DX - 38; i < DX + 70; i += 8) { P(i, roofT - 2, 4, 5, TEAL); P(i + 4, roofT - 2, 4, 5, '#e8e0c8'); } // sarılı tente
+  P(DX, roofT + 4, 32, 16, O); P(DX + 2, roofT + 6, 28, 13, TEALD); P(DX + 4, roofT + 8, 10, 8, '#c98a3a'); P(DX + 4, roofT + 8, 10, 2, '#e8b468'); P(DX + 24, roofT + 11, 3, 4, '#c8c8c8'); // kapı (tavan kenarına gömülü)
+  P(DX + 13, roofT - 6, 6, 4, '#ffe08a'); P(DX + 14, roofT - 5, 4, 2, '#fffbe0'); // kapı lambası
+  P(DX - 2, -6, 36, 8, O); P(DX, -5, 32, 6, '#7a7a7a'); for (let i = DX + 2; i < DX + 30; i += 4) P(i, -4, 2, 4, '#4a4a4a'); // basamak (ızgara)
 }
 OT.door.dyn = 1; OT.porchlamp.dyn = 0; OT.tvwall.dyn = 0; OT.vwindow.dyn = 1; OT.switch.dyn = 0;
 
@@ -919,21 +949,66 @@ function ambientAt(s, x, y) {
   }
   return Math.min(1, a);
 }
+// ---- fener ve görüş: yumuşak kenarlı sıcak koni, duvar gölgeleri, mesafeyle sönme ----
+// Katman sayısı Grafik ayarına bağlı (mobil performansı); ışınlar bir kez atılır, katmanlar paylaşır.
+// Görünürlük (flashCone) çizilen ışıkla birebir aynı hesaplanır.
+const IS_TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+const FL = { outer: 0.82, inner: 0.27, core: 0.035, range: 8.5, off: 0.22, glow: IS_TOUCH ? 2.0 : 1.5, hidR: 2.0 };
+const flLayers = () => { // [yarı açı, ağırlık]; toplam çekirdek karartma her ayarda aynı kalır
+  const n = SET.gfx === 0 ? 4 : SET.gfx === 1 ? 7 : 12, wgt = 1 - Math.pow(FL.core, 1 / n), out = [];
+  for (let i = 0; i < n; i++) out.push([FL.outer - (FL.outer - FL.inner) * (n === 1 ? 0 : i / (n - 1)), wgt]);
+  return out;
+};
+const flDist = t => t < 0.12 ? 0.55 + 0.45 * t / 0.12 : t < 0.45 ? 1 - 0.15 * (t - 0.12) / 0.33 : t < 0.8 ? 0.85 - 0.5 * (t - 0.45) / 0.35 : Math.max(0, 0.35 * (1 - t) / 0.2);
 function flashCone(o, p, hidden) {
   const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy); if (d < 0.05) return 1;
-  const sc = o.sc || 1, a = Math.atan2(dy, dx), Rr = (hidden ? 2.4 : 7) * sc;
-  const maxD = (hidden ? 2.4 : 2.2 + 4.8 * clamp((0.72 - Math.abs(angDiff(a, o.dir))) / 0.2, 0, 1)) * sc;
-  if (d > maxD + 0.3) return 0;
-  const t = d / Rr, mid = hidden ? 0.3 : 0.55, midA = hidden ? 0.55 : 0.92;
-  const lum = t < mid ? 1 - (1 - midA) * t / mid : midA * Math.max(0, (1 - t) / (1 - mid));
-  return Math.min(1, lum * 1.15) * Math.min(1, (maxD + 0.3 - d) / 0.5);
+  const sc = o.sc || 1, gr = hidden ? FL.hidR : FL.glow;
+  const glow = d < gr ? Math.min(1, (hidden ? 0.5 : 0.62) * (1 - d / gr) * 1.6) : 0;
+  if (hidden) return glow;
+  const t = d / (FL.range * sc); if (t >= 1) return glow;
+  const da = Math.abs(angDiff(Math.atan2(dy, dx), o.dir)); let keep = 1;
+  for (const [half, wgt] of flLayers()) if (da <= half) keep *= 1 - wgt;
+  return Math.min(1, Math.max(glow, (1 - keep) * flDist(t) * 1.25));
 }
-function lightPoly(s, ox, oy, dir, hidden, sc = 1) {
-  const pts = [], N = SET.gfx === 0 ? 90 : SET.gfx === 1 ? 120 : 160;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    const maxD = (hidden ? 2.4 : 2.2 + 4.8 * clamp((0.72 - Math.abs(angDiff(a, dir))) / 0.2, 0, 1)) * sc;
-    const d = castRay(s, ox, oy, a, maxD); pts.push(ox + Math.cos(a) * d, oy + Math.sin(a) * d);
+function flRing(s, ox, oy, r, n) { const pts = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, d = castRay(s, ox, oy, a, r); pts.push(ox + Math.cos(a) * d, oy + Math.sin(a) * d); } return pts; }
+function flFan(s, ox, oy, dir, maxD) { // en geniş açıda bir kez ışın at: [{a, x, y}]
+  const n = SET.gfx === 0 ? 40 : SET.gfx === 1 ? 56 : 72, out = [];
+  for (let i = 0; i <= n; i++) { const da = -FL.outer + (2 * FL.outer * i) / n, a = dir + da, d = castRay(s, ox, oy, a, maxD); out.push({ da, x: ox + Math.cos(a) * d, y: oy + Math.sin(a) * d }); }
+  return out;
+}
+function flFill(g, ox, oy, rays, half) {
+  g.beginPath(); g.moveTo(ox, oy);
+  for (const r of rays) if (Math.abs(r.da) <= half + 1e-6) g.lineTo(r.x, r.y);
+  g.closePath(); g.fill();
+}
+function flFlicker(L, now) { // pil azalınca hafif titreme
+  if (!L.isMe || L.sc > 0.75) return 1;
+  return 1 - ((0.75 - L.sc) / 0.35) * 0.25 * Math.max(0, Math.sin(now / 31) * Math.sin(now / 173 + 1.3));
+}
+function drawFlash(g, s, L, now) { // karanlık katmanına (destination-out) feneri çizer
+  const a0 = (L.isMe ? 1 : 0.8) * flFlicker(L, now), gr0 = L.hid ? FL.hidR : FL.glow;
+  const rp = flRing(s, L.x, L.y, gr0, SET.gfx === 0 ? 32 : 48);
+  const gg = g.createRadialGradient(L.x, L.y, 0, L.x, L.y, gr0);
+  gg.addColorStop(0, `rgba(0,0,0,${(L.hid ? 0.5 : 0.62) * a0})`); gg.addColorStop(0.5, `rgba(0,0,0,${(L.hid ? 0.3 : 0.34) * a0})`); gg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gg; g.beginPath(); g.moveTo(rp[0], rp[1]); for (let i = 2; i < rp.length; i += 2) g.lineTo(rp[i], rp[i + 1]); g.closePath(); g.fill();
+  if (L.hid) return;
+  const ox = L.x + Math.cos(L.dir) * FL.off, oy = L.y + Math.sin(L.dir) * FL.off, Rr = FL.range * L.sc, rays = flFan(s, ox, oy, L.dir, Rr);
+  for (const [half, wgt] of flLayers()) {
+    const A = wgt * a0, gc = g.createRadialGradient(ox, oy, 0, ox, oy, Rr);
+    gc.addColorStop(0, `rgba(0,0,0,${A * 0.55})`); gc.addColorStop(0.12, `rgba(0,0,0,${A})`); gc.addColorStop(0.45, `rgba(0,0,0,${A * 0.85})`); gc.addColorStop(0.8, `rgba(0,0,0,${A * 0.35})`); gc.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gc; flFill(g, ox, oy, rays, half);
   }
+  L.rays = rays; L.ox = ox; L.oy = oy; // sıcak renk için tekrar kullanılır
+}
+function flashTint(g, L) { // fener ışığına hafif sıcak renk (karanlık katmanından sonra, sahneye)
+  if (L.hid || !L.rays) return;
+  const Rr = FL.range * L.sc, gc = g.createRadialGradient(L.ox, L.oy, 0, L.ox, L.oy, Rr);
+  gc.addColorStop(0, 'rgba(255,214,150,.16)'); gc.addColorStop(0.5, 'rgba(255,200,130,.08)'); gc.addColorStop(1, 'rgba(255,190,120,0)');
+  g.save(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = gc; flFill(g, L.ox, L.oy, L.rays, 0.5); g.restore();
+}
+function lightPoly(s, ox, oy, dir, hidden, sc = 1) { // UV feneri için koninin dış hattı
+  if (hidden) return flRing(s, ox, oy, FL.hidR * sc, 48);
+  const o2x = ox + Math.cos(dir) * FL.off, o2y = oy + Math.sin(dir) * FL.off, pts = [o2x, o2y];
+  for (const r of flFan(s, o2x, o2y, dir, FL.range * sc)) if (Math.abs(r.da) <= 0.62) pts.push(r.x, r.y);
   return pts;
 }

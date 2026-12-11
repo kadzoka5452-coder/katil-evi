@@ -716,9 +716,11 @@ function audioInit() {
     const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.connect(droneG);
     for (const f of [55, 58.2, 82.4]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(); }
     engineG = AC.createGain(); engineG.gain.value = 0; engineG.connect(ambBus);
-    const es = AC.createBufferSource(); es.buffer = noiseBuf; es.loop = true; const ef = AC.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 120; es.connect(ef); ef.connect(engineG); es.start();
-    const eo = AC.createOscillator(); eo.type = 'triangle'; eo.frequency.value = 38; const eg = AC.createGain(); eg.gain.value = 0.3; eo.connect(eg); eg.connect(engineG); eo.start();
+    const engSyn = AC.createGain(); engSyn.connect(engineG); SND_LOOP.engine = buf => recLoop(buf, engineG, 1.0, engSyn);
+    const es = AC.createBufferSource(); es.buffer = noiseBuf; es.loop = true; const ef = AC.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 120; es.connect(ef); ef.connect(engSyn); es.start();
+    const eo = AC.createOscillator(); eo.type = 'triangle'; eo.frequency.value = 38; const eg = AC.createGain(); eg.gain.value = 0.3; eo.connect(eg); eg.connect(engSyn); eo.start();
     ambInit();
+    sndLoad();
   } catch (e) { AC = null; }
 }
 function env(node, vol, a, d, dest) { const g = AC.createGain(), t = AC.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); node.connect(g); g.connect(dest || sfxBus); return t + a + d + 0.05; }
@@ -741,6 +743,36 @@ const sfx = {
   scrape: () => noise(0.15, 0.1, 0.9, 'bandpass', 400), sniff: () => { noise(0.12, 0.02, 0.15, 'bandpass', 2500); setTimeout(() => noise(0.12, 0.02, 0.15, 'bandpass', 2500), 220); },
   alarm: () => { for (let i = 0; i < 6; i++) setTimeout(() => osc('square', 1800, 1800, 0.06, 0.005, 0.07), i * 120); }
 };
+/* ---------------- GERÇEK SES KAYITLARI (ses/ klasörü, CC0; kaynaklar ses/KAYNAKLAR.md) ---------------- */
+// Kayıt yüklenemezse eski sentez ses çalar (oyun sessiz kalmaz).
+const SND = {}, SND_LIST = ['chime', 'thud', 'click', 'creak_k1', 'drawer1', 'drawer2', 'door1', 'door2', 'door_close', 'scream1', 'scream2', 'spray', 'shutter', 'static', 'whisper1', 'whisper2', 'switch', 'fuse', 'buzz', 'crash1', 'crash2', 'scrape1', 'scrape2', 'sniff1', 'sniff2', 'knock', 'tin1', 'rattle', 'sting1', 'sting2', 'hunt', 'heart1', 'heart2',
+  'owl1', 'owl_b1', 'dog1', 'dog2', 'car', 'fcreak1', 'fcreak2', 'fcreak3', 'drip1', 'drip2', 'drip3', 'tick', 'thunder1', 'thunder2', 'wind', 'rain', 'cricket', 'fridge', 'boiler', 'engine'];
+for (const k of ['w', 't', 'c', 'b', 'g', 's', 'van']) for (let i = 1; i <= 4; i++) SND_LIST.push('step_' + k + i);
+function sndLoad() {
+  const one = (n, left) => fetch('ses/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+    .then(b => new Promise((res, rej) => AC.decodeAudioData(b, res, rej))).then(buf => { SND[n] = buf; if (SND_LOOP[n]) SND_LOOP[n](buf); })
+    .catch(() => { if (left > 0) setTimeout(() => one(n, left - 1), 1500); }); // ağ aksarsa iki kez daha dene
+  for (const n of SND_LIST) one(n, 2);
+}
+// rastgele bir kayıt çal; yoksa false döner
+function sPlay(names, gain, dest, rate) {
+  if (!AC) return false; const ok = names.filter(n => SND[n]); if (!ok.length) return false;
+  const s = AC.createBufferSource(); s.buffer = SND[ok[Math.floor(Math.random() * ok.length)]]; if (rate) s.playbackRate.value = rate;
+  const g = AC.createGain(); g.gain.value = gain; s.connect(g); g.connect(dest || sfxBus); s.start(); return true;
+}
+// döngüler: kayıt gelince sentez katmanını sustur, kaydı aynı ses düğümüne bağla
+const SND_LOOP = {};
+function recLoop(buf, dest, gain, mute) { const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; const g = AC.createGain(); g.gain.value = gain; s.connect(g); g.connect(dest); s.start(0, Math.random() * buf.duration); if (mute) mute.gain.value = 0; }
+// efektler: kayıt + yedek sentez
+const SFX_SYN = { ...sfx }, SFX_REC = {
+  thump: v => [['heart1'], v * 0.9], heart: v => [['heart1', 'heart2'], v * 0.9], step: v => [['step_w1', 'step_w2', 'step_w3', 'step_w4'], v * 1.4],
+  chime: () => [['chime'], 0.35], thud: () => [['thud'], 0.5], click: () => [['click'], 0.35], sting: () => [['sting1', 'sting2'], 0.85],
+  creak: () => [['drawer1', 'drawer2', 'creak_k1'], 0.45], door: () => [['door1', 'door2', 'door_close'], 0.5], scream: () => [['scream1', 'scream2'], 0.55],
+  spray: () => [['spray'], 0.4], shutter: () => [['shutter'], 0.5], static: () => [['static'], 0.35], whisper: () => [['whisper1', 'whisper2'], 0.6],
+  switch_: () => [['switch'], 0.45], power: () => [['fuse'], 0.5], hunt: () => [['hunt'], 0.85], crash: () => [['crash1', 'crash2'], 0.55],
+  scrape: () => [['scrape1', 'scrape2'], 0.5], sniff: () => [['sniff1', 'sniff2'], 0.55], alarm: () => [['tin1', 'rattle'], 0.45]
+};
+for (const k in SFX_REC) sfx[k] = (...a) => { const [n, g] = SFX_REC[k](...a); if (!sPlay(n, g)) SFX_SYN[k](...a); };
 function vib(p) { if (!SET.vib) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
 let hbT = 0, stT = 0, myStepT = 0;
 function stepSound(dt, me) { myStepT -= dt * me.spd; if (myStepT <= 0) { myStepT = 1.2; if (!me.cr && !me.dead) playStep(surfaceAt(me.scene, me.x, me.y), me.run ? 0.11 : 0.05, 0, false); } }
@@ -761,6 +793,7 @@ function playStep(surf, vol, pan, muff, pitch) {
   const pn = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain(); if (pn.pan) pn.pan.value = clamp(pan || 0, -1, 1);
   const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = muff ? 650 : 14000; lp.connect(pn); pn.connect(sfxBus);
   footAlt ^= 1; const r = (pitch || 1) * (0.92 + Math.random() * 0.16) * (footAlt ? 1 : 0.94), O = lp;
+  if (sPlay([1, 2, 3, 4].map(i => 'step_' + surf + i), vol * 4, O, r)) return; // gerçek adım kaydı
   switch (surf) {
     case 'w': osc('sine', 115 * r, 58 * r, vol * 0.9, 0.003, 0.09, O); noise(vol * 0.45, 0.003, 0.06, 'lowpass', 750 * r, O); if (Math.random() < 0.08) osc('sawtooth', 190 * r, 125 * r, vol * 0.12, 0.03, 0.26, O); break;
     case 't': noise(vol * 0.55, 0.001, 0.03, 'bandpass', 2600 * r, O); osc('triangle', 950 * r, 620 * r, vol * 0.12, 0.001, 0.03, O); osc('sine', 95 * r, 55 * r, vol * 0.3, 0.002, 0.06, O); break;
@@ -791,15 +824,21 @@ let AMB = null;
 function loopNoise(fType, f, q) { const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const fl = AC.createBiquadFilter(); fl.type = fType; fl.frequency.value = f; if (q) fl.Q.value = q; s.connect(fl); s.start(0, Math.random()); return fl; }
 function ambInit() {
   const G0 = () => { const g = AC.createGain(); g.gain.value = 0; g.connect(ambBus); return g; };
-  AMB = { wind: G0(), room: G0(), fridge: G0(), boiler: G0(), rain: G0(), t: { cri: 1, owl: 20, dog: 35, car: 50, creak: 8, drip: 2, tick: 1 } };
-  const wf = loopNoise('bandpass', 420, 0.6); AMB.windLp = AC.createBiquadFilter(); AMB.windLp.type = 'lowpass'; AMB.windLp.frequency.value = 2000; wf.connect(AMB.windLp); AMB.windLp.connect(AMB.wind);
+  AMB = { wind: G0(), room: G0(), fridge: G0(), boiler: G0(), rain: G0(), cri: G0(), t: { cri: 1, owl: 20, dog: 35, car: 50, creak: 8, drip: 2, tick: 1 } };
+  const S0 = dest => { const g = AC.createGain(); g.connect(dest); return g; }; // sentez katmanı (kayıt gelince susar)
+  const wf = loopNoise('bandpass', 420, 0.6); AMB.windLp = AC.createBiquadFilter(); AMB.windLp.type = 'lowpass'; AMB.windLp.frequency.value = 2000; const wS = S0(AMB.windLp); wf.connect(wS); AMB.windLp.connect(AMB.wind);
+  SND_LOOP.wind = buf => recLoop(buf, AMB.windLp, 2.5, wS);
   const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 160; lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
   loopNoise('lowpass', 140).connect(AMB.room);
   AMB.rainLp = AC.createBiquadFilter(); AMB.rainLp.type = 'lowpass'; AMB.rainLp.frequency.value = 7000; AMB.rainLp.connect(AMB.rain); // yağmur: tıslama + tok gövde
-  loopNoise('highpass', 1100).connect(AMB.rainLp); { const b = loopNoise('lowpass', 420), bg = AC.createGain(); bg.gain.value = 0.6; b.connect(bg); bg.connect(AMB.rainLp); }
-  const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 320; fl.connect(AMB.fridge);
+  const rS = S0(AMB.rainLp); SND_LOOP.rain = buf => recLoop(buf, AMB.rainLp, 2.5, rS);
+  loopNoise('highpass', 1100).connect(rS); { const b = loopNoise('lowpass', 420), bg = AC.createGain(); bg.gain.value = 0.6; b.connect(bg); bg.connect(rS); }
+  const fS = S0(AMB.fridge); SND_LOOP.fridge = buf => recLoop(buf, AMB.fridge, 2.0, fS);
+  const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 320; fl.connect(fS);
   for (const [f, v] of [[60, 0.5], [120, 0.35], [180, 0.12]]) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(fl); o.start(); }
-  loopNoise('lowpass', 90).connect(AMB.boiler); { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 46; g.gain.value = 0.6; o.connect(g); g.connect(AMB.boiler); o.start(); }
+  const bS = S0(AMB.boiler); SND_LOOP.boiler = buf => recLoop(buf, AMB.boiler, 1.5, bS);
+  loopNoise('lowpass', 90).connect(bS); { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 46; g.gain.value = 0.6; o.connect(g); g.connect(bS); o.start(); }
+  SND_LOOP.cricket = buf => { recLoop(buf, AMB.cri, 2.0); AMB.criRec = true; };
 }
 const rpan = () => Math.random() * 1.6 - 0.8;
 function ambOut(pan, lpF) { const pn = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain(); if (pn.pan) pn.pan.value = pan; pn.connect(ambBus); if (!lpF) return pn; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = lpF; lp.connect(pn); return lp; }
@@ -814,9 +853,15 @@ const amb = {
   drip: v => { const O = ambOut(rpan() * 0.5); const f = 1100 + Math.random() * 500; osc('sine', f, f * 0.5, v, 0.002, 0.06, O); },
   tick: (v, hi) => { const O = ambOut(0.3); osc('square', hi ? 2300 : 1900, hi ? 2200 : 1800, v, 0.001, 0.015, O); }
 };
+const AMB_SYN = { ...amb }, AMB_REC = { // [kayıtlar, kazanç çarpanı, panorama, alçak geçiren]
+  owl: (v, lp) => [['owl1', 'owl_b1'], v * 7, rpan(), lp], dog: (v, lp) => [['dog1', 'dog2'], v * 6, rpan(), lp], car: (v, lp) => [['car'], v * 6, rpan() * 0.6, lp],
+  creak: v => [['fcreak1', 'fcreak2', 'fcreak3'], v * 7, rpan(), 0], drip: v => [['drip1', 'drip2', 'drip3'], v * 5, rpan() * 0.5, 0], tick: (v, hi) => [['tick'], v * 8, 0.3, 0, hi ? 1.08 : 1]
+};
+for (const k in AMB_REC) amb[k] = (...a) => { if (!AC) return; const [n, g, pn, lp, rt] = AMB_REC[k](...a); if (!sPlay(n, g, ambOut(pn, lp), rt)) AMB_SYN[k](...a); };
 function thunder() { // şimşekten sonra gök gürültüsü
   if (!AC || !G || wxNow() !== 'firtina') return; const me = G.players[myId]; if (!me) return;
   const s = SC[me.scene], indoor = me.scene !== 'house' || isIndoor(s, me.x, me.y), v = indoor ? 0.24 : 0.4, O = ambOut(rpan(), indoor ? 320 : 900);
+  if (sPlay(['thunder1', 'thunder2'], v * 2.2, ambOut(rpan(), indoor ? 700 : 0))) return;
   noise(v, 0.04, 2.4, 'lowpass', 170, O); osc('sine', 62, 34, v * 0.5, 0.05, 1.9, O); setTimeout(() => noise(v * 0.6, 0.1, 1.6, 'lowpass', 120, O), 320);
 }
 function ambTick(dt, me) {
@@ -838,7 +883,8 @@ function ambTick(dt, me) {
   const T = AMB.t; for (const k in T) T[k] -= dt;
   const muffle = indoor ? 700 : inVan ? 500 : 0, outV = outdoor ? 1 : indoor ? 0.35 : inVan ? 0.3 : 0, calmWx = wx === 'acik' || wx === 'sis'; // yağmur/kar/fırtınada böcekler ve baykuş susar
   // dışarısı: av başlayınca böcekler susar
-  if (T.cri <= 0) { T.cri = 0.25 + Math.random() * 1.1; if (!hunt && calmWx && outV) amb.cricket((outdoor ? 0.02 : 0.006) * (0.5 + Math.random())); }
+  set(AMB.cri, !hunt && calmWx && outV ? (outdoor ? 0.05 : 0.012) : 0);
+  if (T.cri <= 0) { T.cri = 0.25 + Math.random() * 1.1; if (!AMB.criRec && !hunt && calmWx && outV) amb.cricket((outdoor ? 0.02 : 0.006) * (0.5 + Math.random())); }
   if (T.owl <= 0) { T.owl = 25 + Math.random() * 40; if (!hunt && calmWx && outV) amb.owl(0.05 * outV, muffle); }
   if (T.dog <= 0) { T.dog = 40 + Math.random() * 55; if (outV) amb.dog(0.07 * outV, muffle || 1400); }
   if (T.car <= 0) { T.car = 60 + Math.random() * 70; if (!hunt && !storm && outV) amb.car(0.05 * outV, muffle); }

@@ -219,7 +219,7 @@ function render(dt) {
     if (me.dead) { dctx.fillStyle = 'rgba(0,0,0,.5)'; dctx.fillRect(camX - 1, camY - 1, w / S + 2, h / S + 2); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkC, 0, 0);
     ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
-    for (const L of lights) if (L.isMe) flashTint(ctx, L);
+    for (const L of lights) { if (L.isMe) flashTint(ctx, L); lampGlow(ctx, L, now); }
     if (s.indoors) drawLayoutHints(s, vr, me);
     if (s.id === 'house' && G.C) drawWeather(s, now, w, h, S);
   }

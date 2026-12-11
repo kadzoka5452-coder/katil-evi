@@ -6,6 +6,81 @@
 const cv = $('c'), ctx = cv.getContext('2d');
 const darkC = document.createElement('canvas'), dctx = darkC.getContext('2d');
 const ART = {};
+// ---- aranan eşyalar: çekmece / kapak / kapı açılma animasyonu ----
+// k: 0 kapalı → 1 tam açık. Ön yüz o.face (e/w/s) ya da duvara göre tahmin edilir.
+const OPEN_KIND = { nightstand: 'drawer', dresser: 'drawer', desk: 'drawer', cabinet: 'door', counter: 'door', fridge: 'door', washer: 'round', shelf: 'books', crate: 'lid', toybox: 'lid', trash: 'lid' };
+function objFront(s, o) {
+  if (o.face) return o.face;
+  if (o._front) return o._front;
+  const fl = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && 'wtcbgdhGsrp'.includes(s.g[y][x]);
+  const colFree = x => { for (let y = o.y; y < o.y + o.h; y++) if (!fl(x, y)) return false; return true; };
+  const rowFree = y => { for (let x = o.x; x < o.x + o.w; x++) if (!fl(x, y)) return false; return true; };
+  const E = colFree(o.x + o.w), Wf = colFree(o.x - 1), S = rowFree(o.y + o.h), N = rowFree(o.y - 1);
+  let f = 's';
+  if (o.h > o.w && E !== Wf) f = E ? 'e' : 'w';
+  else if (S) f = 's'; else if (E && !Wf) f = 'e'; else if (Wf && !E) f = 'w'; else if (N) f = 'n';
+  return (o._front = f);
+}
+function drawOpen(c, s, o, k, shake) {
+  const kind = OPEN_KIND[o.t]; if (!kind || k <= 0) return;
+  const f = kind === 'lid' ? 's' : objFront(s, o), side = f === 'e' || f === 'w', W = side ? o.h : o.w, D = side ? o.w : o.h; // kapaklar üstte: yönden bağımsız
+  c.save(); c.translate(o.x + o.w / 2 + (shake || 0), o.y + o.h / 2);
+  c.rotate(f === 'e' ? -Math.PI / 2 : f === 'w' ? Math.PI / 2 : f === 'n' ? Math.PI : 0); // yerel çerçeve: ön yüz +y
+  const F = D / 2, P = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  // yerel sağ (+x) ve sol yanda, ön yüz hizasındaki karo dolu mu: kapak duvar tarafındaki menteşeden açılır, kitap dolu yere dökülmez
+  const R = { s: [1, 0], n: [-1, 0], e: [0, -1], w: [0, 1] }[f], Fv = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[f];
+  const blocked = (x, y) => x < 0 || y < 0 || x >= s.w || y >= s.h || !'wtcbgdhGsrp'.includes(s.g[y][x]) || solidAt(s, x, y, 'p');
+  const cx = Math.floor(o.x + o.w / 2 - 0.01), cy = Math.floor(o.y + o.h / 2 - 0.01), half = Math.ceil(W / 2);
+  const rightBlk = blocked(cx + R[0] * half, cy + R[1] * half), leftBlk = blocked(cx - R[0] * half, cy - R[1] * half);
+  const frontBlk = blocked(Math.floor(o.x + o.w / 2 - 0.01) + Fv[0] * Math.ceil(D / 2), Math.floor(o.y + o.h / 2 - 0.01) + Fv[1] * Math.ceil(D / 2));
+  if (kind === 'drawer') { // çekmece öne kayar: yan tahtalar, karanlık iç, ön kapak ve kulp
+    const dw = W >= 1.5 ? Math.min(W - 0.4, 1.7) : Math.min(W - 0.3, o.t === 'nightstand' ? 0.62 : 0.8), ext = 0.34 * k, x0 = -dw / 2; // geniş eşyada geniş çekmece
+    P(x0 + 0.03, F - 0.04, dw, ext + 0.06, 'rgba(0,0,0,.35)');
+    P(x0, F - 0.06, dw, ext + 0.06, '#7a4a28'); P(x0 + 0.04, F - 0.06, dw - 0.08, ext, '#24160c');
+    if (k > 0.5) { P(x0 + 0.1, F - 0.02, 0.16, 0.12, '#e8e0d0'); P(x0 + dw - 0.24, F + 0.02, 0.1, 0.08, '#8a5a8a'); if (dw > 1) P(x0 + dw / 2 - 0.1, F, 0.2, 0.06, '#a8a090'); }
+    P(x0 - 0.02, F + ext - 0.06, dw + 0.04, 0.08, '#94603a'); P(x0 - 0.02, F + ext + 0.01, dw + 0.04, 0.02, '#140b06'); if (dw > 1) { P(x0 + dw * 0.25 - 0.05, F + ext - 0.04, 0.1, 0.04, '#c99a5a'); P(x0 + dw * 0.75 - 0.05, F + ext - 0.04, 0.1, 0.04, '#c99a5a'); } else P(-0.05 + x0 + dw / 2, F + ext - 0.04, 0.1, 0.04, '#c99a5a');
+  } else if (kind === 'door') { // kapak menteşeden döner (en çok ~75°), arkası karanlık
+    const col = o.t === 'fridge' ? '#e8ecf0' : o.white || o.ecza ? '#efe6cc' : '#7a4a28', L = Math.min(W - 0.2, 0.8), hr = rightBlk && !leftBlk, hx = hr ? L / 2 : -L / 2, a = (hr ? -1 : 1) * k * 1.3; // menteşe dolu (duvar) tarafta
+    P(-L / 2, F - 0.18, L, 0.16 * Math.min(1, k * 1.5), '#1a0f08'); if (k > 0.5) P(-L / 2 + 0.12, F - 0.15, 0.16, 0.1, o.t === 'fridge' ? '#c8a050' : '#d8d0c0');
+    c.save(); c.translate(hx, F); c.rotate(a); if (hr) c.scale(-1, 1);
+    P(0.02, 0.02, L, 0.12, 'rgba(0,0,0,.35)'); P(0, -0.02, L, 0.12, '#140b06'); P(0.015, -0.005, L - 0.03, 0.09, col); P(0.015, -0.005, L - 0.03, 0.02, 'rgba(255,255,255,.3)'); P(L - 0.14, 0.02, 0.07, 0.04, '#c99a5a');
+    c.restore();
+  } else if (kind === 'round') { // çamaşır makinesi: yuvarlak kapak yana açılır, içi karanlık
+    c.fillStyle = `rgba(14,18,24,${Math.min(1, k * 1.5)})`; c.beginPath(); c.arc(0, F - 0.42, 0.2, 0, 7); c.fill();
+    const dx = (leftBlk && !rightBlk ? 0.3 : rightBlk && !leftBlk ? -0.3 : 0.3) * k, dy = 0.12 * k; // kapak boş tarafa açılır c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(dx + 0.03, F - 0.3 + dy + 0.04, 0.22, 0.2 - 0.06 * k, 0, 0, 7); c.fill();
+    c.fillStyle = '#c8ccd4'; c.beginPath(); c.ellipse(dx, F - 0.3 + dy, 0.22, 0.2 - 0.06 * k, 0, 0, 7); c.fill();
+    c.fillStyle = '#7aa0c0'; c.beginPath(); c.ellipse(dx, F - 0.3 + dy, 0.14, 0.12 - 0.04 * k, 0, 0, 7); c.fill();
+  } else if (kind === 'books') { // raftan kitaplar dökülür, rafta boşluk kalır
+    const cols = ['#a83a2a', '#3a6a9a', '#c9a23a', '#4a8a4a'];
+    const gw = W >= 1.5 ? W - 0.6 : Math.min(0.5, W - 0.4), nb = W >= 1.5 ? Math.round(W * 2.5) : 3; // geniş rafta geniş boşluk, daha çok kitap
+    P(-gw / 2, F - 0.2, gw, 0.14, 'rgba(10,6,3,.9)');
+    for (let i = 0; i < nb; i++) { const r = frontBlk ? -0.12 : 0.08 + 0.22 * k * (0.8 + (i % 3) * 0.12); c.save(); c.translate(-gw / 2 + 0.1 + (gw - 0.2) * (nb > 1 ? i / (nb - 1) : 0.5), F + r); c.rotate(((i % 3) - 1) * 0.6 * k + 0.2 * k); P(-0.12, -0.07, 0.24, 0.14, '#140b06'); P(-0.11, -0.06, 0.22, 0.12, cols[(i + o.x) % 4]); P(-0.11, -0.06, 0.03, 0.12, 'rgba(255,255,255,.3)'); c.restore(); }
+  } else if (kind === 'lid') { // kapak kayar, içi görünür
+    const tr = o.t === 'trash', iw = tr ? 0.46 : W - 0.24, ih = tr ? 0.42 : D - 0.3; // çöp kutusu: yalnız ağzı kararır
+    P(-iw / 2, -D / 2 + 0.12, iw, ih, `rgba(20,12,6,${0.9 * Math.min(1, k * 1.4)})`);
+    if (tr && k > 0.4) { P(-0.36, -D / 2 + 0.72, 0.14, 0.09, '#d8d0c0'); P(0.26, -D / 2 + 0.82, 0.12, 0.07, '#c8b890'); }
+    const lw = tr ? 0.6 : Math.min(W - 0.16, 0.84); c.save(); c.translate(0.28 * k, -0.12 * k); c.rotate(0.35 * k);
+    P(-lw / 2, -D / 2 + 0.06, lw, 0.16, '#140b06'); P(-lw / 2 + 0.02, -D / 2 + 0.07, lw - 0.04, 0.13, o.t === 'trash' ? '#5a6a6a' : o.t === 'toybox' ? '#c94a6a' : '#a8703f');
+    c.restore();
+  }
+  c.restore();
+}
+// açılma durumu: aranırken (basılı tutarken) yarı açılıp sallanır, arama bitince tam açılır ve vaka boyunca açık kalır
+const openFx = { cid: null, t: {}, k0: {}, hk: {} };
+function drawSearched(c, s, now) {
+  if (openFx.cid !== G.caseId) { openFx.cid = G.caseId; openFx.t = {}; openFx.k0 = {}; openFx.hk = {}; }
+  const hi = hold && hold.a === 'search' && hold.tgt && hold.tgt.kind === 'obj' ? hold.tgt.i : -1;
+  for (const i in openFx.hk) if (+i !== hi) delete openFx.hk[i];
+  for (const i of G.searched) {
+    const o = s.O[i]; if (!o) continue;
+    if (openFx.t[i] === undefined) { openFx.t[i] = now; openFx.k0[i] = openFx.hk[i] || 0; }
+    const e = Math.min(1, (now - openFx.t[i]) / 300), k0 = openFx.k0[i];
+    if (OPEN_KIND[o.t]) drawOpen(c, s, o, k0 + (1 - k0) * (1 - Math.pow(1 - e, 3)), 0);
+    else { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(o.x + 0.2, o.y + o.h - 0.25, Math.min(0.6, o.w - 0.4), 0.12); } // türü tanımsız eşya (toprak, posta kutusu): eski işaret
+  }
+  if (hi >= 0 && !G.searched.has(hi)) { const o = s.O[hi], p = Math.min(1, hold.t / hold.need), k = 0.12 + 0.5 * p; openFx.hk[hi] = k; if (o && OPEN_KIND[o.t]) drawOpen(c, s, o, k, Math.sin(now / 45) * 0.012); }
+}
+
 // ---- hava durumu: yağmur, fırtına (şimşek), kar, sis — yalnız dışarıda, yalnız görüntü ----
 let wxFlash = 0, wxNext = 6, wxLast = 0;
 const wmod = (a, b) => ((a % b) + b) % b;
@@ -103,7 +178,7 @@ function render(dt) {
   drawDynamic(ctx, s, now);
   const C = G.C, inHouse = s.id === 'house' && C;
   // aranan eşyalar (açık çekmece işareti)
-  for (const i of G.searched) { const o = s.O[i]; if (!o || s.id !== 'house') continue; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(o.x + 0.2, o.y + o.h - 0.25, Math.min(0.6, o.w - 0.4), 0.12); }
+  if (s.id === 'house') drawSearched(ctx, s, now);
   // luminol ile görünen kan
   if (inHouse) for (const i of G.bloodSeen) { const b = C.blood[i]; if (!b) continue; ctx.fillStyle = 'rgba(80,255,220,.55)'; ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 0.6, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(160,255,240,.6)'; ctx.fillRect(b.x - b.r * 0.3, b.y - 0.03, b.r * 0.5, 0.05); }
   if (inHouse) { for (const d of C.decor || []) drawDecor(ctx, d); for (const it of G.placed || []) drawPlaced(ctx, it, now); }

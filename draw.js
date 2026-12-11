@@ -240,6 +240,7 @@ function hBooks(x, y, w, h) {
 }
 function hCab(x, y, w, h, kind, face) {
   hSh(x + 2, y + 3, w, h);
+  if (face === 'n') { hBox(x, y, w, h, '#6e4322', '#94603a'); hP(x + 2, y + 6, w - 4, 1, '#4a2a15'); hP(x + w / 2 - 1, y + 3, 3, 2, '#c99a5a'); return; } // alt duvara dayalı, odaya (yukarı) bakan dolap
   if (face === 'e' || face === 'w') { // duvara yandan dayalı dolap: ön yüzü odaya bakar (e: sağa, w: sola), boyuna göre kapaklı
     hBox(x, y, w, h, '#6e4322', '#94603a'); const fx = face === 'e' ? x + w - 7 : x + 6, hx = face === 'e' ? x + w - 5 : x + 3; hP(fx, y + 2, 1, h - 4, '#4a2a15');
     const n = Math.max(1, Math.round(h / 28)), dh = h / n;
@@ -297,7 +298,7 @@ function drawHouseArt(m, o, x, y, w, h, s) {
     case 'sink': if (o.kitchen) { hBox(x, y + 2, w, h - 4, '#4a4f5a', '#6a707c'); hP(x + 6, y + 8, w - 12, h - 18, OLC); hP(x + 7, y + 9, w - 14, h - 20, '#8a95a6'); hP(x + w / 2 - 1, y + 4, 3, 7, '#c8ccd4'); }
       else { hSh(x + 5, y + 5, 26, 24); hBox(x + 3, y + 3, 26, 24, '#efefef', '#ffffff'); hP(x + 7, y + 9, 18, 13, '#8ab0c8'); hP(x + 8, y + 10, 6, 3, '#c8e0ee'); hP(x + 15, y + 4, 3, 6, '#a8acb4'); } break;
     case 'shower': case 'tub': { hSh(x + 3, y + 4, w - 2, h - 2); hBox(x + 1, y + 1, w - 2, h - 4, '#f2f2f4', '#ffffff'); hP(x + 6, y + 8, w - 12, h - 18, '#5a88b8'); hP(x + 7, y + 9, w - 14, h - 20, '#8cbce0'); hP(x + 8, y + 11, 3, h - 26, '#c8e6f8'); hP(x + w / 2 - 3, y + 3, 6, 4, '#a8acb4'); break; }
-    case 'cabinet': hCab(x + 2, y + 2, w - 4, h - 4, o.ecza ? 'ecza' : o.white ? 'white' : ''); break;
+    case 'cabinet': hCab(x + 2, y + 2, w - 4, h - 4, o.ecza ? 'ecza' : o.white ? 'white' : '', o.face); break;
     case 'cab': hCab(x + 2, y + 2, w - 4, h - 4, o.kind || '', o.face); break;
     case 'ecza': hCab(x + 4, y + 6, w - 8, h - 10, 'ecza'); break;
     case 'counter': { hSh(x, y + 4, w, h - 2); hP(x, y, w, h - 2, OLC); hP(x, y + 2, w, h - 6, '#5a6070'); hP(x, y + 2, w, 1, '#7a8090'); hP(x, y + h - 8, w, 4, '#3e2a1a'); const r = hash(o.x, o.y); if (r < 0.33) { hP(x + 6, y + 6, 12, 10, '#a8703f'); hP(x + 6, y + 6, 12, 1, '#c99a5a'); } else if (r < 0.66) { hP(x + 10, y + 6, 8, 9, OLC); hP(x + 11, y + 7, 6, 7, '#c8ccd4'); } else { hP(x + 8, y + 6, 5, 7, '#e8dcc0'); hP(x + 16, y + 7, 5, 6, '#d24a24'); } break; }

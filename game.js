@@ -14,6 +14,10 @@ const DEFAULT_LOOKS = [
 const HS = () => SC.house;
 const sus = () => G && G.C ? SUSPECTS[G.C.type] : null;
 const hasEv = k => !!(G && G.C && SUSPECTS[G.C.type].ev.includes(k));
+// hava durumu (yalnızca görüntü ve ses, oynanışı etkilemez): vaka başında oda sahibi seçer, herkese gönderilir
+const WX = { acik: { n: 'Açık', i: '' }, yagmur: { n: 'Yağmur', i: '🌧' }, firtina: { n: 'Fırtına', i: '⛈' }, kar: { n: 'Kar', i: '❄' }, sis: { n: 'Sis', i: '🌫' } };
+function pickWx() { const r = Math.random(); return r < 0.35 ? 'acik' : r < 0.6 ? 'yagmur' : r < 0.8 ? 'sis' : r < 0.9 ? 'kar' : 'firtina'; }
+const wxNow = () => (G && G.C && WX[G.C.wx] ? G.C.wx : 'acik');
 const isGhost = () => sus() && sus().cls === 'g';
 
 function hostEvent(e) { G.evq.push(e); handleEvent(e); }
@@ -417,7 +421,7 @@ function hostAct(pid, a, d) {
     case 'setdiff': if (pid === 0 && G.phase === 'lobby' && DIFFS[d.v]) G.diff = d.v; break;
     case 'start': {
       if (pid !== 0 || G.phase !== 'lobby') return;
-      G.C = genCase(G.mapId, G.diff); G.C.cls = SUSPECTS[G.C.type].cls; G.caseId = Math.random().toString(36).slice(2, 8);
+      G.C = genCase(G.mapId, G.diff); G.C.cls = SUSPECTS[G.C.type].cls; G.C.wx = pickWx(); G.caseId = Math.random().toString(36).slice(2, 8);
       Object.assign(G, { unlocked: {}, keyJust: false, phase: 'travel', travelT: 7, caseT: 0, hunt: false, huntT: 0, doors: {}, power: false, lights: {}, searched: new Set(), evidence: new Set(), report: { persons: {}, guess: null }, photos: new Set(), fps: [], bloodSeen: new Set(), result: null, flick: false, flickT: 0, placed: [], placeSeq: 0, hidUsed: false, trapHit: false, mateRescued: false, ritualUsed: false });
       if (G.C.type === 'kuklaci') { const s2 = HS(); for (let i = 0; i < 3; i++) { const r = s2.ROOMS[pick(s2.ROOMS.map((q, i) => i).filter(i => !s2.ROOMS[i].lock && !s2.ROOMS[i].base && !s2.ROOMS[i].hall))], F = kFloors().filter(f => f.x >= r.x0 && f.x <= r.x1 && f.y >= r.y0 && f.y <= r.y1); if (F.length) { const f = pick(F); G.placed.push({ id: ++G.placeSeq, k: 'ktel', x: f.x + 0.5, y: f.y + 0.5 }); } } }
       G.C.persons.forEach(ps => G.report.persons[ps.id] = '?');

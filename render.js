@@ -6,6 +6,57 @@
 const cv = $('c'), ctx = cv.getContext('2d');
 const darkC = document.createElement('canvas'), dctx = darkC.getContext('2d');
 const ART = {};
+// ---- hava durumu: yağmur, fırtına (şimşek), kar, sis — yalnız dışarıda, yalnız görüntü ----
+let wxFlash = 0, wxNext = 6, wxLast = 0;
+const wmod = (a, b) => ((a % b) + b) % b;
+const wh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }; // eşit dağılımlı sözde rastgele (hava parçacıkları)
+function snowArt(s) { // karla örtülü zemin (dışarısı), bir kez hazırlanır
+  if (ART['snow' + s.id]) return ART['snow' + s.id];
+  const c = document.createElement('canvas'); c.width = s.w * R; c.height = s.h * R; const m = c.getContext('2d');
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    if (isIndoor(s, x + 0.5, y + 0.5)) continue; const ch = s.g[y][x], px = x * R, py = y * R;
+    if ('gdhG'.includes(ch)) { m.fillStyle = 'rgba(226,233,243,.62)'; m.fillRect(px, py, R, R); for (let k = 0; k < 6; k++) { m.fillStyle = k & 1 ? 'rgba(255,255,255,.55)' : 'rgba(190,200,220,.35)'; m.fillRect(px + ((hash(x * 7 + k, y) * 29) | 0), py + ((hash(x, y * 7 + k) * 29) | 0), 3, 2); } }
+    else if ('sprF'.includes(ch)) { m.fillStyle = 'rgba(226,233,243,.32)'; m.fillRect(px, py, R, R); }
+  }
+  return (ART['snow' + s.id] = c);
+}
+function wxTick() {
+  const nw = performance.now(), dt = wxLast ? Math.min(0.5, (nw - wxLast) / 1000) : 0; wxLast = nw; // gerçek zaman: düşük kare hızında da şimşek çabuk söner
+  if (wxFlash > 0) wxFlash = Math.max(0, wxFlash - dt * 2.6);
+  if (wxNow() !== 'firtina' || !G || G.phase === 'lobby') return;
+  wxNext -= dt; if (wxNext > 0) return;
+  wxNext = 9 + Math.random() * 16; wxFlash = 1;
+  setTimeout(() => { wxFlash = Math.max(wxFlash, 0.7); }, 140); // çift çakma
+  if (typeof thunder === 'function') setTimeout(thunder, 600 + Math.random() * 2400);
+}
+function drawWeather(s, now, w, h, S) {
+  const k = wxNow(); if (k === 'acik' || !s.indoors) return;
+  const q = [0.45, 0.7, 1][SET.gfx] ?? 1, t = now / 1000, vw = w / S + 2, vh = h / S + 2, x0 = camX - 1, y0 = camY - 1, area = vw * vh;
+  ctx.save(); ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
+  ctx.beginPath(); ctx.rect(x0, y0, vw, vh); for (const I of s.indoors) ctx.rect(I.x0 + 1, I.y0 + 1, I.x1 - I.x0 - 1, I.y1 - I.y0 - 1); ctx.clip('evenodd'); // ev içi kuru
+  if (k === 'yagmur' || k === 'firtina') {
+    const st = k === 'firtina', n = (area * (st ? 2.2 : 1.4) * q) | 0, sl = st ? 0.38 : 0.18, sp = st ? 16 : 11, L = st ? 0.6 : 0.45;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) { const y = y0 + wmod(wh(i, 23) * vh + t * sp - camY, vh), x = x0 + wmod(wh(i, 11) * vw - camX - (y - y0) * sl, vw); ctx.moveTo(x, y); ctx.lineTo(x - L * sl, y + L); }
+    ctx.strokeStyle = 'rgba(175,195,232,.38)'; ctx.lineWidth = 0.035; ctx.stroke();
+    ctx.fillStyle = 'rgba(195,212,240,.4)'; // yerde sıçramalar
+    for (let i = 0; i < n / 5; i++) { const f = wh(i, 5) + t * 2.2, cy = Math.floor(f), ph = f - cy, x = x0 + wmod(wh(i, cy) * vw - camX, vw), y = y0 + wmod(wh(cy, i) * vh - camY, vh), r = 0.06 + ph * 0.16; ctx.globalAlpha = 1 - ph; ctx.fillRect(x - r, y - 0.02, r * 2, 0.04); }
+    ctx.globalAlpha = 1;
+    for (const o of s.O) { if (o.t !== 'window' || o.x < x0 - 1 || o.y < y0 - 1 || o.x > x0 + vw || o.y > y0 + vh) continue; // camlarda süzülen damlalar
+      for (let j = 0; j < 3; j++) { const ph = wmod(wh(o.x * 3 + j, o.y) + t * 0.5, 1); ctx.fillStyle = 'rgba(205,228,255,.6)'; ctx.fillRect(o.x + 0.25 + j * 0.22, o.y + 0.32 + ph * 0.36, 0.04, 0.1); } }
+  } else if (k === 'kar') {
+    const n = (area * 1.1 * q) | 0; ctx.fillStyle = 'rgba(246,249,255,.85)';
+    for (let i = 0; i < n; i++) { const y = y0 + wmod(wh(i, 23) * vh + t * (0.9 + wh(i, 4) * 0.8) - camY, vh), x = x0 + wmod(wh(i, 11) * vw - camX + Math.sin(t * 1.3 + i) * 0.35, vw), z = wh(i, 9) < 0.3 ? 0.1 : 0.065; ctx.fillRect(x, y, z, z); }
+  } else if (k === 'sis') {
+    const Y = s.yard || { x0: 0, y0: 0, x1: s.w, y1: s.h }, sw = Y.x1 - Y.x0 + 12, sh = Y.y1 - Y.y0 + 10, n = (26 * (0.6 + 0.4 * q)) | 0;
+    for (let i = 0; i < n; i++) { const r = 2.6 + wh(i, 2) * 3.4, x = Y.x0 - 6 + wmod(wh(i, 3) * sw + t * (0.18 + wh(i, 6) * 0.2), sw), y = Y.y0 - 4 + wh(i, 7) * sh + Math.sin(t * 0.2 + i) * 0.6;
+      if (x + r < x0 || x - r > x0 + vw || y + r < y0 || y - r > y0 + vh) continue;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(150,160,178,.3)'); g.addColorStop(1, 'rgba(150,160,178,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+    ctx.fillStyle = 'rgba(140,150,168,.15)'; ctx.fillRect(x0, y0, vw, vh);
+  }
+  ctx.restore();
+  if (wxFlash > 0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(190,205,255,${0.16 * wxFlash})`; ctx.fillRect(0, 0, w, h); ctx.restore(); }
+}
 let dpr = 1, ppt = 50, camX = 0, camY = 0, flashT = 0, sprayFx = [];
 function resize() {
   dpr = Math.min([1, 1.5, 2][SET.gfx] ?? 2, devicePixelRatio || 1);
@@ -31,6 +82,7 @@ function render(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
   if (!G || !running) return;
   const me = G.players[myId]; if (!me) return;
+  wxTick();
   const s = SC[me.scene], S = ppt * dpr;
   // yumuşatılmış konumlar
   const rpm = {};
@@ -46,6 +98,7 @@ function render(dt) {
   if (shakeT > 0) { shakeT -= dt; camX += (Math.random() - 0.5) * 0.08; camY += (Math.random() - 0.5) * 0.08; }
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(S / R, 0, 0, S / R, -camX * S, -camY * S); ctx.drawImage(sceneArt(s), 0, 0);
+  if (s.id === 'house' && wxNow() === 'kar') ctx.drawImage(snowArt(s), 0, 0);
   ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
   drawDynamic(ctx, s, now);
   const C = G.C, inHouse = s.id === 'house' && C;
@@ -69,6 +122,11 @@ function render(dt) {
       dctx.fillStyle = 'rgba(0,0,0,.28)'; dctx.beginPath(); dctx.rect(-2, -2, s.w + 4, s.h + 4);
       for (const I of s.indoors) dctx.rect(I.x0 + 1, I.y0 + 1, I.x1 - I.x0 - 1, I.y1 - I.y0 - 1);
       dctx.fill('evenodd');
+      if (wxFlash > 0) { // şimşek: dışarısı bir anlığına aydınlanır, pencerelerden içeri de vurur
+        dctx.fillStyle = `rgba(0,0,0,${0.72 * wxFlash})`; dctx.beginPath(); dctx.rect(-2, -2, s.w + 4, s.h + 4);
+        for (const I of s.indoors) dctx.rect(I.x0 + 1, I.y0 + 1, I.x1 - I.x0 - 1, I.y1 - I.y0 - 1); dctx.fill('evenodd');
+        dctx.fillStyle = `rgba(0,0,0,${0.22 * wxFlash})`; for (const I of s.indoors) dctx.fillRect(I.x0 + 1, I.y0 + 1, I.x1 - I.x0 - 1, I.y1 - I.y0 - 1);
+      }
     }
     if (!me.dead) { // oyuncunun hemen çevresi hafif seçilir (duvar/kapı okunabilirliği)
       const gr = dctx.createRadialGradient(vr.x, vr.y, 0, vr.x, vr.y, 3.2); gr.addColorStop(0, 'rgba(0,0,0,.32)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -91,6 +149,7 @@ function render(dt) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkC, 0, 0);
     ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
     if (s.indoors) drawLayoutHints(s, vr, me);
+    if (s.id === 'house' && G.C) drawWeather(s, now, w, h, S);
   }
   // UV fener: mor ışık ve ayak izleri
   const held = heldItem();

@@ -437,7 +437,7 @@ function settingsHTML(inGame) {
     ${tg('autofs', 'Oyuna girince tam ekran', 'Sadece dokunmatik cihazlarda')}`)}
     ${pane('ses', `${rng('vol', 'vol', 0, 1, 0.05, 'Ana ses')}
     ${rng('sfxv', 'sfxv', 0, 1, 0.05, 'Efektler', 'Adımlar, kapılar, çığlıklar')}
-    ${rng('ambv', 'ambv', 0, 1, 0.05, 'Ortam', 'Uğultu ve karavan motoru')}`)}
+    ${rng('ambv', 'ambv', 0, 1, 0.05, 'Ortam', 'Rüzgâr, böcekler, ev sesleri, karavan motoru')}`)}
     ${pane('soh', `${tg('mic', 'Mikrofon', inGame && role !== 'solo' ? 'Yakınındakiler seni duyar' : 'Online odada açılır', inGame && role === 'solo')}
     ${tg('ptt', 'Bas-konuş', 'Mikrofon düğmesini ya da V tuşunu basılı tut')}
     ${rng('vvol', 'vvol', 0, 1.5, 0.05, 'Arkadaşların sesi', 'Duvar arkası boğuk; telsizle uzaktan net')}`)}
@@ -716,11 +716,12 @@ function audioInit() {
     engineG = AC.createGain(); engineG.gain.value = 0; engineG.connect(ambBus);
     const es = AC.createBufferSource(); es.buffer = noiseBuf; es.loop = true; const ef = AC.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 120; es.connect(ef); ef.connect(engineG); es.start();
     const eo = AC.createOscillator(); eo.type = 'triangle'; eo.frequency.value = 38; const eg = AC.createGain(); eg.gain.value = 0.3; eo.connect(eg); eg.connect(engineG); eo.start();
+    ambInit();
   } catch (e) { AC = null; }
 }
-function env(node, vol, a, d) { const g = AC.createGain(), t = AC.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); node.connect(g); g.connect(sfxBus); return t + a + d + 0.05; }
-function osc(type, f0, f1, vol, a, d) { if (!AC) return; const o = AC.createOscillator(); o.type = type; const t = AC.currentTime; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + a + d); const end = env(o, vol, a, d); o.start(t); o.stop(end); }
-function noise(vol, a, d, fType, fFreq) { if (!AC) return; const s = AC.createBufferSource(); s.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = fType; f.frequency.value = fFreq; s.connect(f); const end = env(f, vol, a, d); s.start(); s.stop(end); }
+function env(node, vol, a, d, dest) { const g = AC.createGain(), t = AC.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); node.connect(g); g.connect(dest || sfxBus); return t + a + d + 0.05; }
+function osc(type, f0, f1, vol, a, d, dest) { if (!AC) return; const o = AC.createOscillator(); o.type = type; const t = AC.currentTime; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + a + d); const end = env(o, vol, a, d, dest); o.start(t); o.stop(end); }
+function noise(vol, a, d, fType, fFreq, dest) { if (!AC) return; const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = AC.createBiquadFilter(); f.type = fType; f.frequency.value = fFreq; s.connect(f); const end = env(f, vol, a, d, dest); s.start(0, Math.random() * 0.8); s.stop(end); }
 const sfx = {
   thump: v => osc('sine', 70, 38, v, 0.01, 0.14), heart: v => { sfx.thump(v); setTimeout(() => sfx.thump(v * 0.7), 170); },
   step: v => noise(v, 0.005, 0.08, 'lowpass', 380), chime: () => { osc('triangle', 880, 880, 0.25, 0.01, 0.2); setTimeout(() => osc('triangle', 1320, 1320, 0.22, 0.01, 0.35), 110); },
@@ -740,7 +741,110 @@ const sfx = {
 };
 function vib(p) { if (!SET.vib) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
 let hbT = 0, stT = 0, myStepT = 0;
-function stepSound(dt, me) { myStepT -= dt * me.spd; if (myStepT <= 0) { myStepT = 1.2; if (!me.cr && !me.dead) sfx.step(me.run ? 0.16 : 0.07); } }
+function stepSound(dt, me) { myStepT -= dt * me.spd; if (myStepT <= 0) { myStepT = 1.2; if (!me.cr && !me.dead) playStep(surfaceAt(me.scene, me.x, me.y), me.run ? 0.11 : 0.05, 0, false); } }
+/* ---------------- ADIM VE ÇEVRE SESLERİ (dosyasız, kodla üretilir) ---------------- */
+// zemin türü: w ahşap · t fayans · c halı · b taş/beton · g çimen/toprak · s kaldırım/asfalt · van karavan
+function surfaceAt(sc, x, y) {
+  const s = SC[sc]; if (!s) return 'w';
+  if (s.van) return 'van';
+  const tx = Math.floor(x), ty = Math.floor(y), i = ty * s.w + tx;
+  if (s.objAt && s.objAt[i]) for (const k of s.objAt[i]) { const t = s.O[k].t; if (t === 'rug' || t === 'bathmat') return 'c'; }
+  const c = s.g[ty] && s.g[ty][tx];
+  return { w: 'w', t: 't', c: 'c', b: 'b', g: 'g', d: 'g', h: 'g', G: 'g', s: 's', r: 's', p: 's' }[c] || 'w';
+}
+let footAlt = 0;
+// tek adım: konum (pan -1..1) ve duvar arkası boğukluğu (muff) ile
+function playStep(surf, vol, pan, muff, pitch) {
+  if (!AC || vol <= 0.002) return;
+  const pn = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain(); if (pn.pan) pn.pan.value = clamp(pan || 0, -1, 1);
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = muff ? 650 : 14000; lp.connect(pn); pn.connect(sfxBus);
+  footAlt ^= 1; const r = (pitch || 1) * (0.92 + Math.random() * 0.16) * (footAlt ? 1 : 0.94), O = lp;
+  switch (surf) {
+    case 'w': osc('sine', 115 * r, 58 * r, vol * 0.9, 0.003, 0.09, O); noise(vol * 0.45, 0.003, 0.06, 'lowpass', 750 * r, O); if (Math.random() < 0.08) osc('sawtooth', 190 * r, 125 * r, vol * 0.12, 0.03, 0.26, O); break;
+    case 't': noise(vol * 0.55, 0.001, 0.03, 'bandpass', 2600 * r, O); osc('triangle', 950 * r, 620 * r, vol * 0.12, 0.001, 0.03, O); osc('sine', 95 * r, 55 * r, vol * 0.3, 0.002, 0.06, O); break;
+    case 'c': noise(vol * 1.1, 0.006, 0.1, 'lowpass', 420 * r, O); osc('sine', 80 * r, 50 * r, vol * 0.15, 0.004, 0.07, O); break;
+    case 'b': noise(vol * 0.5, 0.002, 0.07, 'bandpass', 1250 * r, O); noise(vol * 0.18, 0.004, 0.06, 'highpass', 3200, O); osc('sine', 100 * r, 55 * r, vol * 0.4, 0.002, 0.07, O); break;
+    case 'g': noise(vol * 0.4, 0.012, 0.14, 'highpass', 1900 * r, O); noise(vol * 0.22, 0.01, 0.1, 'bandpass', 850 * r, O); break;
+    case 's': noise(vol * 0.48, 0.002, 0.05, 'bandpass', 1700 * r, O); osc('sine', 105 * r, 60 * r, vol * 0.4, 0.002, 0.06, O); break;
+    case 'van': osc('square', 145 * r, 92 * r, vol * 0.25, 0.002, 0.06, O); noise(vol * 0.6, 0.003, 0.06, 'lowpass', 520 * r, O); osc('sine', 430 * r, 410 * r, vol * 0.05, 0.002, 0.16, O); break;
+  }
+}
+// arkadaşların adımları: uzaklığa göre kısık, yönlü, duvar arkasında boğuk
+const mateLast = {};
+function mateSteps(dt, me) {
+  for (const k in G.players) {
+    const p = G.players[k]; if (!p || p === me) continue;
+    const L = mateLast[k] || (mateLast[k] = { x: p.x, y: p.y, sc: p.scene, acc: 0, tm: 0 });
+    L.tm += dt; if (L.tm < 0.25) continue; // ağ konumu kesik kesik gelir: 0,25 sn'lik pencerede ölç
+    const mv = L.sc === p.scene ? Math.hypot(p.x - L.x, p.y - L.y) : 0, sp = mv / L.tm; L.x = p.x; L.y = p.y; L.sc = p.scene; L.tm = 0;
+    if (sp < 0.5 || sp > 9 || p.cr || p.dead || p.gone || p.hid >= 0 || p.scene !== me.scene) { L.acc = 0; continue; }
+    L.acc += mv; if (L.acc < 1.2) continue; L.acc -= 1.2;
+    const d = dist(p, me); if (d > 13) continue;
+    const muff = p.scene === 'house' && !los(SC.house, me.x, me.y, p.x, p.y);
+    playStep(surfaceAt(p.scene, p.x, p.y), (sp > 3 ? 0.1 : 0.045) * (1 - d / 13) * (muff ? 0.7 : 1), clamp((p.x - me.x) / 8, -1, 1), muff);
+  }
+}
+// sürekli ortam katmanları
+let AMB = null;
+function loopNoise(fType, f, q) { const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const fl = AC.createBiquadFilter(); fl.type = fType; fl.frequency.value = f; if (q) fl.Q.value = q; s.connect(fl); s.start(0, Math.random()); return fl; }
+function ambInit() {
+  const G0 = () => { const g = AC.createGain(); g.gain.value = 0; g.connect(ambBus); return g; };
+  AMB = { wind: G0(), room: G0(), fridge: G0(), boiler: G0(), rain: G0(), t: { cri: 1, owl: 20, dog: 35, car: 50, creak: 8, drip: 2, tick: 1 } };
+  const wf = loopNoise('bandpass', 420, 0.6); AMB.windLp = AC.createBiquadFilter(); AMB.windLp.type = 'lowpass'; AMB.windLp.frequency.value = 2000; wf.connect(AMB.windLp); AMB.windLp.connect(AMB.wind);
+  const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 160; lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
+  loopNoise('lowpass', 140).connect(AMB.room);
+  AMB.rainLp = AC.createBiquadFilter(); AMB.rainLp.type = 'lowpass'; AMB.rainLp.frequency.value = 7000; AMB.rainLp.connect(AMB.rain); // yağmur: tıslama + tok gövde
+  loopNoise('highpass', 1100).connect(AMB.rainLp); { const b = loopNoise('lowpass', 420), bg = AC.createGain(); bg.gain.value = 0.6; b.connect(bg); bg.connect(AMB.rainLp); }
+  const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 320; fl.connect(AMB.fridge);
+  for (const [f, v] of [[60, 0.5], [120, 0.35], [180, 0.12]]) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(fl); o.start(); }
+  loopNoise('lowpass', 90).connect(AMB.boiler); { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 46; g.gain.value = 0.6; o.connect(g); g.connect(AMB.boiler); o.start(); }
+}
+const rpan = () => Math.random() * 1.6 - 0.8;
+function ambOut(pan, lpF) { const pn = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain(); if (pn.pan) pn.pan.value = pan; pn.connect(ambBus); if (!lpF) return pn; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = lpF; lp.connect(pn); return lp; }
+const amb = {
+  cricket: v => { const O = ambOut(rpan()); const f = 4000 + Math.random() * 600; for (let i = 0; i < 3; i++) setTimeout(() => osc('sine', f, f * 0.98, v, 0.004, 0.035, O), i * 55); },
+  owl: (v, lp) => { const O = ambOut(rpan(), lp); osc('sine', 390, 350, v, 0.06, 0.35, O); setTimeout(() => osc('sine', 380, 330, v * 0.8, 0.08, 0.55, O), 520); },
+  dog: (v, lp) => { const O = ambOut(rpan(), lp || 1400); const bark = () => { noise(v, 0.005, 0.1, 'bandpass', 700, O); osc('sawtooth', 420, 260, v * 0.25, 0.005, 0.1, O); }; bark(); setTimeout(bark, 260); if (Math.random() < 0.5) setTimeout(bark, 620); },
+  car: (v, lp) => { if (!AC) return; const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; const g = AC.createGain(), t = AC.currentTime, pn = AC.createStereoPanner ? AC.createStereoPanner() : null;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 2); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.5); s.connect(f); f.connect(g);
+    if (pn) { pn.pan.setValueAtTime(-0.9, t); pn.pan.linearRampToValueAtTime(0.9, t + 4.5); g.connect(pn); pn.connect(lp ? ambOut(0, lp) : ambBus); } else g.connect(ambBus); s.start(); s.stop(t + 4.6); },
+  creak: v => { const O = ambOut(rpan(), 1200); const f = 110 + Math.random() * 110; osc('sawtooth', f, f * 0.7, v, 0.08, 0.4 + Math.random() * 0.4, O); },
+  drip: v => { const O = ambOut(rpan() * 0.5); const f = 1100 + Math.random() * 500; osc('sine', f, f * 0.5, v, 0.002, 0.06, O); },
+  tick: (v, hi) => { const O = ambOut(0.3); osc('square', hi ? 2300 : 1900, hi ? 2200 : 1800, v, 0.001, 0.015, O); }
+};
+function thunder() { // şimşekten sonra gök gürültüsü
+  if (!AC || !G || wxNow() !== 'firtina') return; const me = G.players[myId]; if (!me) return;
+  const s = SC[me.scene], indoor = me.scene !== 'house' || isIndoor(s, me.x, me.y), v = indoor ? 0.24 : 0.4, O = ambOut(rpan(), indoor ? 320 : 900);
+  noise(v, 0.04, 2.4, 'lowpass', 170, O); osc('sine', 62, 34, v * 0.5, 0.05, 1.9, O); setTimeout(() => noise(v * 0.6, 0.1, 1.6, 'lowpass', 120, O), 320);
+}
+function ambTick(dt, me) {
+  if (!AMB) return;
+  const t = AC.currentTime, set = (g, v) => g.gain.setTargetAtTime(v, t, 0.6), s = SC[me.scene];
+  const inHouse = me.scene === 'house', inVan = me.scene === 'van', indoor = inHouse && isIndoor(s, me.x, me.y);
+  const outdoor = inHouse && !indoor, hunt = !!G.hunt;
+  const rn = inHouse ? roomAt(s, me.x, me.y) : -1, room = rn >= 0 ? s.ROOMS[rn].n : '', power = G.power !== false;
+  const wx = typeof wxNow === 'function' ? wxNow() : 'acik', wet = wx === 'yagmur' || wx === 'firtina', storm = wx === 'firtina';
+  const wm = storm ? 2.2 : wx === 'yagmur' ? 1.2 : wx === 'kar' ? 0.5 : wx === 'sis' ? 0.4 : 1; // havaya göre rüzgâr
+  set(AMB.wind, (outdoor ? 0.05 : indoor ? 0.018 : inVan ? 0.01 : 0) * wm);
+  set(AMB.rain, wet ? (outdoor ? (storm ? 0.16 : 0.1) : indoor ? (storm ? 0.06 : 0.04) : inVan ? 0.04 : 0) : 0);
+  AMB.rainLp.frequency.setTargetAtTime(outdoor ? 7000 : 900, t, 0.5);
+  AMB.windLp.frequency.setTargetAtTime(outdoor ? 2200 : 380, t, 0.5);
+  set(AMB.room, indoor ? 0.035 : 0);
+  set(AMB.fridge, indoor && power && room === 'Mutfak' ? 0.022 : indoor && power && (room === 'Yemek Odası' || room === 'Oyun Odası') ? 0.006 : 0);
+  set(AMB.boiler, indoor && (room === 'Kazan Dairesi' ? 0.06 : s.ROOMS[rn] && s.ROOMS[rn].base ? 0.025 : 0));
+  if (!inHouse && !inVan) return;
+  const T = AMB.t; for (const k in T) T[k] -= dt;
+  const muffle = indoor ? 700 : inVan ? 500 : 0, outV = outdoor ? 1 : indoor ? 0.35 : inVan ? 0.3 : 0, calmWx = wx === 'acik' || wx === 'sis'; // yağmur/kar/fırtınada böcekler ve baykuş susar
+  // dışarısı: av başlayınca böcekler susar
+  if (T.cri <= 0) { T.cri = 0.25 + Math.random() * 1.1; if (!hunt && calmWx && outV) amb.cricket((outdoor ? 0.02 : 0.006) * (0.5 + Math.random())); }
+  if (T.owl <= 0) { T.owl = 25 + Math.random() * 40; if (!hunt && calmWx && outV) amb.owl(0.05 * outV, muffle); }
+  if (T.dog <= 0) { T.dog = 40 + Math.random() * 55; if (outV) amb.dog(0.07 * outV, muffle || 1400); }
+  if (T.car <= 0) { T.car = 60 + Math.random() * 70; if (!hunt && !storm && outV) amb.car(0.05 * outV, muffle); }
+  // ev içi
+  if (T.creak <= 0) { T.creak = 7 + Math.random() * 14; if (indoor) amb.creak(hunt ? 0.06 : 0.035); }
+  if (T.drip <= 0) { T.drip = 1.3 + Math.random() * 1.8; if (indoor && (room === 'Banyo' || room === 'Tuvalet' || (s.ROOMS[rn] && s.ROOMS[rn].base))) amb.drip(0.05); }
+  if (T.tick <= 0) { T.tick = 1; AMB.tk = !AMB.tk; if (indoor && power && room === 'Salon') amb.tick(0.03, AMB.tk); }
+}
 function audioTick(dt) {
   if (!AC || !G) return;
   voiceTick();
@@ -753,10 +857,12 @@ function audioTick(dt) {
     const hr = G.C.type === 'takipci' ? 4 : 9;
     if (hunt && d < hr && hbT <= 0) { const k = 1 - d / hr; sfx.heart(0.2 + 0.6 * k); hbT = 0.38 + (1 - k) * 0.9; if (d < 3.5) vib(25); }
     stT -= dt;
-    if (K.moving && d < (G.C.type === 'kasap' ? 14 : 10) && stT <= 0 && !SUSPECTS[G.C.type].walls && G.C.type !== 'takipci') { sfx.step((G.C.type === 'kasap' ? 0.55 : 0.4) * (1 - d / 14)); stT = K.state === 'chase' ? 0.3 : 0.55; }
+    if (K.moving && d < (G.C.type === 'kasap' ? 14 : 10) && stT <= 0 && !SUSPECTS[G.C.type].walls && G.C.type !== 'takipci') { const sm = !los(SC.house, me.x, me.y, K.x, K.y); playStep(surfaceAt('house', K.x, K.y), (G.C.type === 'kasap' ? 0.3 : 0.22) * (1 - d / 14) * (sm ? 0.8 : 1), clamp((K.x - me.x) / 8, -1, 1), sm, 0.85); stT = K.state === 'chase' ? 0.3 : 0.55; }
     target = hunt ? (K.state === 'chase' && d < 12 ? 0.1 : 0.04) : 0.012;
   }
   droneG.gain.setTargetAtTime(target, AC.currentTime, 0.4);
+  mateSteps(dt, me);
+  ambTick(dt, me);
 }
 
 /* ---------------- OLAYLAR ---------------- */
@@ -841,7 +947,7 @@ function hudTick(dt) {
   else if (G.phase === 'result') ph = ico('filecheck') + 'Vaka kapandı';
   setHTML('hPhase', ph); $('hPhase').classList.toggle('red', G.phase === 'case' && G.hunt);
   const ri = me.scene === 'house' ? roomAt(s, me.x, me.y) : -1;
-  setHTML('hRoom', ico('pin') + (me.scene === 'van' ? 'Karavan' : ri >= 0 ? s.ROOMS[ri].n.replace(/^\P{L}+/u, '') : isIndoor(s, me.x, me.y) ? 'Koridor' : 'Dışarısı'));
+  setHTML('hRoom', ico('pin') + (me.scene === 'van' ? 'Karavan' : ri >= 0 ? s.ROOMS[ri].n.replace(/^\P{L}+/u, '') : isIndoor(s, me.x, me.y) ? 'Koridor' : 'Dışarısı') + (G.C && WX[wxNow()].i ? ' <span title="' + WX[wxNow()].n + '">' + WX[wxNow()].i + '</span>' : ''));
   if (C) { const found = C.persons.filter(p => p.st !== 'lost' && (p.alive || p.st === 'found')).length; setHTML('hGoal', `<span title="Bulunan kişi">${ico('users')}<b>${found}/${C.persons.length}</b></span><span title="Kanıt">${ico('search')}<b>${G.evidence.size}</b></span>`); $('hGoal').style.display = ''; }
   else $('hGoal').style.display = 'none';
   $('hCode').style.display = role !== 'solo' && roomCode ? '' : 'none'; setHTML('hCode', ico('link') + `<b>${roomCode}</b>`);

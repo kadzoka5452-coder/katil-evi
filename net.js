@@ -91,11 +91,11 @@ function onGuestData(d) {
 const KSN = ['patrol', 'chase', 'investigate', 'search', 'check', 'look', 'idle', 'bait'];
 const PST = ['lost', 'wait', 'follow', 'saved', 'dead', 'found'];
 function packCase(C) {
-  return { type: C.type, lair: C.lair, witness: C.witness, prepEnd: C.prepEnd, spd: C.spd, temps: C.temps.map(r2), blood: C.blood.map(b => [r2(b.x), r2(b.y), r2(b.r)]), persons: C.persons.map(p => ({ id: p.id, name: p.name, g: p.g, age: p.age, look: p.look, alive: p.alive, note: p.note, seen: p.seen, x: p.x, y: p.y, st: p.st })), decor: C.decor, challenges: C.challenges, cls: C.cls };
+  return { type: C.type, lair: C.lair, witness: C.witness, prepEnd: C.prepEnd, spd: C.spd, temps: C.temps.map(r2), blood: C.blood.map(b => [r2(b.x), r2(b.y), r2(b.r)]), persons: C.persons.map(p => ({ id: p.id, name: p.name, g: p.g, age: p.age, look: p.look, alive: p.alive, note: p.note, seen: p.seen, x: p.x, y: p.y, st: p.st })), decor: C.decor, challenges: C.challenges, cls: C.cls, wx: C.wx };
 }
 function unpackCase(o) {
   return {
-    type: o.type, lair: o.lair, decor: o.decor || [], challenges: o.challenges || [], cls: o.cls, witness: o.witness, prepEnd: o.prepEnd, spd: o.spd, temps: o.temps, blood: o.blood.map(([x, y, r]) => ({ x, y, r })),
+    type: o.type, wx: o.wx || 'acik', lair: o.lair, decor: o.decor || [], challenges: o.challenges || [], cls: o.cls, witness: o.witness, prepEnd: o.prepEnd, spd: o.spd, temps: o.temps, blood: o.blood.map(([x, y, r]) => ({ x, y, r })),
     persons: o.persons.map(p => ({ ...p, dir: Math.PI / 2, follow: -1 })), K: { x: 0, y: 0, dir: 0, state: 'idle', moving: false, target: -1, bride: -1 }
   };
 }

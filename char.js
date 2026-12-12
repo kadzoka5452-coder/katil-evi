@@ -278,3 +278,71 @@ function charSpr(look, dir, frame) {
   crisp(c); outline(c);
   return PCACHE[key] = c;
 }
+
+/* =================== ELDE TUTULAN EŞYALAR =================== */
+// her eşya küçük bir piksel çizimi: s = satırlar, p = renk paleti ('.' boş)
+const ITEM_PIX = {
+  uv: { p: { k: '#141210', g: '#4a4d55', G: '#8a8f99', V: '#3a1060', p: '#c890ff', r: '#2a2c31' }, s: ['...kkkkkkk.', 'kpVkgggGggk', 'kpVkgGGGGgk', 'kpVkgggggrk', '...kkkkkkk.'] },
+  lum: { p: { k: '#141210', W: '#e8e8e8', w: '#ffffff', B: '#2f6fb0', b: '#5a9ad8', n: '#202020' }, s: ['.nnn..', 'nnWk..', '..kWk.', '.kBBBk', '.kBwbk', '.kBwbk', '.kBBBk', '.kBBBk', '..kkk.'] },
+  termo: { p: { k: '#141210', g: '#6a6d75', G: '#9aa0aa', C: '#4fe3ff', c: '#1a6a7a', s: '#c0c4cc' }, s: ['......kkkkk', 'sssssskGGGk', '......kCCck', '......kgggk', '......kkkkk'] },
+  radyo: { p: { k: '#141210', R: '#6a3a22', r: '#8a5232', d: '#2a1a12', Y: '#ffcf5a', a: '#9a9a9a' }, s: ['........a', '.......a.', 'kkkkkkka.', 'kRRRRRRk.', 'kRdddRYk.', 'kRdddRrk.', 'kRRRRRRk.', 'kkkkkkkk.'] },
+  pusula: { p: { k: '#141210', Y: '#b8862a', y: '#e0b24a', w: '#f2ead8', r: '#d23a2a' }, s: ['.kkkkk.', 'kyYYYyk', 'kYwwrYk', 'kYwrwYk', 'kYrwwYk', 'kyYYYyk', '.kkkkk.'] },
+  kamera: { p: { k: '#141210', D: '#2c2c30', d: '#45454c', O: '#7a7a82', c: '#3a6aa8', C: '#8ac0ff', W: '#e8e8e8' }, s: ['..kkkk.....', 'kkkddkkkkkk', 'kDDDDDDDWWk', 'kDDOOOODDDk', 'kDOcCcODDDk', 'kDOcccODDDk', 'kDDOOOODDDk', 'kkkkkkkkkkk'] },
+  kit: { p: { k: '#141210', G: '#c4c6c0', g: '#8e918a', r: '#c8322a' }, s: ['...kkk...', '..k...k..', 'kkkkkkkkk', 'kGGGrGGGk', 'kGGrrrGGk', 'kgGGrGGgk', 'kgggggggk', 'kkkkkkkkk'] },
+  video: { p: { k: '#141210', D: '#2c2c30', d: '#45454c', R: '#ff3a2a', c: '#3a6aa8', C: '#8ac0ff' }, s: ['.kkkkkkk...', 'kDDDDDDDkkk', 'kDdddddDcCk', 'kDdRddDDcck', 'kDDDDDDDkkk', '.kkkkkkk...'] },
+  telsiz: { p: { k: '#141210', a: '#3a3a3a', D: '#26282c', d: '#3c3f45', g: '#7ad07a' }, s: ['.a...', '.a...', '.a...', 'kkkkk', 'kDDDk', 'kgggk', 'kDDDk', 'kDdDk', 'kdDdk', 'kDDDk', 'kkkkk'] },
+  adrenalin: { p: { k: '#141210', W: '#e8e8e8', Y: '#f2c21a', w: '#b8d8ee', s: '#c0c4cc' }, s: ['.kkk.', '.kWk.', 'kkkkk', '.kYk.', '.kwk.', '.kYk.', '.kYk.', '..k..', '..s..'] },
+  enerji: { p: { k: '#141210', s: '#c0c4cc', G: '#1f9a45', Y: '#e8f040' }, s: ['.sss.', 'kGGGk', 'kGGYk', 'kGYGk', 'kYYGk', 'kGYGk', 'kGGGk', '.kkk.'] },
+  koku: { p: { k: '#141210', r: '#c8322a', s: '#9aa0aa', S: '#d4d8de', g: '#6a6d75' }, s: ['.rr..', '.rrk.', 'kkkk.', 'kSsk.', 'kSgk.', 'kSsk.', 'kSsk.', 'kkkk.'] },
+  pil: { p: { k: '#141210', n: '#c0c4cc', Y: '#d89030', D: '#2a2a2a' }, s: ['.n..', 'kkkk', 'kYYk', 'kYYk', 'kDDk', 'kDDk', 'kDDk', 'kkkk'] },
+  ayakkabi: { p: { k: '#141210', B: '#5a6a8a', b: '#47556f', w: '#d8d0c0' }, s: ['kkk....', 'kBBk...', 'kBbBkkk', 'kBBBBBk', 'kBbBBbk', 'kwwwwwk', '.kkkkk.'] },
+  tuz: { p: { k: '#141210', s: '#9aa0aa', w: '#f2f0ea', B: '#2f6fb0' }, s: ['.sss.', 'kwwwk', 'kBBBk', 'kBwBk', 'kBBBk', 'kwwwk', 'kkkkk'] },
+  mum: { p: { k: '#141210', y: '#ffb030', Y: '#fff4b0', o: '#ff7a10', W: '#efe6d0', w: '#d4c8ae', b: '#3a2a1a', h: '#8a6a3a', H: '#b08a4a' }, s: ['..y..', '.yYy.', '.yYy.', '..o..', '..b..', '.kWk.', '.kWk.', '.kwk.', '.kWk.', '.kWk.', 'hhhhh', '.HHH.'] },
+  su: { p: { k: '#141210', c: '#8a5a32', b: '#7ab8e8', W: '#f4f8ff' }, s: ['..kk..', '..cc..', '.kkkk.', 'kbbbbk', 'kbbWbk', 'kbWWWk', 'kbbWbk', 'kbbbbk', '.kkkk.'] },
+  ayna: { p: { k: '#141210', Y: '#c8a040', y: '#8a6a2a', m: '#bcd6e2', M: '#f4fbff' }, s: ['..kkk..', '.kYYYk.', 'kYmMmYk', 'kYmmMYk', 'kYmmmYk', '.kYYYk.', '..kYk..', '..kYk..', '..kyk..', '...k...'] },
+  muhur: { p: { k: '#141210', P: '#e8dcb8', p: '#c8b88e', r: '#b02a2a' }, s: ['kkkkkkk', 'kPPPPPk', 'kPrrrPk', 'kPrPrPk', 'kPrrrPk', 'kpPPPpk', 'kkkkkkk'] },
+  kapan: { p: { k: '#141210', g: '#6a6d75', G: '#a8acb4', S: '#4a4d55' }, s: ['kkkkkkkkk', 'kGgGgGgGk', 'kGGGGGGGk', 'kgggggggk', '.kkk.kkk.', '...kSk...', '...kkk...'] },
+  et: { p: { k: '#141210', R: '#b0303a', r: '#7a1a22', w: '#f0d8c8', W: '#efe6d0' }, s: ['......kWk', '.kkkkkWk.', 'kRRRRkk..', 'kRrRRRk..', 'kRRRwRk..', 'kRRRRrk..', '.kkkkk...'] },
+  alarm: { p: { k: '#141210', Y: '#c8a040', R: '#c8322a', W: '#f2ead8' }, s: ['YY...YY', 'YYkkkYY', '.kRRRk.', 'kRWWWRk', 'kRWkWRk', 'kRWWkRk', 'kRWWWRk', '.kRRRk.', '.k...k.'] },
+  tel: { p: { k: '#141210', w: '#9a6a3a', c: '#b8703a', C: '#e0a060' }, s: ['kkkkkk', 'kwwwwk', '.cCcC.', '.CcCc.', '.cCcC.', 'kwwwwk', 'kkkkkk'] }
+};
+const ITEM_LIFT = { mum: -6 }; // mum göğüs hizasında tutulur
+const IPC = {};
+function itemPix(k) {
+  if (IPC[k]) return IPC[k];
+  const P = ITEM_PIX[k]; if (!P) return null;
+  const h = P.s.length, w = Math.max(...P.s.map(r => r.length)), c = cnv(w, h), g = c.getContext('2d');
+  P.s.forEach((row, y) => [...row].forEach((ch, x) => { if (P.p[ch]) { g.fillStyle = P.p[ch]; g.fillRect(x, y, 1, 1); } }));
+  return IPC[k] = c;
+}
+// eşyayı tutan karakter: normal karakter (kolsuz) + bükük tutma kolu + eşya. up = kullanırken kaldırma (px)
+function holdSpr(look, dir, frame, k, up) {
+  up = up || 0;
+  const key = 'H' + (look && typeof look === 'object' ? lookKey(look) : JSON.stringify(look)) + dir + frame + k + up; if (PCACHE[key]) return PCACHE[key];
+  if (dir === 2) return PCACHE[key] = mirror(holdSpr(look, 1, frame, k, up));
+  const it = itemPix(k); if (!it) return charSpr(look, dir, frame);
+  const base = charSpr({ ...look, noArm: true }, dir, frame), FR = frameInfo(frame), sw = FR.sw || 0;
+  const c = cnv(32, 48), g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const sh = look.shirt || '#3498db', shD = shade(sh, -32), shDD = shade(sh, -58), shL = shade(sh, 28), skin = look.skin || '#f3c391', skinD = shade(skin, -28);
+  const bare = look.top === 'tshirt';
+  const armN = (x, y, col, colD) => { r(x, y, 3, 10, col); r(x, y, 1, 10, colD === shDD ? shD : shL); if (bare) { r(x, y + 5, 3, 5, skin); r(x, y + 5, 1, 5, skinD); } r(x, y + 9, 3, 1, colD); r(x, y + 10, 3, 2, skin); r(x, y + 11, 3, 1, skinD); };
+  const iw = it.width, ih = it.height, lift = (ITEM_LIFT[k] || 0) - up, bob = Math.abs(sw) > 1 ? 1 : 0;
+  const iy = hy => hy + 1 - Math.floor(ih * (lift ? 0.75 : 0.5));
+  if (dir === 0) {
+    g.drawImage(base, 0, 0); armN(6, 24 + sw, sh, shD); const hy = 29 + bob + lift;
+    if (lift) { r(23, 24, 3, 4, shD); r(21, hy + 1, 3, 26 - hy, bare ? skin : sh); r(21, hy + 1, 1, 26 - hy, bare ? skinD : shL); }
+    else { r(23, 24, 3, 5, shD); r(24, 24, 1, 5, shL); r(21, hy - 1, 4, 3, bare ? skin : sh); r(21, hy - 1, 4, 1, bare ? skinD : shL); r(22, hy + 1, 3, 1, bare ? skinD : shD); }
+    g.drawImage(it, 21 - Math.floor(iw / 2), iy(hy)); r(19, hy, 3, 3, skin); r(19, hy + 2, 3, 1, skinD);
+  } else if (dir === 3) {
+    // arkadan: eşya gövdenin önünde kalır, kenarı sağdan görünür
+    const hy = 29 + bob + lift, ex = Math.min(iw, 6);
+    g.drawImage(it, iw - ex, 0, ex, ih, 25, iy(hy), ex, ih);
+    g.drawImage(base, 0, 0); armN(6, 24 + sw, shD, shDD); r(23, 24, 3, 6, shD); r(23, 24, 1, 6, sh); r(24, 29 + bob, 3, 2, shDD);
+  } else {
+    g.drawImage(base, 0, 0); const hy = 28 + bob + lift, fa = bare ? skin : shD, fl = bare ? skinD : sh;
+    if (lift) { r(13, 24, 4, 4, shD); r(13, 24, 1, 4, sh); r(10, hy + 1, 3, 26 - hy, fa); r(10, hy + 1, 1, 26 - hy, fl); }
+    else { r(13, 24, 4, 5, shD); r(13, 24, 1, 5, sh); r(11, hy - 1, 4, 3, fa); r(11, hy - 1, 4, 1, fl); }
+    g.drawImage(it, lift ? 10 - Math.floor(iw / 2) : 10 - iw, iy(hy)); r(8, hy, 3, 2, skin); r(8, hy + 2, 3, 1, skinD);
+  }
+  return PCACHE[key] = c;
+}

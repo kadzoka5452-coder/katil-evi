@@ -274,9 +274,10 @@ function localControl(dt) {
 
 /* ---------------- ENVANTER, CİHAZLAR, TAKVİYELER ---------------- */
 let inv = [null, null, null, null], sel = 0, evSent = {}, useCD = 0, compassSpin = 0, recT = 0, devBeep = '';
+let useRaiseT = 0; // eşya kullanılınca elde kısa süre kalkar (çizim)
 let fear = 100, bat = 1, dazeT = 0, energyT = 0, scentT = 0, pingMode = false;
 try { const v = JSON.parse(localStorage.getItem('ke_inv') || 'null'); if (Array.isArray(v) && v.length === 4) inv = v.map(x => ITEMS[x] ? x : null); } catch (e) { }
-if (!SAVE.own) { SAVE.own = { ...START_OWN }; saveGame(); }
+if (!SAVE.own) { const yeni = !SAVE.cases && !SAVE.n && !SAVE.money; SAVE.own = { ...(yeni ? START_OWN : LEGACY_OWN) }; if (yeni) SAVE.money = START_MONEY; saveGame(); }
 const saveInv = () => { try { localStorage.setItem('ke_inv', JSON.stringify(inv)); } catch (e) { } };
 const heldItem = () => inv[sel] || null;
 const batScale = () => bat > 0 ? 0.55 + 0.45 * Math.min(1, bat * 2.5) : 0.4;
@@ -306,7 +307,7 @@ const IT_SND = { adrenalin: 0.6, pil: 0.55, tuz: 0.55, mum: 0.6, muhur: 0.5, kap
 function itSnd(k, fb) { const n = k === 'alarm' ? 'it_alarm_kur' : 'it_' + k; if (!sPlay([n], IT_SND[k] || 0.5) && fb) fb(); }
 function useItem() {
   const me = G && G.players[myId], it = heldItem(); if (!me || !it || !active(me) || me.hid >= 0 || useCD > 0) return;
-  const I = ITEMS[it];
+  const I = ITEMS[it]; useRaiseT = performance.now();
   // takviyeler her yerde kullanılabilir
   if (it === 'adrenalin') { itSnd('adrenalin'); stamina = 1; tired = false; fear = Math.min(100, fear + 25); toast('💉 Adrenalin! Nefesin yerine geldi.'); consume(); return; }
   if (it === 'enerji') { sPlay(['it_enerji_ac'], 0.55); setTimeout(() => sPlay(['it_enerji_ic'], 0.55), 650); energyT = 15; toast('🥤 15 saniye daha hızlısın!'); consume(); return; }

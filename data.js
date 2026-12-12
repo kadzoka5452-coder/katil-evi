@@ -196,12 +196,12 @@ const EVID = {
 };
 // cat: dev (bir kez alınır, kalıcı) · boost (takviye, tek kullanım) · ritual · trap   place: yere konur
 const ITEMS = {
-  uv: { n: 'UV Fener', e: '🔦', cat: 'dev', p: 0, d: 'Mor ışığı gizli ayak izlerini gösterir.' },
-  lum: { n: 'Luminol Spreyi', e: '🧴', cat: 'dev', p: 0, d: 'Sık: silinmiş kan lekeleri parlar.', use: 'Sık' },
-  termo: { n: 'Termometre', e: '🌡️', cat: 'dev', p: 0, d: 'Odanın sıcaklığını ölçer. Sıfırın altı = kanıt.' },
-  radyo: { n: 'Ruh Radyosu', e: '📻', cat: 'dev', p: 0, d: 'Seslen: bir şey cevap verebilir…', use: 'Seslen' },
-  pusula: { n: 'Pusula', e: '🧭', cat: 'dev', p: 0, d: 'Bir şey yakındaysa iğne çıldırır.' },
-  kamera: { n: 'Fotoğraf Makinesi', e: '📷', cat: 'dev', p: 0, d: 'Ceset ya da şüphelinin fotoğrafı = ek para.', use: 'Çek' },
+  uv: { n: 'UV Fener', e: '🔦', cat: 'dev', p: 60, d: 'Mor ışığı gizli ayak izlerini gösterir.' },
+  lum: { n: 'Luminol Spreyi', e: '🧴', cat: 'dev', p: 50, d: 'Sık: silinmiş kan lekeleri parlar.', use: 'Sık' },
+  termo: { n: 'Termometre', e: '🌡️', cat: 'dev', p: 40, d: 'Odanın sıcaklığını ölçer. Sıfırın altı = kanıt.' },
+  radyo: { n: 'Ruh Radyosu', e: '📻', cat: 'dev', p: 70, d: 'Seslen: bir şey cevap verebilir…', use: 'Seslen' },
+  pusula: { n: 'Pusula', e: '🧭', cat: 'dev', p: 30, d: 'Bir şey yakındaysa iğne çıldırır.' },
+  kamera: { n: 'Fotoğraf Makinesi', e: '📷', cat: 'dev', p: 80, d: 'Ceset ya da şüphelinin fotoğrafı = ek para.', use: 'Çek' },
   kit: { n: 'Delil Kiti', e: '🧪', cat: 'dev', p: 120, d: 'Elindeyken eşya ararsan kıl / pençe delilini toplarsın.' },
   video: { n: 'Video Kamera', e: '📹', cat: 'dev', p: 150, d: 'Elinde tut: kayıt alır. Şüpheliye yakın kayıtta bozulma = kanıt.' },
   telsiz: { n: 'Telsiz', e: '📟', cat: 'dev', p: 80, d: 'Envanterinde varsa telsizi olan arkadaşını uzaktan net duyarsın.' },
@@ -220,7 +220,9 @@ const ITEMS = {
   alarm: { n: 'Alarm Saati', e: '⏰', cat: 'trap', p: 40, d: 'Kur: birkaç saniye sonra çalar, şüpheliyi oraya çeker.', use: 'Kur', place: 1 },
   tel: { n: 'Gürültü Teli', e: '🧵', cat: 'trap', p: 30, d: 'Ger: şüpheli geçince öter, yeri haritada görünür.', use: 'Ger', place: 1 }
 };
-const START_OWN = { uv: 1, lum: 1, termo: 1, radyo: 1, pusula: 1, kamera: 1 };
+// yeni oyuncu cihazları satın alır (kafa feneri eşya değil, herkeste var); eskiden oynamış olanların cihazları korunur
+const START_OWN = {}, START_MONEY = 150;
+const LEGACY_OWN = { uv: 1, lum: 1, termo: 1, radyo: 1, pusula: 1, kamera: 1 };
 const CATS = { dev: '🔬 Kanıt cihazları', boost: '⚡ Takviyeler', ritual: '🕯️ Ritüel eşyaları', trap: '🪤 Tuzaklar' };
 
 /* =================== ŞÜPHELİLER (10 tür) ===================

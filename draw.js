@@ -810,11 +810,23 @@ function emoLook(p, look) {
   return p._el.look;
 }
 // eğilmiş karakter: gövdenin üst kısmı alçalır, dizler bükülür
-function drawCrouch(g, look, face, x, y, rp, alpha) {
-  const sp = charSpr(look, face, 0), k = rp.mov ? Math.sin(rp.ph * Math.PI * 4) * 0.025 : 0;
+function drawCrouch(g, look, face, x, y, rp, alpha, held) {
+  const sp = held ? holdSpr(look, face, 0, held) : charSpr(look, face, 0), k = rp.mov ? Math.sin(rp.ph * Math.PI * 4) * 0.025 : 0;
   g.drawImage(sp, 0, 0, 32, 34, x - 0.5, y - 0.86 + k, 1, 1.06);
   g.fillStyle = look.pants || '#3d5a8a'; g.fillRect(x - 0.3, y + 0.16 + k, 0.6, 0.12);
   g.fillStyle = '#2a2a2a'; g.fillRect(x - 0.32, y + 0.26, 0.22, 0.06); g.fillRect(x + 0.1, y + 0.26, 0.22, 0.06);
+}
+// elde tutulan mumun alevi / UV fenerin camı hafifçe parlar
+function heldGlow(g, k, face, x, y, now, up, id) {
+  const s = face === 2 ? 1 : face === 1 ? -1 : 0;
+  if (k === 'mum') {
+    const fl = 0.85 + 0.15 * Math.sin(now / 90 + id * 3) * Math.sin(now / 37), cx = x + (face === 0 ? 0.16 : s * 0.19), cy = y - 1.25 + (21 - up) / 32;
+    g.fillStyle = `rgba(255,190,90,${0.13 * fl})`; g.beginPath(); g.arc(cx, cy, 0.55 * fl, 0, 7); g.fill();
+    g.fillStyle = `rgba(255,220,140,${0.12 * fl})`; g.beginPath(); g.arc(cx, cy, 0.25, 0, 7); g.fill();
+  } else {
+    const cx = x + (face === 0 ? 0.03 : s * 0.47), cy = y - 1.25 + (30 - up) / 32, a = 0.16 + 0.03 * Math.sin(now / 120);
+    g.fillStyle = `rgba(190,120,255,${a})`; g.beginPath(); g.arc(cx, cy, 0.18, 0, 7); g.fill();
+  }
 }
 function drawPlayer(g, p, rp, now) {
   const x = rp.x, y = rp.y, look = emoLook(p, p.look || DEFAULT_LOOKS[0]);
@@ -833,9 +845,11 @@ function drawPlayer(g, p, rp, now) {
   else if (em === 'laugh') hop = Math.abs(Math.sin(now / 90)) * 0.08;
   else if (em === 'angry' || em === 'scared') sx = Math.sin(now / 30) * 0.05;
   shadowAt(g, x, y, 0.3);
-  if (p.cr && !em) { drawCrouch(g, look, face, x, y, rp); }
+  // eldeki eşya karakterin çizimine dahil (ifade yaparken elde görünmez); kullanınca kısa süre kalkar (sadece kendinde)
+  const held = p.hand && ITEM_PIX[p.hand] && !em ? p.hand : null, up = held && p.id === myId && typeof useRaiseT !== 'undefined' && now - useRaiseT < 320 ? 3 : 0;
+  if (p.cr && !em) { drawCrouch(g, look, face, x, y, rp, 1, held); }
   else {
-    const sp = charSpr(look, face, frame);
+    const sp = held ? holdSpr(look, face, frame, held, up) : charSpr(look, face, frame);
     if (em === 'sit') { g.drawImage(sp, 0, 0, 32, 36, x - 0.5, y - 1.0, 1, 1.125); g.fillStyle = look.pants || '#3d5a8a'; g.fillRect(x - 0.25, y + 0.1, 0.5, 0.1); }
     else {
       // koşarken hafif öne eğilme
@@ -847,7 +861,7 @@ function drawPlayer(g, p, rp, now) {
   // kafa lambası (saklanınca söner; pil bitince oyun zayıf ışık vermeye devam eder, cam da yanık kalır)
   if (!p.dead) drawHeadlamp(g, x + sx, y, face, !!(p.cr && !em), p.hid < 0, em === 'sit' ? 0.25 : (p.cr && !em) ? 0 : -hop);
   // eldeki eşya
-  if (p.hand && ITEMS[p.hand] && !em && !p.cr) { const side = face === 1 ? -1 : 1; emoIcon(g, ITEMS[p.hand].e, x + side * 0.38, y - 0.5, 0.3); }
+  if ((held === 'mum' || held === 'uv') && face !== 3 && !p.dead) heldGlow(g, held, face, x + sx, p.cr ? y + 0.39 : y - hop, now, up, p.id);
   if (em === 'wave' || em === 'come') {
     const side = face === 1 ? -1 : 1;
     g.save(); g.translate(x + side * 0.38, y - 0.85); g.rotate(em === 'wave' ? Math.sin(now / 120) * 0.5 : side * 1.2);

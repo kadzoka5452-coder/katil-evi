@@ -35,7 +35,7 @@ const keys = {};
 let actDown = false, actPressed = false;
 const ptr = { id: null, sx: 0, sy: 0, hx: 0, hy: 0, t0: 0, mv: 0, hold: false, run: false, mouse: false };
 let lastTap = { t: 0, x: -9, y: -9 }, walk = null, tapMark = null;
-const uiOpen = () => !$('console').classList.contains('hidden') || !$('rackUI').classList.contains('hidden') || !$('result').classList.contains('hidden');
+const uiOpen = () => !$('console').classList.contains('hidden') || !$('rackUI').classList.contains('hidden') || !$('panoUI').classList.contains('hidden') || !$('result').classList.contains('hidden');
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   keys[e.code] = true;
@@ -142,7 +142,7 @@ function targetCtx(me, t) {
   }
   const s = curScene(), o = s.O[t.i]; if (!o) return null;
   const T = OT[o.t] || {};
-  if (d > (o.t === 'vandoor' ? 1.6 : 1.25)) return null;
+  if (d > (o.t === 'vandoor' ? 1.6 : o.t === 'tvwall' ? 1.9 : 1.25)) return null; // pano konsol masasının arkasında: masanın önünden uzanılır
   if (o.t === 'mirror' && me.y < o.y + 1) return null;
   if (o.t === 'fusebox' && isIndoor(s, me.x, me.y)) return null; // sigorta dış duvarda: yalnız dışarıdan kullanılır // ayna mutfağa bakar: banyo tarafından kullanılmaz
   const caseOn = G.phase === 'case';
@@ -157,6 +157,7 @@ function targetCtx(me, t) {
   if (o.t === 'rack') return { a: '@rack', label: '🎒 Ekipman', instant: 1, tgt: t };
   if (o.t === 'vandoor') return { a: 'van_in', label: '🚐 Bin', instant: 1, tgt: t };
   if (o.t === 'vanexit') return { a: 'van_out', label: '🚪 Çık', instant: 1, tgt: t };
+  if (o.t === 'tvwall') return { a: '@pano', label: '📌 Pano', instant: 1, tgt: t };
   if (FLAVOR[o.t]) return { a: '@say', txt: FLAVOR[o.t], label: '👀 Bak', instant: 1, tgt: t };
   return null;
 }
@@ -178,7 +179,7 @@ function startCtx(me, c, auto) {
   if (!c || !c.a) return;
   if (c.tgt) { const pt = tgtPoint(c.tgt); me.dir = Math.atan2(pt.y - me.y, pt.x - me.x); }
   me.emote = null;
-  if (c.a[0] === '@') { walk = null; if (c.a === '@console') openConsole(); else if (c.a === '@rack') openRack(); else if (c.a === '@say') toast(c.txt); return; }
+  if (c.a[0] === '@') { walk = null; if (c.a === '@console') openConsole(); else if (c.a === '@rack') openRack(); else if (c.a === '@pano') openPano(); else if (c.a === '@say') toast(c.txt); return; }
   if (c.instant) doAction(c.a, c.d);
   else hold = { a: c.a, d: c.d, tgt: c.tgt, t: 0, need: c.need, auto };
 }
@@ -193,7 +194,8 @@ function tapAt(cx, cy, run) {
   if (tgt) { const c = targetCtx(me, tgt); if (c) { walk = null; if (c.a) startCtx(me, c, true); else toast(c.label); return; } }
   let goal;
   if (!tgt) { if (solidAt(s, tx, ty, mode)) return; goal = { x: tx, y: ty }; }
-  else if (tgt.kind === 'obj') { const a = adjFree(s, s.O[tgt.i], me, mode); if (!a) return; goal = { x: Math.floor(a.x), y: Math.floor(a.y) }; }
+  // pano konsol masasının arkasında: dokununca masanın önüne yürünür
+  else if (tgt.kind === 'obj') { const to = s.O[tgt.i], a = adjFree(s, to.t === 'tvwall' ? s.O.find(q => q.t === 'console') || to : to, me, mode); if (!a) return; goal = { x: Math.floor(a.x), y: Math.floor(a.y) }; }
   else { const p = tgtPoint(tgt); goal = { x: Math.floor(p.x), y: Math.floor(p.y) }; }
   const path = bfs(s, Math.floor(me.x), Math.floor(me.y), goal.x, goal.y, mode);
   if (!path) return;
@@ -450,7 +452,16 @@ buildQMenu();
 /* ---------------- KONSOL ---------------- */
 let conTab = 'case';
 function openConsole(tab) { if (tab) conTab = tab; planLvl = null; $('console').classList.remove('hidden'); renderConsole(); sfx.click(); }
-function closeOverlays() { $('console').classList.add('hidden'); $('rackUI').classList.add('hidden'); $('setUI').classList.add('hidden'); }
+function closeOverlays() { $('console').classList.add('hidden'); $('rackUI').classList.add('hidden'); $('setUI').classList.add('hidden'); $('panoUI').classList.add('hidden'); }
+// karavandaki mantar pano: sinir mekaniğinin açıklaması + canlı değer
+let panoTick = 0;
+function panoUpdate() {
+  if ($('panoUI').classList.contains('hidden')) { clearInterval(panoTick); panoTick = 0; return; }
+  const me = G && G.players[myId], v = Math.round(fear), col = fear > 60 ? '#c9bfa8' : fear > 30 ? '#c98a3a' : '#b02a24';
+  $('panoVal').textContent = v; $('panoFill').style.width = v + '%'; $('panoFill').style.background = col;
+  $('panoState').textContent = !me ? '' : me.scene === 'van' ? (v >= 100 ? 'Sinirin tam. Karavanda dinlenmek onu dolu tutar.' : 'Karavanda dinleniyorsun: hızla dolar.') : v > 60 ? 'Sakinsin.' : v > 30 ? 'Gerginsin.' : 'Panik halindesin: şüpheli seni daha kolay fark eder.';
+}
+function openPano() { $('panoUI').classList.remove('hidden'); sfx.click(); panoUpdate(); if (!panoTick) panoTick = setInterval(panoUpdate, 250); }
 function conStatus() {
   const d = new Date(); $('conClock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   const n = G ? G.players.filter(p => p && !p.gone).length : 1;
@@ -795,7 +806,7 @@ const sfx = {
 };
 /* ---------------- GERÇEK SES KAYITLARI (ses/ klasörü, CC0; kaynaklar ses/KAYNAKLAR.md) ---------------- */
 // Kayıt yüklenemezse eski sentez ses çalar (oyun sessiz kalmaz).
-const SND = {}, SND_LIST = ['chime', 'thud', 'click', 'creak_k1', 'drawer1', 'drawer2', 'door1', 'door2', 'door_close', 'scream1', 'scream2', 'spray', 'shutter', 'static', 'whisper1', 'whisper2', 'switch', 'fuse', 'buzz', 'crash1', 'crash2', 'scrape1', 'scrape2', 'sniff1', 'sniff2', 'knock', 'tin1', 'rattle', 'sting1', 'sting2', 'hunt', 'heart1', 'heart2', 'howl1', 'howl2', 'howl3', 'howl4', 'howl5', 'howl6', 'sob1', 'sob2', 'it_adrenalin', 'it_enerji_ac', 'it_enerji_ic', 'it_pil', 'it_tuz', 'it_mum', 'it_muhur', 'it_kapan', 'it_et', 'it_alarm_kur', 'it_alarm_cal', 'it_tel', 'it_su', 'it_ayna', 'it_termo', 'it_video',
+const SND = {}, SND_LIST = ['chime', 'thud', 'click', 'creak_k1', 'drawer1', 'drawer2', 'door1', 'door2', 'door_close', 'scream1', 'scream2', 'spray', 'shutter', 'static', 'whisper1', 'whisper2', 'switch', 'fuse', 'buzz', 'crash1', 'crash2', 'scrape1', 'scrape2', 'sniff1', 'sniff2', 'knock', 'tin1', 'rattle', 'sting1', 'sting2', 'hunt', 'heart1', 'heart2', 'howl1', 'howl2', 'howl3', 'howl4', 'howl5', 'howl6', 'sob1', 'sob2', 'it_adrenalin', 'it_enerji_ac', 'it_enerji_ic', 'it_pil', 'it_tuz', 'it_mum', 'it_muhur', 'it_kapan', 'it_et', 'it_alarm_kur', 'it_alarm_cal', 'it_tel', 'it_su', 'it_ayna', 'it_termo', 'it_video', 'it_cizirti',
   'owl1', 'owl_b1', 'dog1', 'dog2', 'car', 'fcreak1', 'fcreak2', 'fcreak3', 'drip1', 'drip2', 'drip3', 'tick', 'thunder1', 'thunder2', 'wind', 'rain', 'cricket', 'fridge', 'boiler', 'engine'];
 for (const k of ['w', 't', 'c', 'b', 'g', 's', 'van']) for (let i = 1; i <= 4; i++) SND_LIST.push('step_' + k + i);
 function sndLoad() {
@@ -1039,7 +1050,7 @@ function handleEvent(e) {
 let hudAcc = 0;
 const _hc = {};
 function setHTML(id, h) { if (_hc[id] !== h) { _hc[id] = h; $(id).innerHTML = h; } }
-const ACT_ICO = { door: 'door', stairs: 'stairs', hide: 'eye', unhide: 'exit', search: 'search', inspect: 'search', switch: 'bulb', fuse: 'bolt', '@console': 'monitor', '@rack': 'bag', van_in: 'van', van_out: 'exit', '@say': 'eye', lead: 'users', rescue: 'hand', free: 'hand' };
+const ACT_ICO = { door: 'door', stairs: 'stairs', hide: 'eye', unhide: 'exit', search: 'search', inspect: 'search', switch: 'bulb', fuse: 'bolt', '@console': 'monitor', '@rack': 'bag', van_in: 'van', van_out: 'exit', '@say': 'eye', '@pano': 'eye', lead: 'users', rescue: 'hand', free: 'hand' };
 function actIco(c) { const me = G && G.players[myId]; if (me && me.dead) return ico('ghost'); if (/Kilitli/.test(c.label)) return ico('lock'); return ico(ACT_ICO[c.a] || (c.label && /^✝/.test(c.label) ? 'skull' : 'hand')); }
 function hudTick(dt) {
   $('act').style.setProperty('--p', hold ? (hold.t / hold.need).toFixed(3) : 0);

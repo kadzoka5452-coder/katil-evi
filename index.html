@@ -444,6 +444,15 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:2px}
 .kslot:not(.e):hover,.kslot:not(.e):focus-visible{border-color:var(--ke-blood)}
 .kslot:not(.e):hover::after{content:"Geri koy";position:absolute;bottom:-18px;font-family:var(--f-ui);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ke-ash)}
 #rackBody{display:block}
+.pano{background:#8a6a44;border:6px solid #4e3a26;padding:22px 18px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px 16px;box-shadow:inset 0 0 30px rgba(0,0,0,.35)}
+.pnote{position:relative;background:#e8e1d2;color:#2a2018;padding:14px 14px 12px;transform:rotate(var(--r,0deg));box-shadow:2px 4px 0 rgba(0,0,0,.28);font-family:var(--f-body)}
+.pnote::before{content:"";position:absolute;top:-6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#c8281e;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.pnote h4{margin:0 0 8px;font-family:var(--f-mono,monospace);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#8a1f1a}
+.pnote.up h4{color:#2a6a2a}
+.pnote ul{margin:0;padding-left:16px;font-size:13px;line-height:1.65}
+.pnote p{margin:8px 0 0;font-size:12px;color:#5a4e40}
+.pbig{font-size:34px;font-weight:700;line-height:1.1}
+.pbar{height:9px;background:#d2c8b2;margin-top:6px}.pbar i{display:block;height:100%;width:100%;background:#c9bfa8}
 .krack{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .kitem{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;background:var(--ke-paper);color:var(--ke-ink);padding:9px 10px;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.35);transition:transform .15s}
 .kitem:hover,.kitem:focus-visible{transform:translateY(-2px)}
@@ -488,6 +497,8 @@ html.noanim .kitem,html.noanim .kslot{transition:none}
 .hl b{font-family:var(--f-type);font-size:12px;letter-spacing:0;color:var(--ke-bone)}
 #fearBar{width:100%;height:5px;background:#2a2622;border:0;margin:3px 0 0}
 #fearFill{height:100%;width:100%;background:#c9bfa8;transition:width .3s}
+/* sinir sadece karavandaki panoda görünür: kutuda yalnız fener pili ve takviye süreleri kalır */
+#fearBox .hav,#fearBox .hl,#fearBox #fearBar{display:none}#fearBox{padding:6px 10px}#fearBox .hmeta{width:auto}#fearBox .hl2{margin-top:0}#fearBox:not(:has(#hBat:not(:empty),#boosts:not(:empty))){display:none}
 .hl2{display:flex;gap:8px;margin-top:4px;font-family:var(--f-type);font-size:11px;color:#a59d8f;min-height:0}
 .hl2:empty{display:none}
 .hl2>span{display:flex;align-items:center;gap:3px}
@@ -722,7 +733,7 @@ html.noanim .slot,html.noanim .hb,html.noanim #fearFill{transition:none}
     <span class="hb" id="hCode" title="Oda kodunu paylaş"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg><b>····</b></span>
   </div>
   <div id="hStrip"><span id="hPhase">—</span><span id="hRoom">—</span><span id="hGoal"></span></div>
-  <div id="fearBox" title="Sinir: karanlıkta, avda ve katil yakındayken düşer; düşükse katil seni daha çok hedefler">
+  <div id="fearBox">
     <span class="hav"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></span>
     <div class="hmeta"><div class="hl"><span>Sinir</span><b id="fearVal">100</b></div><div id="fearBar"><div id="fearFill"></div></div><div class="hl2"><span id="hBat"></span><span id="boosts"></span></div></div>
   </div>
@@ -775,6 +786,17 @@ html.noanim .slot,html.noanim .hb,html.noanim #fearFill{transition:none}
   </div>
 </div>
 
+<div id="panoUI" class="ov hidden">
+  <div class="panel locker" style="width:min(700px,100%)">
+    <div class="ptop"><span class="ptitle">Mantar pano</span><small>SİNİR · NASIL ÇALIŞIR</small><button class="osx x" data-close aria-label="Kapat"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="pbody"><div id="panoBody" class="pano">
+      <div class="pnote" style="--r:-1.5deg"><h4>Sinirin</h4><div class="pbig" id="panoVal">100</div><div class="pbar"><i id="panoFill"></i></div><p id="panoState">Karavanda dinleniyorsun: hızla dolar.</p></div>
+      <div class="pnote" style="--r:1deg"><h4>Düşürür</h4><ul><li>Karanlık oda</li><li>Av sırasında olmak</li><li>Şüphelinin yakında olması (çok hızlı)</li><li>Yaslı Gelin'in seçtiği kişi olmak</li><li>Arkadaşın ölünce (−15)</li><li>Ceset görünce (−8)</li><li>Fırlatılan eşyaya çarpmak (−6)</li></ul></div>
+      <div class="pnote up" style="--r:-.6deg"><h4>Yükseltir</h4><ul><li>Aydınlık oda</li><li>Dışarıda, bahçede olmak</li><li>Karavanda dinlenmek (en hızlı)</li><li>Adrenalin (+25)</li></ul></div>
+      <div class="pnote" style="--r:1.4deg"><h4>Sinir düşükse</h4><ul><li>Şüpheli seni daha uzaktan fark eder (%30'a kadar)</li><li>Avda ilk hedef sen olursun</li><li>Yaslı Gelin seni seçer</li><li>Ekip korkarsa av daha sık gelir</li></ul></div>
+    </div></div>
+  </div>
+</div>
 <div id="rackUI" class="ov hidden">
   <div class="panel locker" style="width:min(640px,100%)">
     <div class="ptop"><span class="ptitle">Ekipman rafı</span><small>ÇANTA · EN FAZLA 4 EŞYA</small><button class="osx x" data-close aria-label="Kapat"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
@@ -795,13 +817,13 @@ html.noanim .slot,html.noanim .hb,html.noanim #fearFill{transition:none}
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="char.js?v=12"></script>
+<script src="char.js?v=13"></script>
 <script src="data.js?v=21"></script>
 <script src="core.js?v=11"></script>
-<script src="draw.js?v=31"></script>
+<script src="draw.js?v=36"></script>
 <script src="game.js?v=13"></script>
-<script src="render.js?v=18"></script>
-<script src="ui.js?v=24"></script>
+<script src="render.js?v=19"></script>
+<script src="ui.js?v=26"></script>
 <script src="net.js?v=12"></script>
 <script>boot();</script>
 </body>

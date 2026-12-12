@@ -153,6 +153,19 @@ function visOf(s, vr, lights, e) {
   return Math.min(1, a * 1.1);
 }
 const VSEAT = { C: null, m: {}, n: 0 };
+// karavandaki mantar panoda canlı sinir kartı (sağdaki notun yerine)
+function drawPanoCard(g, s) {
+  const o = s.O.find(q => q.t === 'tvwall'); if (!o || typeof fear === 'undefined') return;
+  const u = 1 / 32, x = o.x + 92 * u, y = o.y + 3 * u, w = 20 * u, h = 20 * u, v = Math.round(fear);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + u, y + u, w, h);
+  g.fillStyle = '#f2ead8'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#8a1f1a'; g.font = `700 ${4.2 * u}px monospace`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText('SİNİR', x + w / 2, y + 2.5 * u);
+  g.fillStyle = '#2a2018'; g.font = `700 ${7 * u}px monospace`; g.fillText(String(v), x + w / 2, y + 7 * u);
+  g.fillStyle = '#d2c8b2'; g.fillRect(x + 2 * u, y + 15.5 * u, w - 4 * u, 2 * u);
+  g.fillStyle = fear > 60 ? '#8a9a6a' : fear > 30 ? '#c98a3a' : '#b02a24'; g.fillRect(x + 2 * u, y + 15.5 * u, (w - 4 * u) * v / 100, 2 * u);
+  g.fillStyle = '#c8281e'; g.beginPath(); g.arc(x + w / 2, y + 0.5 * u, 1.7 * u, 0, 7); g.fill();
+  g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+}
 function render(dt) {
   const w = cv.width, h = cv.height, now = performance.now();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
@@ -186,6 +199,7 @@ function render(dt) {
   if (s.id === 'house' && wxNow() === 'kar') ctx.drawImage(snowArt(s), 0, 0);
   ctx.setTransform(S, 0, 0, S, -camX * S, -camY * S);
   drawDynamic(ctx, s, now);
+  if (s.van) drawPanoCard(ctx, s);
   const C = G.C, inHouse = s.id === 'house' && C;
   // aranan eşyalar (açık çekmece işareti)
   if (s.id === 'house') drawSearched(ctx, s, now);

@@ -346,3 +346,42 @@ function holdSpr(look, dir, frame, k, up) {
   }
   return PCACHE[key] = c;
 }
+
+/* =================== ÇÖMELME =================== */
+// gerçek çömelme: üst gövde CROUCH_DROP px aşağı iner, bacaklar bükülür. dir 2 = 1'in aynası; step: yürürken ayak kıpırtısı
+const CROUCH_DROP = 9;
+function crouchSpr(look, dir, step, held) {
+  const key = 'C' + (look && typeof look === 'object' ? lookKey(look) : JSON.stringify(look)) + dir + step + (held || ''); if (PCACHE[key]) return PCACHE[key];
+  const DROP = CROUCH_DROP;
+  if (dir === 2) return PCACHE[key] = mirror(crouchSpr(look, 1, step, held));
+  const src = held ? holdSpr(look, dir, 0, held) : charSpr(look, dir, 0);
+  const c = cnv(32, 48), g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const pants = look.pants || '#3d5a8a', pD = shade(pants, -30), pDD = shade(pants, -52), pL = shade(pants, 22);
+  const boot = look.armB, sC = boot || '#ecebf0', sD = boot ? shade(boot, -40) : '#a9a8b4', sK = boot ? shade(boot, 30) : '#3a3a48';
+  const shoe = (x, y, w, toeL) => { r(x, y, w, 3, sC); r(x, y + 2, w, 1, sD); if (!boot) { r(x + 1, y, w - 3, 1, sK); r(toeL ? x : x + w - 2, y + 1, 2, 1, '#ffffff'); } else r(x, y, w, 1, sK); };
+  const top = 35, by = top + DROP; // gövdenin yeni alt kenarı
+  if (dir === 1) {
+    // yandan: arka bacak katlanmış (topuk kalçanın altında), dizi göğse yakın ön bacak, gövde öne eğik
+    r(15, by - 3, 6, 5, pD); r(15, by - 3, 6, 1, pDD); shoe(14, 45, 7, true);
+    g.drawImage(src, 0, 23, 32, top - 23, -1, 23 + DROP, 32, top - 23); // gövde
+    g.drawImage(src, 0, 0, 32, 23, -2, DROP, 32, 23); // baş biraz daha önde
+    r(6, by - 6, 11, 4, pants); r(6, by - 6, 11, 1, pL); r(5, by - 6, 3, 4, pL); r(16, by - 3, 1, 1, pD); // uyluk, diz önde ve yukarıda
+    r(6, by - 2, 4, 47 - by, pD); r(9, by - 2, 1, 47 - by, pDD); // kaval
+    shoe(3 - step, 45, 7, true);
+  } else {
+    g.drawImage(src, 0, 0, 32, top, 0, DROP, 32, top);
+    if (dir === 3) {
+      // arkadan: kalça ve topuklar
+      r(9, by - 2, 14, 4, pants); r(15, by - 2, 2, 4, pD); r(9, by - 2, 14, 1, pL); r(9, by + 2, 14, 1, pDD);
+      r(7, by, 3, 3, pD); r(22, by, 3, 3, pD);
+      r(7, 45 - step, 7, 3, sC); r(7, 47 - step, 7, 1, sD); r(18, 45, 7, 3, sC); r(18, 47, 7, 1, sD);
+    } else {
+      // önden: dizler gövdenin önüne kalkar, iki yana açık
+      r(7, by - 6, 7, 5, pants); r(18, by - 6, 7, 5, pants); r(7, by - 6, 7, 1, pL); r(18, by - 6, 7, 1, pL);
+      r(13, by - 5, 1, 4, pD); r(18, by - 5, 1, 4, pD); r(14, by - 2, 4, 2, pDD);
+      r(7, by - 1, 5, 46 - by, pD); r(20, by - 1, 5, 46 - by, pD); r(11, by - 1, 1, 46 - by, pDD); r(20, by - 1, 1, 46 - by, pDD);
+      shoe(6, 45 - step, 7, true); shoe(19, 45, 7, false);
+    }
+  }
+  return PCACHE[key] = c;
+}

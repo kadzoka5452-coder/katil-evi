@@ -811,10 +811,8 @@ function emoLook(p, look) {
 }
 // eğilmiş karakter: gövdenin üst kısmı alçalır, dizler bükülür
 function drawCrouch(g, look, face, x, y, rp, alpha, held) {
-  const sp = held ? holdSpr(look, face, 0, held) : charSpr(look, face, 0), k = rp.mov ? Math.sin(rp.ph * Math.PI * 4) * 0.025 : 0;
-  g.drawImage(sp, 0, 0, 32, 34, x - 0.5, y - 0.86 + k, 1, 1.06);
-  g.fillStyle = look.pants || '#3d5a8a'; g.fillRect(x - 0.3, y + 0.16 + k, 0.6, 0.12);
-  g.fillStyle = '#2a2a2a'; g.fillRect(x - 0.32, y + 0.26, 0.22, 0.06); g.fillRect(x + 0.1, y + 0.26, 0.22, 0.06);
+  const step = rp.mov && Math.sin(rp.ph * Math.PI * 4) > 0 ? 1 : 0, k = rp.mov ? Math.sin(rp.ph * Math.PI * 4) * 0.015 : 0;
+  g.drawImage(crouchSpr(look, face, step, held), x - 0.5, y - 1.25 + k, 1, 1.5);
 }
 // elde tutulan mumun alevi / UV fenerin camı hafifçe parlar
 function heldGlow(g, k, face, x, y, now, up, id) {
@@ -859,9 +857,9 @@ function drawPlayer(g, p, rp, now) {
   }
   if (rp.run && rp.mov && Math.floor(now / 90) % 2) { g.fillStyle = 'rgba(200,190,170,.35)'; g.fillRect(x - Math.cos(rp.dir) * 0.35 - 0.05, y - Math.sin(rp.dir) * 0.2, 0.1, 0.1); }
   // kafa lambası (saklanınca söner; pil bitince oyun zayıf ışık vermeye devam eder, cam da yanık kalır)
-  if (!p.dead) drawHeadlamp(g, x + sx, y, face, !!(p.cr && !em), p.hid < 0, em === 'sit' ? 0.25 : (p.cr && !em) ? 0 : -hop);
+  if (!p.dead) drawHeadlamp(g, x + sx, y, face, !!(p.cr && !em), p.hid < 0 ? (p.id === myId ? lampLevel(now) : 1) : 0, em === 'sit' ? 0.25 : (p.cr && !em) ? 0 : -hop);
   // eldeki eşya
-  if ((held === 'mum' || held === 'uv') && face !== 3 && !p.dead) heldGlow(g, held, face, x + sx, p.cr ? y + 0.39 : y - hop, now, up, p.id);
+  if ((held === 'mum' || held === 'uv') && face !== 3 && !p.dead) heldGlow(g, held, face, x + sx, p.cr && !em ? y + CROUCH_DROP / 32 : y - hop, now, up, p.id);
   if (em === 'wave' || em === 'come') {
     const side = face === 1 ? -1 : 1;
     g.save(); g.translate(x + side * 0.38, y - 0.85); g.rotate(em === 'wave' ? Math.sin(now / 120) * 0.5 : side * 1.2);
@@ -1049,42 +1047,87 @@ function flFill(g, ox, oy, rays, half) {
   for (const r of rays) if (Math.abs(r.da) <= half + 1e-6) g.lineTo(r.x, r.y);
   g.closePath(); g.fill();
 }
-function flFlicker(L, now) { // pil azalınca hafif titreme
-  if (!L.isMe || L.sc > 0.75) return 1;
-  return 1 - ((0.75 - L.sc) / 0.35) * 0.25 * Math.max(0, Math.sin(now / 31) * Math.sin(now / 173 + 1.3));
+// ölmekte olan pil (pil %25'in altında, sadece kendi fenerin, sadece evde):
+// arada düzensiz hafif dalgalanma + birkaç saniyede bir rastgele arıza: kekeme / kararıp sönme / sönüp geri dönme
+const BLINK = { next: 0, k: null, snd: [], dead: false };
+function lampNoise(x) { // yumuşak değer gürültüsü (0..1)
+  const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f), h = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  return h(i) * (1 - u) + h(i + 1) * u;
+}
+function lampFault(now) { // anahtar noktalar [zaman, parlaklık]; aynı zamandaki iki nokta ani geçiştir
+  const R = Math.random, k = [[now, 1]], snd = [], dead = bat <= 0, low = bat < 0.1;
+  let t = now; const at = (dt, v) => { t += dt; k.push([t, v]); }, hold = (dt, v) => { at(0, v); at(dt, v); };
+  const pick = R(), pDie = dead ? 0.45 : low ? 0.3 : 0.1;
+  if (pick < pDie) { // sönüp geri dönme: kısa çırpınma, tam karanlık, 1–2 başarısız deneme, yanar
+    at(30, 0.15); at(30, 0.8); hold(0, 0); snd.push([t, 0.5]); hold(600 + R() * 600, 0);
+    for (let i = 0, n = 1 + (R() * 2 | 0); i < n; i++) { hold(40 + R() * 40, 0.3 + R() * 0.3); hold(120 + R() * 200, 0); }
+    hold(50, 0.7); at(80, 1);
+  } else if (pick < pDie + 0.3) { // kararıp sönme
+    at(400 + R() * 250, 0.4 + R() * 0.1); hold(0, 0); snd.push([t, 0.45]); hold(200 + R() * 200, 0);
+    hold(40, 0.7); hold(60, 0.1); at(0, 0.9); at(90, 1);
+  } else { // kekeme: gevşek kontak
+    for (let i = 0, n = 3 + (R() * 4 | 0); i < n; i++) {
+      const deep = R() < 0.4, v = deep ? 0.02 + R() * 0.1 : 0.3 + R() * 0.4;
+      if (deep) snd.push([t, 0.25]);
+      hold(20 + R() * 70, v); hold(25 + R() * 110, 0.85 + R() * 0.15);
+    }
+    at(0, 1);
+  }
+  const gap = dead ? 0.6 + R() * 1.2 : low ? 1 + R() * 2 : 3 + R() * 3;
+  BLINK.k = k; BLINK.snd = snd; BLINK.next = t + gap * 1000;
+}
+function lampLevel(now) { // 1 = tam ışık, 0 = sönük
+  const me = G && G.players[myId];
+  if (typeof bat === 'undefined' || bat >= 0.25 || !me || me.scene !== 'house') { BLINK.dead = false; return 1; }
+  if (bat <= 0 && !BLINK.dead) { // pil bitti: son bir çırpınma, sonra fener tamamen söner
+    BLINK.dead = true; const R = Math.random; let t = now; const k = [[t, 1]], hold = (dt, v) => { k.push([t, v]); t += dt; k.push([t, v]); };
+    hold(60, 0.3); hold(90, 0.8); hold(120, 0.05); hold(50, 0.5); hold(160 + R() * 80, 0); hold(40, 0.25); k.push([t, 0]); k.push([t + 1e9, 0]);
+    BLINK.k = k; BLINK.snd = [[now + 150, 0.5], [now + 420, 0.35]]; BLINK.next = Infinity;
+  } else if (bat > 0 && BLINK.dead) { BLINK.dead = false; BLINK.next = 0; }
+  if (now >= BLINK.next) lampFault(now);
+  while (BLINK.snd.length && now >= BLINK.snd[0][0]) { const [, gn] = BLINK.snd.shift(); if (typeof sPlay === 'function') sPlay(['it_cizirti'], gn, null, 0.9 + Math.random() * 0.2); }
+  let v = 1; const k = BLINK.k;
+  if (k && now < k[k.length - 1][0]) for (let i = k.length - 2; i >= 0; i--) if (now >= k[i][0]) { const [t0, a] = k[i], [t1, b] = k[i + 1]; v = t1 > t0 ? a + (b - a) * (now - t0) / (t1 - t0) : b; break; }
+  if (BLINK.dead) return v;
+  const amp = 0.04 + Math.max(0, 0.25 - bat) * 0.45; // arada hafif, düzensiz dalgalanma
+  return v * (1 - amp * lampNoise(now / 85));
+}
+function flFlicker(L, now) {
+  if (!L.isMe) return 1;
+  return lampLevel(now);
 }
 function drawFlash(g, s, L, now) { // karanlık katmanına (destination-out) feneri çizer
-  const a0 = (L.isMe ? 1 : 0.8) * flFlicker(L, now), gr0 = L.hid ? FL.hidR : FL.glow;
+  const fl = flFlicker(L, now), a0 = (L.isMe ? 1 : 0.8) * fl, ag = L.isMe ? Math.max(fl, 0.3) : a0, gr0 = L.hid ? FL.hidR : FL.glow;
   const rp = flRing(s, L.x, L.y, gr0, SET.gfx === 0 ? 32 : 48);
   const gg = g.createRadialGradient(L.x, L.y, 0, L.x, L.y, gr0);
-  gg.addColorStop(0, `rgba(0,0,0,${(L.hid ? 0.5 : 0.62) * a0})`); gg.addColorStop(0.5, `rgba(0,0,0,${(L.hid ? 0.3 : 0.34) * a0})`); gg.addColorStop(1, 'rgba(0,0,0,0)');
+  gg.addColorStop(0, `rgba(0,0,0,${(L.hid ? 0.5 : 0.62) * ag})`); gg.addColorStop(0.5, `rgba(0,0,0,${(L.hid ? 0.3 : 0.34) * ag})`); // fener sönse de gözler etrafı az görür gg.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gg; g.beginPath(); g.moveTo(rp[0], rp[1]); for (let i = 2; i < rp.length; i += 2) g.lineTo(rp[i], rp[i + 1]); g.closePath(); g.fill();
   if (L.hid) return;
-  const ox = L.x + Math.cos(L.dir) * FL.off, oy = L.y + Math.sin(L.dir) * FL.off, Rr = FL.range * L.sc, rays = flFan(s, ox, oy, L.dir, Rr); // gölge ışınları ayaktan (duvar dibinde kaybolmasın)
+  const ox = L.x + Math.cos(L.dir) * FL.off, oy = L.y + Math.sin(L.dir) * FL.off, Rr = FL.range * L.sc * (0.55 + 0.45 * fl), rays = flFan(s, ox, oy, L.dir, Rr); // gölge ışınları ayaktan (duvar dibinde kaybolmasın)
   const [ax, ay] = lampPos(L.x, L.y, faceOf(L.dir), !!(L.p && L.p.cr)); // çizim kafa lambasından
   for (const [half, wgt] of flLayers()) {
     const A = wgt * a0, gc = g.createRadialGradient(ax, ay, 0, ax, ay, Rr);
     gc.addColorStop(0, `rgba(0,0,0,${A * 0.55})`); gc.addColorStop(0.12, `rgba(0,0,0,${A})`); gc.addColorStop(0.45, `rgba(0,0,0,${A * 0.85})`); gc.addColorStop(0.8, `rgba(0,0,0,${A * 0.35})`); gc.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gc; flFill(g, ax, ay, rays, half);
   }
-  L.rays = rays; L.ox = ax; L.oy = ay; // sıcak renk için tekrar kullanılır
+  L.rays = rays; L.ox = ax; L.oy = ay; L.fl = fl; // sıcak renk için tekrar kullanılır
 }
 function flashTint(g, L) { // fener ışığına hafif sıcak renk (karanlık katmanından sonra, sahneye)
   if (L.hid || !L.rays) return;
-  const Rr = FL.range * L.sc, gc = g.createRadialGradient(L.ox, L.oy, 0, L.ox, L.oy, Rr);
-  gc.addColorStop(0, 'rgba(255,214,150,.16)'); gc.addColorStop(0.5, 'rgba(255,200,130,.08)'); gc.addColorStop(1, 'rgba(255,190,120,0)');
+  const w = 1 - (L.fl ?? 1), Rr = FL.range * L.sc * (0.55 + 0.45 * (L.fl ?? 1)), gc = g.createRadialGradient(L.ox, L.oy, 0, L.ox, L.oy, Rr); // zayıf akımda ışık turuncuya kayar
+  gc.addColorStop(0, `rgba(255,${214 - 50 * w | 0},${150 - 70 * w | 0},${0.16 + 0.1 * w})`); gc.addColorStop(0.5, `rgba(255,${200 - 50 * w | 0},${130 - 60 * w | 0},${0.08 + 0.06 * w})`); gc.addColorStop(1, 'rgba(255,190,120,0)');
   g.save(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = gc; flFill(g, L.ox, L.oy, L.rays, 0.5); g.restore();
 }
 // ---- kafa lambası: ışık karakterin alnındaki lambadan çıkar ----
 // Karakter görseli 32×48 (dünyada 1×1.5, y-1.25'ten başlar); alın satırı ≈ 11. piksel.
 function lampPos(x, y, face, cr) {
-  const row = 11, ly = cr ? y - 0.86 + row * 1.06 / 34 : y - 1.25 + row / 32;
-  const lx = face === 1 ? x - 0.29 : face === 2 ? x + 0.29 : x;
+  const row = 11, ly = cr ? y - 1.25 + (row + CROUCH_DROP) / 32 : y - 1.25 + row / 32;
+  const lean = cr ? 2 / 32 : 0, lx = face === 1 ? x - 0.29 - lean : face === 2 ? x + 0.29 + lean : x;
   return [lx, ly];
 }
 function drawHeadlamp(g, x, y, face, cr, on, dy) { // karakterin üstüne kayış + lamba (dy: zıplama/oturma kayması)
   const [lx, ly0] = lampPos(x, y, face, cr), ly = ly0 + dy, u = 1 / 32, P = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(a, b, c, d); };
-  const strap = '#1e1e22', body = '#3a3d44', lens = on ? '#fff6c8' : '#6a6a5a', rim = '#9aa0a8';
+  const strap = '#1e1e22', body = '#3a3d44', lens = on >= 0.6 ? '#fff6c8' : on > 0.2 ? '#c9a45e' : '#6a6a5a', rim = '#9aa0a8';
   if (face === 3) { P(x - 9 * u, ly - u, 18 * u, 2 * u, strap); P(x - 2 * u, ly - 2 * u, 4 * u, 4 * u, body); return; } // arkadan: kayış + pil kutusu
   if (face === 0) { // önden: alnın ortasında lamba
     P(x - 10 * u, ly - u, 20 * u, 2 * u, strap);

@@ -110,3 +110,4 @@ https://bigsoundbank.com — kayıtlar: Joseph Sardin. Her biri kısa bir kesit,
 | it_ayna | 1335 | Cheers, Champagne Flute #1 |
 | it_termo | 2191 | Thermostat #1 |
 | it_video | 2254 | Digital watch, beep #1 |
+| it_cizirti | 2145 | Flashing light bulb #3 (baş/son sessizlik kesildi) |

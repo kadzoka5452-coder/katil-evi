@@ -233,17 +233,40 @@ function localControl(dt) {
   if (wantRun) { stamina -= dt / 3.4; if (stamina <= 0) { stamina = 0; tired = true; } }
   else { stamina = Math.min(1, stamina + dt / (mag > 0.1 ? 6 : 4)); if (tired && stamina > 0.4) tired = false; }
   me.run = wantRun && me.spd > 3;
-  // hız yumuşak artar/azalır: yürüme ↔ koşu geçişi
-  const target = (mag < 0.1 ? 0 : me.dead ? 2.8 : me.cr ? 1.25 : wantRun ? 4.6 * (energyT > 0 ? 1.25 : 1) : 2.1 * (energyT > 0 ? 1.15 : 1)) * (dazeT > 0 ? 0.4 : 1);
-  me.spd += (target - me.spd) * Math.min(1, dt * (target > me.spd ? 4.5 : 10));
+  // hız: hızlı kalkış (≈0,15 sn), koşuya yumuşak geçiş; nefes bitince yorgun yürüyüş
+  const walkV = tired ? 1.7 : 2.1;
+  const target = (mag < 0.1 ? 0 : me.dead ? 2.8 : me.cr ? 1.25 : wantRun ? 4.6 * (energyT > 0 ? 1.25 : 1) : walkV * (energyT > 0 ? 1.15 : 1)) * (dazeT > 0 ? 0.4 : 1);
+  const mode = me.cr ? 'pc' : 'p', lv = me._lv;
+  if (mag > 0.1) {
+    // koşarken ters yöne dönüş: bir anlık yavaşlama (ağırlık hissi)
+    if (lv && me.spd > 3 && vx * lv[0] + vy * lv[1] < -0.3) me.spd = Math.max(walkV, me.spd * 0.55);
+    me.spd += (target - me.spd) * Math.min(1, dt * (target > me.spd ? (me.spd < 2 ? 14 : 6) : 10));
+  }
   if (mag > 0.1 && me.spd > 0.05) {
     if (me.emote) me.emote = null;
-    const ox = me.x, oy = me.y;
-    moveC(s, me, vx * me.spd * dt, vy * me.spd * dt, PR, me.cr ? 'pc' : 'p');
+    const ox = me.x, oy = me.y, want = me.spd * dt;
+    moveC(s, me, vx * want, vy * want, PR, mode);
+    // köşe kaydırma: kapı kasasına / eşya köşesine sürtünce boşluğa doğru kay
+    if (Math.hypot(me.x - ox, me.y - oy) < want * 0.5 && (Math.abs(vx) > 0.85 || Math.abs(vy) > 0.85)) {
+      const px = -vy, py = vx; let best = 0;
+      for (let o = 0.06; o <= 0.361 && !best; o += 0.06) for (const sg of [1, -1]) {
+        const nx = me.x + px * o * sg, ny = me.y + py * o * sg;
+        if (!hits(s, nx, ny, PR, mode) && !hits(s, nx + vx * 0.15, ny + vy * 0.15, PR, mode)) { best = o * sg; break; }
+      }
+      if (best) { const st = Math.sign(best) * Math.min(Math.abs(best), want); moveC(s, me, px * st, py * st, PR, mode); }
+    }
     me.dir = lerpAng(me.dir, Math.atan2(vy, vx), dt * 12);
     if (Math.hypot(me.x - ox, me.y - oy) < me.spd * dt * 0.2) me.spd *= 0.8;
-    stepSound(dt, me);
-  } else if (mag < 0.1) me.spd = Math.max(0, me.spd - dt * 12);
+    me._lv = src === 'walk' ? null : [vx, vy];
+  } else if (mag < 0.1) {
+    // tuş bırakılınca kısa yavaşlama (≈0,1 sn); otomatik yürüyüş, saklanma, ekran açıkken anında dur
+    if (lv && me.spd > 0.05 && me.hid < 0 && !me.down && !me.gone && !hold && !uiOpen()) {
+      me.spd = Math.max(0, me.spd - dt * 36);
+      moveC(s, me, lv[0] * me.spd * dt, lv[1] * me.spd * dt, PR, mode);
+    } else me.spd = 0;
+    if (me.spd <= 0) me._lv = null;
+  }
+  stepSound(dt, me);
   if (me.emote) { const E = EMO[me.emote.k]; if (!E || !active(me) || me.hid >= 0 || (E.dur && Date.now() - me.emote.t > E.dur)) me.emote = null; }
   me.hand = heldItem(); me.shoes = inv.includes('ayakkabi'); me.tz = inv.includes('telsiz'); me.scentT = G.t + scentT; me.talk = typeof micTalking !== 'undefined' && micTalking;
   deviceTick(dt, me);
@@ -777,7 +800,12 @@ const SFX_SYN = { ...sfx }, SFX_REC = {
 for (const k in SFX_REC) sfx[k] = (...a) => { const [n, g] = SFX_REC[k](...a); if (!sPlay(n, g)) SFX_SYN[k](...a); };
 function vib(p) { if (!SET.vib) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
 let hbT = 0, stT = 0, myStepT = 0;
-function stepSound(dt, me) { myStepT -= dt * me.spd; if (myStepT <= 0) { myStepT = 1.2; if (!me.cr && !me.dead) playStep(surfaceAt(me.scene, me.x, me.y), me.run ? 0.11 : 0.05, 0, false); } }
+// adım sesi: animasyonda ayak yere bastığı anda çalar (draw.js rpos → r.foot)
+function stepSound(dt, me) {
+  const r = RP.get('p' + me.id); if (!r) return;
+  const n = r.foot | 0; r.foot = 0;
+  if (n > 0 && me.spd > 0.3 && !me.cr && !me.dead) playStep(surfaceAt(me.scene, me.x, me.y), me.run ? 0.11 : 0.05, 0, false);
+}
 /* ---------------- ADIM VE ÇEVRE SESLERİ (dosyasız, kodla üretilir) ---------------- */
 // zemin türü: w ahşap · t fayans · c halı · b taş/beton · g çimen/toprak · s kaldırım/asfalt · van karavan
 function surfaceAt(sc, x, y) {

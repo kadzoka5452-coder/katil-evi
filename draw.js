@@ -796,7 +796,10 @@ function rpos(e, key, dt, smooth) {
   if (moved < 0.002) { r.still += dt; if (r.still > 0.12) r.spd *= 0.5; } else r.still = 0;
   // döngü uzunluğu: yürüme 1.5 karo, koşu 2.6 karo; arada yumuşak geçiş
   const run = r.spd > 3.3, cyc = run ? 2.6 : 1.5;
-  r.ph = (r.ph + moved / cyc) % 1;
+  // ayak yere basma anları: döngünün 1/4 ve 3/4'ü (adım sesi bunu dinler)
+  const ph2 = r.ph + moved / cyc;
+  r.foot = (r.foot || 0) + Math.floor(ph2 * 2 + 0.5) - Math.floor(r.ph * 2 + 0.5);
+  r.ph = ph2 % 1;
   r.run = run; r.mov = r.spd > 0.25;
   return r;
 }
@@ -836,7 +839,7 @@ function drawPlayer(g, p, rp, now) {
     if (em === 'sit') { g.drawImage(sp, 0, 0, 32, 36, x - 0.5, y - 1.0, 1, 1.125); g.fillStyle = look.pants || '#3d5a8a'; g.fillRect(x - 0.25, y + 0.1, 0.5, 0.1); }
     else {
       // koşarken hafif öne eğilme
-      if (rp.run && rp.mov && (face === 1 || face === 2)) { g.save(); g.translate(x, y); g.rotate((face === 2 ? 1 : -1) * 0.08); g.drawImage(sp, -0.5 + sx, -1.25 - hop, 1, 1.5); g.restore(); }
+      if (rp.run && rp.mov && (face === 1 || face === 2)) { g.save(); g.translate(x, y); g.rotate((face === 2 ? 1 : -1) * (0.08 + (p.id === myId && stamina < 0.3 ? 0.06 * (1 - stamina / 0.3) : 0))); g.drawImage(sp, -0.5 + sx, -1.25 - hop, 1, 1.5); g.restore(); }
       else g.drawImage(sp, x - 0.5 + sx, y - 1.25 - hop, 1, 1.5);
     }
   }

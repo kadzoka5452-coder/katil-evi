@@ -167,8 +167,12 @@ function render(dt) {
   // kamera
   { // bakış yönüne kayma: fenerin aydınlattığı alan ekranda kalsın (dar dikey ekranda oransal)
     const look = !s.van && !me.dead && me.hid < 0, k = Math.min(1, dt * 2.5);
-    lookX += ((look ? Math.cos(vr.dir) * Math.min(2.6, w / S * 0.25) : 0) - lookX) * k;
-    lookY += ((look ? Math.sin(vr.dir) * Math.min(2.6, h / S * 0.25) : 0) - lookY) * k;
+    const mx = Math.min(2.6, w / S * 0.25), my = Math.min(2.6, h / S * 0.25);
+    // fareyle bakarken kamera bakış yönüne değil, farenin ekran ortasına uzaklığına göre kayar (yoksa dönüp duran bir döngü olur)
+    const mouse = look && typeof aimDir === 'function' && aimDir(me) !== null;
+    const tx = !look ? 0 : mouse ? clamp((mAim.x - innerWidth / 2) / ppt * 0.45, -mx, mx) : Math.cos(vr.dir) * mx;
+    const ty = !look ? 0 : mouse ? clamp((mAim.y - innerHeight / 2) / ppt * 0.45, -my, my) : Math.sin(vr.dir) * my;
+    lookX += (tx - lookX) * k; lookY += (ty - lookY) * k;
   }
   let tcx = vr.x + lookX - w / S / 2, tcy = vr.y - 0.5 + lookY - h / S / 2;
   if (s.w <= w / S) tcx = s.w / 2 - w / S / 2; else tcx = clamp(tcx, -1, s.w + 1 - w / S);

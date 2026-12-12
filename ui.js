@@ -65,6 +65,17 @@ cv.addEventListener('pointerup', e => {
   ptr.id = null; ptr.hold = false;
 });
 cv.addEventListener('pointercancel', e => { if (e.pointerId === ptr.id) { ptr.id = null; ptr.hold = false; } });
+// fareyle bakış (sadece bilgisayar): fare oynayınca karakter fareye döner; dokunmatik kullanılınca ya da fare çıkınca kapanır
+const mAim = { on: false, x: 0, y: 0 };
+cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; mAim.on = true; mAim.x = e.clientX; mAim.y = e.clientY; });
+cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') mAim.on = false; });
+addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') mAim.on = false; }, true);
+addEventListener('blur', () => { mAim.on = false; });
+function aimDir(me) {
+  if (!mAim.on || me.hid >= 0 || me.down || me.gone || me.emote || hold || uiOpen()) return null;
+  const w = screenToWorld(mAim.x, mAim.y), dx = w.x - me.x, dy = w.y + 0.4 - me.y;
+  return Math.hypot(dx, dy) > 0.35 ? Math.atan2(dy, dx) : null;
+}
 function bindHold(el, on, off) {
   el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); on(); }, { passive: false });
   el.addEventListener('touchend', e => { e.preventDefault(); off && off(); }, { passive: false });
@@ -264,7 +275,7 @@ function localControl(dt) {
       }
       if (best) { const st = Math.sign(best) * Math.min(Math.abs(best), want); moveC(s, me, px * st, py * st, PR, mode); }
     }
-    me.dir = lerpAng(me.dir, Math.atan2(vy, vx), dt * 12);
+    if (aimDir(me) === null) me.dir = lerpAng(me.dir, Math.atan2(vy, vx), dt * 12);
     if (Math.hypot(me.x - ox, me.y - oy) < me.spd * dt * 0.2) me.spd *= 0.8;
     me._lv = src === 'walk' ? null : [vx, vy];
   } else if (mag < 0.1) {
@@ -275,6 +286,7 @@ function localControl(dt) {
     } else me.spd = 0;
     if (me.spd <= 0) me._lv = null;
   }
+  const aim = aimDir(me); if (aim !== null) me.dir = lerpAng(me.dir, aim, dt * 18);
   stepSound(dt, me);
   if (me.emote) { const E = EMO[me.emote.k]; if (!E || !active(me) || me.hid >= 0 || (E.dur && Date.now() - me.emote.t > E.dur)) me.emote = null; }
   me.hand = heldItem(); me.shoes = inv.includes('ayakkabi'); me.tz = inv.includes('telsiz'); me.scentT = G.t + scentT; me.talk = typeof micTalking !== 'undefined' && micTalking;

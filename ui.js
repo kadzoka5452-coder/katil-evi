@@ -273,7 +273,7 @@ function localControl(dt) {
 }
 
 /* ---------------- ENVANTER, CİHAZLAR, TAKVİYELER ---------------- */
-let inv = [null, null, null, null], sel = 0, evSent = {}, useCD = 0, compassSpin = 0, recT = 0;
+let inv = [null, null, null, null], sel = 0, evSent = {}, useCD = 0, compassSpin = 0, recT = 0, devBeep = '';
 let fear = 100, bat = 1, dazeT = 0, energyT = 0, scentT = 0, pingMode = false;
 try { const v = JSON.parse(localStorage.getItem('ke_inv') || 'null'); if (Array.isArray(v) && v.length === 4) inv = v.map(x => ITEMS[x] ? x : null); } catch (e) { }
 if (!SAVE.own) { SAVE.own = { ...START_OWN }; saveGame(); }
@@ -301,18 +301,21 @@ function roomTemp(me) {
   if (ri < 0) return 16;
   return G.C.temps[ri] + Math.sin(G.t * 1.3 + ri) * 0.6;
 }
+// eşya kullanım sesleri (gerçek kayıt; yüklenmediyse eski sentez sese döner)
+const IT_SND = { adrenalin: 0.6, pil: 0.55, tuz: 0.55, mum: 0.6, muhur: 0.5, kapan: 0.7, et: 0.6, alarm: 0.5, tel: 0.55, su: 0.55, ayna: 0.5 };
+function itSnd(k, fb) { const n = k === 'alarm' ? 'it_alarm_kur' : 'it_' + k; if (!sPlay([n], IT_SND[k] || 0.5) && fb) fb(); }
 function useItem() {
   const me = G && G.players[myId], it = heldItem(); if (!me || !it || !active(me) || me.hid >= 0 || useCD > 0) return;
   const I = ITEMS[it];
   // takviyeler her yerde kullanılabilir
-  if (it === 'adrenalin') { stamina = 1; tired = false; fear = Math.min(100, fear + 25); toast('💉 Adrenalin! Nefesin yerine geldi.'); consume(); return; }
-  if (it === 'enerji') { energyT = 15; toast('🥤 15 saniye daha hızlısın!'); consume(); return; }
+  if (it === 'adrenalin') { itSnd('adrenalin'); stamina = 1; tired = false; fear = Math.min(100, fear + 25); toast('💉 Adrenalin! Nefesin yerine geldi.'); consume(); return; }
+  if (it === 'enerji') { sPlay(['it_enerji_ac'], 0.55); setTimeout(() => sPlay(['it_enerji_ic'], 0.55), 650); energyT = 15; toast('🥤 15 saniye daha hızlısın!'); consume(); return; }
   if (it === 'koku') { scentT = 60; toast('🌫️ 60 saniye boyunca kokun alınmaz.'); consume(); sfx.spray(); return; }
-  if (it === 'pil') { bat = 1; toast('🔋 Fener pili doldu.'); consume(); return; }
+  if (it === 'pil') { itSnd('pil'); bat = 1; toast('🔋 Fener pili doldu.'); consume(); return; }
   if (me.scene !== 'house' || !G.C || G.phase !== 'case') { toast(I.d); return; }
-  if (I.place) { doAction('place', { k: it }); consume(); useCD = 0.5; sfx.click(); return; }
-  if (it === 'su') { doAction('holy', { dir: me.dir }); consume(); useCD = 1; sfx.spray(); return; }
-  if (it === 'ayna') { doAction('mirror', { dir: me.dir }); useCD = 3; return; }
+  if (I.place) { doAction('place', { k: it }); consume(); useCD = 0.5; itSnd(it, sfx.click); return; }
+  if (it === 'su') { doAction('holy', { dir: me.dir }); consume(); useCD = 1; itSnd('su', sfx.spray); return; }
+  if (it === 'ayna') { doAction('mirror', { dir: me.dir }); useCD = 3; itSnd('ayna'); return; }
   if (it === 'lum') {
     useCD = 1; sfx.spray(); sprayFx.push({ x: me.x, y: me.y - 0.4, a: me.dir, t: performance.now() });
     const ids = []; G.C.blood.forEach((b, i) => { const d = dist(me, b); if (d < 2.8 && (d < 0.8 || Math.abs(angDiff(Math.atan2(b.y - me.y, b.x - me.x), me.dir)) < 0.8) && los(SC.house, me.x, me.y, b.x, b.y)) ids.push(i); });
@@ -341,8 +344,9 @@ function deviceTick(dt, me) {
   me.fear = fear;
   const it = heldItem(), dev = $('dev');
   let html = '';
+  if (it !== 'termo' && it !== 'video') devBeep = '';
   if (inHouse && active(me) && it) {
-    if (it === 'termo') { const t = roomTemp(me); html = `🌡️ <b style="color:${t < 0 ? '#7fd4ff' : t < 10 ? '#cfe8ff' : '#ffd27d'}">${t.toFixed(1)}°C</b>${t < 0 ? ' ❄️' : ''}`; if (t < 0) requestEv('S'); }
+    if (it === 'termo') { const t = roomTemp(me), rk = roomAt(SC.house, me.x, me.y); if (devBeep !== 'termo' + rk) { devBeep = 'termo' + rk; sPlay(['it_termo'], 0.35); } html = `🌡️ <b style="color:${t < 0 ? '#7fd4ff' : t < 10 ? '#cfe8ff' : '#ffd27d'}">${t.toFixed(1)}°C</b>${t < 0 ? ' ❄️' : ''}`; if (t < 0) requestEv('S'); }
     else if (it === 'pusula') {
       const d = dist(G.C.K, me), on = SUSPECTS[G.C.type].ev.includes('P') && d < 6;
       if (on) compassSpin += dt; else compassSpin = Math.max(0, compassSpin - dt);
@@ -351,6 +355,7 @@ function deviceTick(dt, me) {
       if (compassSpin > 1.4) requestEv('P');
     } else if (it === 'uv') html = '🔦 UV açık — ayak izlerine bak';
     else if (it === 'video') {
+      if (devBeep !== 'video') { devBeep = 'video'; sPlay(['it_video'], 0.4); }
       const near = dist(G.C.K, me) < 7 || roomAt(SC.house, me.x, me.y) === G.C.lair, glitch = near && SUSPECTS[G.C.type].ev.includes('B');
       recT = glitch ? recT + dt : Math.max(0, recT - dt * 0.5);
       const frozen = G.C.type === 'takipci' && dist(G.C.K, me) < 8 && Math.floor(performance.now() / 900) % 4 === 0;
@@ -768,7 +773,7 @@ const sfx = {
 };
 /* ---------------- GERÇEK SES KAYITLARI (ses/ klasörü, CC0; kaynaklar ses/KAYNAKLAR.md) ---------------- */
 // Kayıt yüklenemezse eski sentez ses çalar (oyun sessiz kalmaz).
-const SND = {}, SND_LIST = ['chime', 'thud', 'click', 'creak_k1', 'drawer1', 'drawer2', 'door1', 'door2', 'door_close', 'scream1', 'scream2', 'spray', 'shutter', 'static', 'whisper1', 'whisper2', 'switch', 'fuse', 'buzz', 'crash1', 'crash2', 'scrape1', 'scrape2', 'sniff1', 'sniff2', 'knock', 'tin1', 'rattle', 'sting1', 'sting2', 'hunt', 'heart1', 'heart2', 'howl1', 'howl2', 'howl3', 'howl4', 'howl5', 'howl6', 'sob1', 'sob2',
+const SND = {}, SND_LIST = ['chime', 'thud', 'click', 'creak_k1', 'drawer1', 'drawer2', 'door1', 'door2', 'door_close', 'scream1', 'scream2', 'spray', 'shutter', 'static', 'whisper1', 'whisper2', 'switch', 'fuse', 'buzz', 'crash1', 'crash2', 'scrape1', 'scrape2', 'sniff1', 'sniff2', 'knock', 'tin1', 'rattle', 'sting1', 'sting2', 'hunt', 'heart1', 'heart2', 'howl1', 'howl2', 'howl3', 'howl4', 'howl5', 'howl6', 'sob1', 'sob2', 'it_adrenalin', 'it_enerji_ac', 'it_enerji_ic', 'it_pil', 'it_tuz', 'it_mum', 'it_muhur', 'it_kapan', 'it_et', 'it_alarm_kur', 'it_alarm_cal', 'it_tel', 'it_su', 'it_ayna', 'it_termo', 'it_video',
   'owl1', 'owl_b1', 'dog1', 'dog2', 'car', 'fcreak1', 'fcreak2', 'fcreak3', 'drip1', 'drip2', 'drip3', 'tick', 'thunder1', 'thunder2', 'wind', 'rain', 'cricket', 'fridge', 'boiler', 'engine'];
 for (const k of ['w', 't', 'c', 'b', 'g', 's', 'van']) for (let i = 1; i <= 4; i++) SND_LIST.push('step_' + k + i);
 function sndLoad() {
@@ -982,7 +987,7 @@ function handleEvent(e) {
     case 'sniff': if (nearMe(e.x, e.y, 8)) { sfx.sniff(); toast('👃 Bir şey kokunu alıyor…'); } break;
     case 'trapped': toast('🪤 KAPAN TUTTU! Şüpheli bir süre kımıldayamaz.'); sfx.thud(); if (nearMe(e.x, e.y, 14)) vib(80); pings.push({ x: e.x, y: e.y, e: '🪤', sc: 'house', t: performance.now() }); break;
     case 'eat': toast('🥩 Şüpheli yeme saldırdı, oyalanıyor!'); pings.push({ x: e.x, y: e.y, e: '🥩', sc: 'house', t: performance.now() }); break;
-    case 'alarm': if (nearMe(e.x, e.y, 16)) sfx.alarm(); break;
+    case 'alarm': if (nearMe(e.x, e.y, 16) && !sPlay(['it_alarm_cal'], 0.55)) sfx.alarm(); break;
     case 'wire': toast('🧵 Gürültü teli öttü! Şüpheli orada.'); sfx.alarm(); pings.push({ x: e.x, y: e.y, e: '🧵', sc: 'house', t: performance.now() }); break;
     case 'ktel': if (e.id === myId) { toast('🧵 Bir tele takıldın! Etraf çınladı…'); sfx.alarm(); } break;
     case 'sealed': toast('🔯 Mühür bir ruhu hapsetti!'); sfx.chime(); break;

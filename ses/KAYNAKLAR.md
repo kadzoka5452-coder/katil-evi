@@ -88,3 +88,25 @@ https://commons.wikimedia.org/wiki/File:Cry_of_woman.ogg — yazar: AlucardsBrid
 | sob1, sob2 | Cry of woman (1–9 sn, 12–20 sn) |
 
 Uzaktan duyulsun diye hafif boğuklaştırıldı ve yankı eklendi.
+
+## Eşya kullanım sesleri — BigSoundBank (CC0)
+https://bigsoundbank.com — kayıtlar: Joseph Sardin. Her biri kısa bir kesit, ses seviyesi eşitlendi.
+
+| Dosya | BigSoundBank no | Kayıt |
+|---|---|---|
+| it_adrenalin | 0054 | Pen cap |
+| it_enerji_ac | 0116 | Can of soda (opening) |
+| it_enerji_ic | 3247 | Drink from the gourd #1 |
+| it_pil | 0613 | Pen click |
+| it_tuz | 0201 | Raw rice poured into a saucepan |
+| it_mum | 1271 | Match #2 |
+| it_muhur | 3223 | Chalk on bitumen |
+| it_kapan | 1234 | Trap |
+| it_et | 0597 | Slaps |
+| it_alarm_kur | 2656 | Tic Tac Mechanical Alarm Clock #3 |
+| it_alarm_cal | 1373 | Mechanical alarm clock, short ring |
+| it_tel | 3420 | Rope #1 |
+| it_su | 1529 | Splash, small #1 |
+| it_ayna | 1335 | Cheers, Champagne Flute #1 |
+| it_termo | 2191 | Thermostat #1 |
+| it_video | 2254 | Digital watch, beep #1 |

@@ -272,6 +272,7 @@ function render(dt) {
       const a = visOf(s, vr, lights, rp); if (a > 0.02) ents.push({ y: rp.y - (ps.alive ? 0 : 0.3), a, f: () => drawPerson(ctx, ps, rp, now) });
     }
     const K = C.K, kr = rpos({ x: K.x, y: K.y, dir: K.dir, scene: 'house' }, 'K', dt, role === 'guest');
+    if (KACT) { kr.act = KACT; KACT = null; } // ışınlanma sonrası bekleyen animasyon (ui.js kAct)
     let ka = 0;
     if (G.hunt || me.dead) {
       ka = visOf(s, vr, lights, kr);
@@ -294,6 +295,7 @@ function render(dt) {
   }
   ents.sort((a, b) => a.y - b.y).forEach(e => { ctx.globalAlpha = e.a; e.f(); });
   ctx.globalAlpha = 1;
+  if (inHouse && KFX.length) { kfxDraw(ctx, now); ctx.globalAlpha = 1; } // katil efektleri: fırlatılan eşya, kırık parçalar, toz, yere gömülme
   // alçak eşyanın altındaysan masa üstü üstüne tekrar çizilir (altına girdiğin belli olsun)
   for (const p of G.players) { const rp = rpm[p.id]; if (!rp || !p.cr || !lowAt(s, rp.x, rp.y)) continue; const tx = Math.floor(rp.x), ty = Math.floor(rp.y); ctx.fillStyle = 'rgba(40,24,14,.72)'; ctx.fillRect(tx, ty - 0.1, 1, 0.85); }
   if (inHouse && G.hunt && G._kr) { const kr = G._kr, kd = Math.hypot(kr.x - vr.x, kr.y - vr.y); if (kd < 6.5 && los(s, vr.x, vr.y, kr.x, kr.y) && (C.type !== 'fisilti' || kd < 4)) suspectEyes(ctx, C.type, kr, 0.35 + 0.45 * (1 - kd / 6.5)); }

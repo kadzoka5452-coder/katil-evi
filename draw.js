@@ -943,45 +943,617 @@ function drawPerson(g, ps, rp, now) {
 }
 // şüpheli
 const SUS_SC = { pence: 1.25, dehliz: 1.3, acgozlu: 1.3 };
-function drawSuspect(g, type, rp, now, hunt) {
-  const S = SUSPECTS[type], sc = SUS_SC[type] || 1.15, face = faceOf(rp.dir), x = rp.x, y = rp.y;
-  if (S.walls) { // ruhlar: yarı saydam, süzülür
-    const bob = Math.sin(now / 300) * 0.08;
-    g.globalAlpha *= type === 'karanlik' ? 0.85 : 0.55 + 0.25 * Math.sin(now / 90) * (Math.random() < 0.1 ? 1 : 0.3);
-    if (type !== 'karanlik') shadowAt(g, x, y, 0.25);
-    else { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.ellipse(x, y, 0.7, 0.3, 0, 0, 7); g.fill(); }
-    g.drawImage(charSpr(S.look, face, 0), 0, 0, 32, 40, x - 0.5 * sc, y - 1.25 * sc - 0.15 + bob, sc, 1.25 * sc);
-    if (type === 'gelin' && face !== 3) { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x - 0.42 * sc, y - 1.42 * sc + bob, 0.84 * sc, 0.5 * sc); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x - 0.48 * sc, y - 1.0 * sc + bob, 0.96 * sc, 0.9 * sc); }
-    if (type === 'karanlik') { for (let i = 0; i < 5; i++) { const a = now / 400 + i * 1.3; g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(x + Math.cos(a) * 0.45, y - 0.7 + Math.sin(a * 1.3) * 0.5, 0.18, 0, 7); g.fill(); } }
-    if (type === 'gurultucu') { const a = now / 200; emoIcon(g, '🍽️', x + Math.cos(a) * 0.6, y - 1.2 + Math.sin(a) * 0.2, 0.25); }
-    return;
+// şüpheliler: her birine özel yürüyüş ve duruş (durum: K.state). Gövde belden, baş boyundan eğilir.
+let SUS_EYES = [];
+const S_DARK = (type, rp) => type === 'karanlik' && typeof HS === 'function' && G && G.C && ambientAt(HS(), rp.x, rp.y) < 0.3;
+const drawSuspect = (function () {
+  // şüpheli çizimi: yürüyüş, duruş, aletler, saldırı/tepki animasyonları (rp.act) ve dünya efektleri (KFX)
+  const TAU = Math.PI * 2, NECK = 22;
+  const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const sideLean = (face, a) => face === 1 ? -a : face === 2 ? a : 0;
+
+  // ---- piksel çizimler: harf = renk, otomatik koyu dış çizgi ----
+  const PAL = { Z: '#a3ad97', z: '#68735e', K: '#161a14', T: '#ece6d2', B: '#e9e6dc', v: '#b9b4a6', L: '#fbfaf5', n: '#2a1e1e', C: '#8a857a', d: '#8b919b', s: '#c3c9d2', l: '#eef2f7', h: '#1e1e24', w: '#7a4e2a', W: '#3f2716', r: '#9a1414', R: '#5a0808', b: '#b8b2a4', c: '#5a7aa8', m: '#7a2e2e', M: '#4a1a1a', p: '#e6dcc6', y: '#c8a048', k: '#e0cbb0', q: '#8a2a3a', e: '#141418', g: '#9aa0a8' };
+  function spr(rows, ox, oy) {
+    const h = rows.length, w = rows[0].length, c = cnv(w + 2, h + 2), x = c.getContext('2d');
+    x.fillStyle = '#121216';
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (rows[j][i] !== '.') for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) x.fillRect(i + 1 + a, j + 1 + b, 1, 1);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = rows[j][i]; if (k !== '.') { x.fillStyle = PAL[k]; x.fillRect(i + 1, j + 1, 1, 1); } }
+    return { c, w: w + 2, h: h + 2, ox: ox + 1, oy: oy + 1 };
   }
-  shadowAt(g, x, y, 0.4);
-  const sp = charSpr(S.look, face, animFrame(rp));
-  const tool = () => {
-    const side = face === 1 ? -1 : face === 2 ? 1 : (face === 0 ? 1 : -1), hx = x + side * 0.42 * sc, hy = y - 0.62 * sc;
-    g.save(); g.translate(hx, hy); g.rotate(face === 1 ? Math.PI * 0.85 : face === 2 ? Math.PI * 0.15 : Math.PI / 2 + side * 0.3);
-    if (type === 'kasap' || type === 'acgozlu') { g.fillStyle = '#2a1b12'; g.fillRect(-0.04, -0.05, 0.14, 0.1); g.fillStyle = '#c8ccd4'; g.fillRect(0.1, -0.12, 0.3, 0.2); g.fillStyle = '#8a1010'; g.fillRect(0.28, -0.12, 0.12, 0.2); }
-    else if (type === 'takipci') { g.fillStyle = '#2a1b12'; g.fillRect(-0.04, -0.04, 0.14, 0.08); g.fillStyle = '#d8dce4'; g.fillRect(0.1, -0.035, 0.34, 0.07); }
-    else if (type === 'kuklaci') { g.strokeStyle = '#d8d0c0'; g.lineWidth = 0.02; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(0.3, -0.3 + k * 0.15 + Math.sin(now / 200 + k) * 0.05); g.stroke(); } g.fillStyle = '#8a5a3a'; g.fillRect(0.25, -0.35, 0.06, 0.4); }
-    else { g.fillStyle = '#e8e0d0'; for (let k = 0; k < 3; k++) g.fillRect(0.05, -0.1 + k * 0.08, 0.22, 0.03); }
-    g.restore();
+  const SPR = {
+    cleaver: spr(['....dddddddddd', '....sssssshsss', 'wwwwsssssssssr', 'WWWWssssssssrr', '....sssssssrRr', '....sssssssssr', '....llllllllll'], 1.5, 2.5),
+    knife: spr(['....dddddd...', 'wwwwsssssssll', 'WWWWllllll...'], 1.5, 1),
+    hook: spr(['wwwwwww.', 'WWWWWWW.', '...d....', '...s....', '...s....', '...s....', '...s..l.', '...s..s.', '...ls.s.', '....ss..'], 3.5, 0.5),
+    cross: spr(['....wW....', '....wW....', 'wwwwwWwwww', 'WWWWWWWWWW', '....wW....', '....wW....', '....wW....', '....WW....'], 5, 3),
+    doll: spr(['.WWW.', '.kkk.', '.eke.', 'qqqqq', '.qqq.', '.q.q.'], 2.5, 0),
+    claws: spr(['llll..', '....l.', 'llll..', '....l.', 'llll..'], 0, 2.5),
+    plate: spr(['..lllll..', '.llcbcll.', '.llbbbll.', '..lllll..'], 4.5, 2),
+    chair: spr(['W......', 'W......', 'Ww.....', 'W......', 'wwwwwww', 'WWWWWWW', 'W.....W', 'W.....W', 'W.....W'], 3.5, 4.5),
+    book: spr(['mmmmmmm', 'mpppppm', 'mmmmmmm', 'mmmyymm', 'MMMMMMM'], 3.5, 2.5),
+    trap: spr(['s.s.s.s.s.s', 'sssssssssss', 'ddddddddddd', 'g.........g'], 5.5, 2),
+    maskF: spr(['...LLLLLLL...', '..LLBBBBBBv..', '.LBBCBBBBBBv.', '.BBeeCBBeeBv.', '.BBeeBBBeeBv.', '.BBBBBBBBBBv.', '.BBBnBnBnBvv.', '.vBnnnnnnnvv.', '..vBnBnBnvv..', '...vvvvvvv...'], 0, 0),
+    maskS: spr(['...LLLL..', '..LBBBBv.', '.LBCBBBv.', '.BeeBBBv.', 'BBeeBBBv.', 'BBBBBBv..', '.BnBnBv..', '.nnnnBv..', '.BnBnv...', '..vvv....'], 0, 0),
+    dehS: spr(['....zzzz...', '..zzZZZZz..', '.zZZZZZZZz.', 'zZKKZZZZZZz', 'ZZZZZZZZZz.', 'nnnnZZZZz..', 'TnTnnZZz...', '.zzzz......'], 9, 4),
+    dehSo: spr(['....zzzz...', '..zzZZZZz..', '.zZZZZZZZz.', 'zZKKZZZZZZz', 'TnTnZZZZZz.', 'nnnnnZZZz..', 'nnnnnZZz...', 'TnTnzZz....', '.zzz.......'], 9, 4),
+    dehF: spr(['.zZZZZZz.', 'zZZZZZZZz', 'ZKKZZZKKZ', 'ZZZZZZZZZ', 'ZnnnnnnnZ', 'ZTnTnTnTZ', '.znnnnnz.'], 4.5, 2),
+    dehFo: spr(['.zZZZZZz.', 'zZZZZZZZz', 'ZKKZZZKKZ', 'ZTnTnTnTZ', 'ZnnnnnnnZ', 'ZnnnnnnnZ', 'ZTnTnTnTZ', '.zzzzzzz.'], 4.5, 2),
+    cup: spr(['lllll.', 'lcclll', 'lllllb', '.lll..'], 3, 2),
+    frame: spr(['MMMMMMM', 'MyyyyyM', 'MyRnRyM', 'MyyyyyM', 'MMMMMMM'], 3.5, 2.5),
+    meat: spr(['.rrrr..', 'rRrrrrp', 'rrrRrpp', '.rrrr..'], 3.5, 2)
   };
-  if (face === 3) tool();
-  if (type === 'dehliz') { g.save(); g.translate(x, y); g.scale(1.15, 0.82); g.drawImage(sp, -0.5 * sc, -1.25 * sc, sc, 1.5 * sc); g.restore(); }
-  else g.drawImage(sp, x - 0.5 * sc, y - 1.25 * sc, sc, 1.5 * sc);
-  if (type === 'takipci' && face !== 3) { g.fillStyle = '#f4f4f0'; g.fillRect(x - 0.3, y - 1.55, 0.6, 0.45); g.fillStyle = '#111'; g.fillRect(x - 0.18, y - 1.4, 0.1, 0.06); g.fillRect(x + 0.08, y - 1.4, 0.1, 0.06); g.fillRect(x - 0.1, y - 1.22, 0.2, 0.03); }
-  if (type === 'pence' && face !== 3) { g.fillStyle = '#2a2018'; g.beginPath(); g.moveTo(x - 0.35, y - 1.6); g.lineTo(x - 0.25, y - 1.95); g.lineTo(x - 0.1, y - 1.6); g.moveTo(x + 0.1, y - 1.6); g.lineTo(x + 0.25, y - 1.95); g.lineTo(x + 0.35, y - 1.6); g.fill(); }
-  if (type === 'acgozlu' && face !== 3) { g.fillStyle = '#6a4a3a'; g.fillRect(x - 0.1, y - 1.38, 0.2, 0.16); }
-  if (face !== 3) tool();
-}
+  const ITEMS = [SPR.plate, SPR.chair, SPR.book];
+  const GI = [SPR.plate, SPR.book, SPR.cup, SPR.frame, SPR.chair];
+  function pix(g, s, x, y, ang, u, mir) {
+    g.save(); g.translate(x, y); if (mir) g.scale(-1, 1); g.rotate(ang || 0);
+    g.drawImage(s.c, -s.ox * u, -s.oy * u, s.w * u, s.h * u); g.restore();
+  }
+  function limb(g, x0, y0, x1, y1, w, col, end) { // kol: dış çizgili kalın çizgi + el
+    g.lineCap = 'round'; g.strokeStyle = '#121216'; g.lineWidth = w + 0.04; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    if (end) { g.fillStyle = '#121216'; g.fillRect(x1 - 0.065, y1 - 0.065, 0.13, 0.13); g.fillStyle = end; g.fillRect(x1 - 0.045, y1 - 0.045, 0.09, 0.09); }
+  }
+  function trail(g, cx, cy, r, a0, a1, al, mir, n = 1) { // savuruş izi
+    g.save(); g.translate(cx, cy); if (mir) g.scale(-1, 1);
+    for (let k = 0; k < n; k++) { g.strokeStyle = `rgba(255,255,255,${al * (1 - k * 0.25)})`; g.lineWidth = 0.05 - k * 0.012; g.beginPath(); g.arc(0, k * 0.09, r - k * 0.05, a0, a1, a1 < a0); g.stroke(); }
+    g.restore();
+  }
+
+  function parts(g, sp, x, y, sc, o, eyesOut) {
+    const u = sc / 32, rows = o.rows || 48, base = g.getTransform();
+    g.save(); g.translate(x + (o.dx || 0), y + (o.dy || 0)); g.rotate(o.lean || 0); g.scale(o.sx || 1, o.sy || 1);
+    const top = -1.25 * sc, HIP = Math.min(35, rows);
+    if (rows > HIP) g.drawImage(sp, 0, HIP, 32, rows - HIP, -0.5 * sc, top + HIP * u, sc, (rows - HIP) * u);
+    g.save(); g.translate(0, top + HIP * u); g.rotate(o.bend || 0); g.translate(0, -(top + HIP * u));
+    const toW = (px, py) => base.inverse().multiply(g.getTransform()).transformPoint({ x: px, y: py });
+    if (o.armBack) { g.save(); o.armBack(g, u, top, toW); g.restore(); }
+    g.drawImage(sp, 0, NECK, 32, HIP - NECK, -0.5 * sc, top + NECK * u, sc, (HIP - NECK) * u);
+    if (o.torsoFn) { g.save(); o.torsoFn(g, u, top); g.restore(); }
+    g.save(); g.translate(0, top + NECK * u); g.rotate(o.head || 0);
+    if (o.headBack) o.headBack(g, u);
+    g.drawImage(sp, 0, 0, 32, NECK, -0.5 * sc, -NECK * u, sc, NECK * u);
+    if (o.headFn) o.headFn(g, u, toW);
+    if (eyesOut) { const m = base.inverse().multiply(g.getTransform()); for (const ex of eyesOut.xs) { const p = m.transformPoint({ x: (ex - 16) * u, y: (16 - NECK) * u }); eyesOut.pts.push([p.x, p.y]); } }
+    g.restore();
+    if (o.armFn) { g.save(); o.armFn(g, u, top, toW); g.restore(); }
+    g.restore(); g.restore();
+  }
+  // kol: karakterin kendi kolu gibi (omuzdan, gölgeli kumaş + el)
+  const ARMC = {};
+  function armDraw(g, u, sx, sy, a, look, wide) {
+    const k = look.shirt + look.skin, C = ARMC[k] || (ARMC[k] = [shade(look.shirt, -32), look.shirt, look.skin, shade(look.skin, -28)]), w = wide ? 4 : 3, L = 9;
+    g.save(); g.translate(sx, sy); g.rotate(a - Math.PI / 2);
+    g.fillStyle = C[0]; g.fillRect(-w / 2 * u, -u, w * u, (L + 1) * u); g.fillStyle = C[1]; g.fillRect(-w / 2 * u, -u, u, (L + 1) * u);
+    g.fillStyle = C[2]; g.fillRect(-w / 2 * u, L * u, w * u, 2 * u); g.fillStyle = C[3]; g.fillRect(-w / 2 * u, (L + 1.5) * u, w * u, 0.5 * u);
+    g.restore();
+    return [sx + Math.cos(a) * (L + 1) * u, sy + Math.sin(a) * (L + 1) * u];
+  }
+  const NOARM = {};
+  const BLOOD = { kasap: [0.28, 0.15], acgozlu: [0.12, 0.35], pence: [0.06, 0.12] }; // kan damlası: aletin ucu (ileri, aşağı)
+  const STAINS = { kasap: { f: [[12, 26, 3, 2], [13, 28, 2, 3], [18, 30, 3, 2], [19, 32, 1, 2], [11, 33, 2, 1], [16, 24, 1, 2], [21, 27, 1, 1]], s: [[10, 26, 3, 2], [11, 28, 2, 3], [14, 31, 2, 2], [12, 33, 1, 1]] },
+    acgozlu: { f: [[13, 29, 4, 2], [14, 31, 2, 2], [18, 27, 2, 2], [11, 25, 1, 2]], s: [[10, 28, 3, 2], [11, 30, 2, 2]] } };
+
+  // ---- dünya efektleri: uçan eşya, kırık parçalar, toz, yere gömülen şüpheli ----
+  window.KFX = [];
+  window.kfxAdd = (f, L = KFX) => { L.push(f); };
+  window.kfxDraw = function (g, now, L = KFX) {
+    for (let i = L.length - 1; i >= 0; i--) {
+      const f = L[i], p = (now - f.t0) / f.dur;
+      if (p < 0) continue;
+      if (p >= 1) { L.splice(i, 1); if (f.k === 'proj') { kfxAdd({ k: 'shard', x: f.x1, y: f.y1, t0: now, dur: 550, it: f.it }, L); kfxAdd({ k: 'dust', x: f.x1, y: f.y1, t0: now, dur: 450, n: 6 }, L); } continue; }
+      if (f.k === 'proj') {
+        const x = lerp(f.x0, f.x1, p), y = lerp(f.y0, f.y1, p), hgt = Math.sin(p * Math.PI) * 0.9 + (1 - p) * 0.9;
+        g.fillStyle = `rgba(0,0,0,${0.25 + 0.2 * p})`; g.beginPath(); g.ellipse(x, y, 0.16, 0.06, 0, 0, 7); g.fill();
+        pix(g, ITEMS[f.it], x, y - hgt - (1 - p) * 0.65, now / 70, 1 / 26);
+      } else if (f.k === 'shard') {
+        const col = ['#eef2f7', '#7a4e2a', '#7a2e2e'][f.it];
+        for (let k = 0; k < 7; k++) { const a = k * 2.3 + 0.4, v = 0.5 + (k % 3) * 0.25, px = f.x + Math.cos(a) * v * p, py = f.y - 0.1 + Math.sin(a) * v * p * 0.4 - Math.sin(p * Math.PI) * 0.35 * (1 + k % 2); g.fillStyle = col; g.globalAlpha = 1 - p * p; g.fillRect(px - 0.03, py - 0.03, 0.06 + (k % 2) * 0.03, 0.05); }
+        g.globalAlpha = 1;
+      } else if (f.k === 'dust') {
+        for (let k = 0; k < (f.n || 10); k++) { const a = k / (f.n || 10) * TAU, r = 0.15 + p * 0.6, s = 0.12 + p * 0.12; g.fillStyle = `rgba(120,110,95,${0.45 * (1 - p)})`; g.fillRect(f.x + Math.cos(a) * r - s / 2, f.y + Math.sin(a) * r * 0.35 - s / 2 - p * 0.15, s, s); }
+      } else if (f.k === 'sink') {
+        g.fillStyle = `rgba(0,0,0,${0.7 * (1 - p)})`; g.beginPath(); g.ellipse(f.x, f.y, 0.5 * (1 - p * 0.5), 0.2, 0, 0, 7); g.fill();
+        drawSuspectA(g, f.type, { x: f.x, y: f.y, dir: f.dir, mov: false, ph: 0, act: { k: 'sink', t0: f.t0, dur: f.dur } }, now, true, 'patrol');
+      }
+    }
+  };
+
+  // ---- şüpheli çizimi ----
+  // rp.act: { k, t0, dur, tx, ty }  k: atk, throw, trap, eat, blind, seal, mirror, door, spot, rise, sink
+  function drawSuspectA(g, type, rp, now, hunt, stArg) {
+    const act = rp.act && now - rp.act.t0 >= 0 && now - rp.act.t0 < rp.act.dur ? rp.act : null;
+    if (act && (act.k === 'sink' || act.k === 'rise')) { // yere gömülme / yerden çıkma
+      const p = ease((now - act.t0) / act.dur), d = act.k === 'sink' ? p : 1 - p;
+      g.save(); g.beginPath(); g.rect(rp.x - 2, rp.y - 4, 4, 4.06); g.clip();
+      body(g, type, rp, now, hunt, stArg, null, d * 1.7); g.restore();
+      if (d > 0.05) { for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + now / 300, r = 0.35 + (k % 2) * 0.15; g.fillStyle = `rgba(110,100,85,${0.5 * d})`; g.fillRect(rp.x + Math.cos(a) * r - 0.07, rp.y + Math.sin(a) * r * 0.3 - 0.07 - (1 - d) * 0.2, 0.14, 0.14); } }
+      return;
+    }
+    body(g, type, rp, now, hunt, stArg, act, 0);
+  }
+  // ================= KARANLIK: gölge varlık =================
+  const KSIL = {};
+  const silOf = (look, face) => { // siyah siluet + ince mor kenar
+    if (KSIL[face]) return KSIL[face];
+    const s = charSpr({ ...look, noArm: true }, face, 0), c = document.createElement('canvas'); c.width = s.width; c.height = s.height; const q = c.getContext('2d');
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q.drawImage(s, ox, oy);
+    q.globalCompositeOperation = 'source-in'; q.fillStyle = '#2a1e3c'; q.fillRect(0, 0, c.width, c.height);
+    const c2 = document.createElement('canvas'); c2.width = s.width; c2.height = s.height; const q2 = c2.getContext('2d'); q2.drawImage(s, 0, 0); q2.globalCompositeOperation = 'source-in'; q2.fillStyle = '#040406'; q2.fillRect(0, 0, c.width, c.height);
+    q.globalCompositeOperation = 'source-over'; q.drawImage(c2, 0, 0); return (KSIL[face] = c);
+  };
+  const kpath = (g, pts, w, col) => { g.fillStyle = col; for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [c, e] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(c - a, e - b) / (w * 0.5))); for (let k = 0; k <= n; k++) { const t = k / n; g.fillRect(a + (c - a) * t - w / 2, b + (e - b) * t - w / 2, w, w); } } };
+  const tendril = (x0, y0, x1, y1, amp, now, ph, n = 12) => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, px = -dy / l, py = dx / l, pts = []; for (let i = 0; i <= n; i++) { const t = i / n, w = Math.sin(t * Math.PI) * amp * Math.sin(t * 7 + now / 110 + ph); pts.push([x0 + dx * t + px * w, y0 + dy * t + py * w]); } return pts; };
+  const hsh = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+  function drawKaranlik(g, K) {
+    const { x, y0, y, face, now, st, ak, ap, W, Sx, act, sc, ux, uy, dark, ga, mov, S, eyes, rp } = K;
+    const u = sc / 32, fwd = face === 1 ? -1 : face === 2 ? 1 : 0, chase = (st === 'chase' || rp.run) && !ak, atk = ak === 'atk' && act.tx != null;
+    const bob = Math.sin(now / 400) * 0.04 - 0.06; let dx = 0, dy = 0, sx = 0.92, sy = 1.12 + Math.sin(now / 500) * 0.02, bend = 0, head = sideLean(face, 0.18) || 0.16, al = 1;
+    if (mov) { dx += (hsh(Math.floor(now / 160)) - 0.5) * 0.07; if (now % 1900 < 70) al = 0; } // kesik kesik ilerler, bir an yok olur
+    const t2 = now % 2300; if (t2 < 140 && !ak) head += (hsh(Math.floor(now / 2300)) > 0.5 ? 1 : -1) * 0.5; // ani boyun kırılması
+    if (chase) { bend = sideLean(face, 0.35); sy += 0.04; }
+    if (ak === 'spot') { const p = Math.min(1, ap * 1.6); head = Math.sin(now / 25) * 0.18 * (1 - p); dy -= 0.07 * Math.sin(p * Math.PI); }
+    if (atk) { sy += 0.16 * W + 0.06 * Sx; head = sideLean(face, -0.15) * W + sideLean(face, 0.2) * Sx + Math.sin(now / 30) * 0.05 * W; dx += ux * 0.5 * Sx; dy += uy * 0.3 * Sx; bend = sideLean(face, 0.25 * Sx); }
+    const seal = ak === 'seal';
+    // yerdeki karanlık havuz, sürünen damarlar
+    g.globalAlpha = ga * 0.7; g.fillStyle = '#000'; g.beginPath(); g.ellipse(x, y0, 0.62 + Math.sin(now / 600) * 0.05, 0.24, 0, 0, 7); g.fill();
+    g.globalAlpha = ga * 0.55; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + Math.sin(now / 1500 + i) * 0.3, L = 0.55 + 0.3 * Math.sin(now / 700 + i * 2); kpath(g, tendril(x, y0, x + Math.cos(a) * L, y0 + Math.sin(a) * L * 0.4, 0.05, now, i, 6), 0.035, '#050507'); }
+    // vücut (bacaklar yok: belden aşağısı damlayan duman)
+    let SH = null; const O = { rows: 48, head, bend, sx, sy, armFn: (h, u2, top, toW) => { SH = fwd ? [toW(0, top + 25 * u2)] : [toW(-7 * u2, top + 25 * u2), toW(7 * u2, top + 25 * u2)]; },
+      headFn: face === 3 ? null : (h, u2) => {
+        const sd = face === 1 ? 1 : face === 2 ? -1 : 0, R = (x0, y1, w, hh) => h.fillRect((sd < 0 ? -(x0 + w) : x0) * u2, y1 * u2, w * u2, hh * u2);
+        const flare = ak === 'spot' || atk ? 1 : 0, ei = dark ? 1 : 0.7;
+        for (const ex of sd ? [-7] : [-5, 3]) { // gözler: kızıl iğne noktaları
+          h.fillStyle = `rgba(255,30,30,${0.22 * ei + 0.2 * flare})`; R(ex - 1, -7 - flare, 4, 3 + flare * 2);
+          h.fillStyle = `rgba(255,${40 + 120 * flare},${40 + 100 * flare},${ei})`; R(ex, -6, 2, 1); if (flare || dark) { h.fillStyle = '#ffe0e0'; R(ex + (sd ? 0 : ex < 0 ? 1 : 0), -6, 1, 1); }
+        }
+        const grin = atk ? 1 : ak === 'spot' ? 1 : chase ? 0.8 : now % 5200 < 700 ? 0.6 : 0; // kulaktan kulağa sırıtış
+        if (grin > 0) {
+          const open = atk ? Math.round(5 * Math.max(W, Sx)) : ak === 'spot' ? 1 : 0, cs = sd ? [-10, -3] : [-7, 6];
+          for (let c = cs[0]; c <= cs[1]; c++) { const rel = sd ? (c + 10) / 7 : Math.abs(c + 0.5) / 7, yy = -2 - Math.round((sd ? (1 - rel) : rel) * rel * 3 * grin);
+            if (open) { h.fillStyle = '#3a0408'; R(c, yy, 1, open + 1); }
+            h.fillStyle = '#e8e4dc'; R(c, yy + ((c & 1) ? 0 : 0), 1, 1); if (open) R(c, yy + open + ((c & 1) ? 0 : 0), 1, 1); else if (c & 1) R(c, yy + 1, 1, 1); }
+        }
+      } };
+    const sil = silOf(S.look, face), Y = y - 0.15 + bob + dy, cut = Y + (-1.25 * sc + 37 * u) * sy;
+    const drawBody = (ox, eo) => { g.save(); g.beginPath(); g.rect(x - 2, cut - 4, 4, 4); g.clip(); parts(g, sil, x + dx + ox, Y, sc, O, eo); g.restore(); };
+    g.globalAlpha = ga * al;
+    if (seal) { // parçalanıp yeniden birleşir
+      const B = 6, top = Y - 1.3 * sc * sy; for (let k = 0; k < B; k++) { g.save(); g.beginPath(); g.rect(x - 2, top + (cut - top) * k / B, 4, (cut - top) / B + 0.01); g.clip(); g.globalAlpha = ga * (0.4 + 0.5 * Math.random()); parts(g, sil, x + dx + (Math.random() - 0.5) * 0.25, Y, sc, O, k === 1 ? eyes : null); g.restore(); }
+    } else if (al > 0) drawBody(0, eyes);
+    // belden aşağı damlayan duman
+    if (al > 0) for (let i = 0; i < 9; i++) { const cx = x + dx + (i - 4) * 0.06 * sx + Math.sin(now / 300 + i) * 0.02, L = (y0 - cut) * (0.55 + 0.45 * Math.abs(Math.sin(now / 520 + i * 1.7))); for (let k = 0; k < 6; k++) { const t = k / 5; g.globalAlpha = ga * al * (1 - t) * 0.95; g.fillStyle = '#040406'; g.fillRect(cx - 0.035 * (1 - t * 0.5), cut - 0.02 + L * t, 0.07 * (1 - t * 0.5), L / 5 + 0.01); } }
+    // kollar: uzun, ince, dizlere kadar sarkan; uzun parmaklar
+    if (SH && al > 0) SH.forEach((p, i) => {
+      const k = SH.length > 1 ? (i ? 1 : -1) : 0, sw = Math.sin(now / 650 + i * 2) * 0.06;
+      let hx = p.x + k * 0.1 + sw - (chase ? fwd * 0.5 : 0), hy = p.y + (chase ? 0.65 : 0.95);
+      if (atk) { hx = lerp(hx, p.x + k * 0.45 + (fwd || 0) * 0.35, W); hy = lerp(hy, p.y - 0.35, W); hx = lerp(hx, act.tx + (k || 0) * 0.18, Sx); hy = lerp(hy, act.ty - 0.8 + (k ? 0 : 0.05), Sx); }
+      const pts = tendril(p.x, p.y, hx, hy, atk ? 0.12 * Sx + 0.03 : 0.035, now, i * 3, 14);
+      g.globalAlpha = ga * al; kpath(g, pts, 0.075, '#2a1e3c'); kpath(g, pts, 0.05, '#040406');
+      const fa = Math.atan2(hy - pts[11][1], hx - pts[11][0]); // parmaklar
+      if (!(atk && Sx > 0.6)) for (let f = -1.5; f <= 1.5; f++) { const a = fa + f * 0.22, L = 0.2 + (f === -1.5 ? -0.05 : 0); const fp = [[hx, hy], [hx + Math.cos(a) * L * 0.6, hy + Math.sin(a) * L * 0.6], [hx + Math.cos(a + 0.25) * L, hy + Math.sin(a + 0.25) * L]]; kpath(g, fp, 0.035, '#040406'); }
+    });
+    // saldırı: parmaklar hedefe dolanır, karanlık hedefi yutar
+    if (atk && Sx > 0.05) {
+      const tx = act.tx, ty = act.ty, r = lerp(1.3, 0.38, Sx);
+      g.globalAlpha = ga * 0.6 * Sx; g.fillStyle = '#000'; g.beginPath(); g.ellipse(tx, ty - 0.65, r * 0.75, r, 0, 0, 7); g.fill();
+      g.globalAlpha = ga * Sx; for (let i = 0; i < 30; i++) { const a = i / 30 * TAU + now / 400, rr = r * (1 + 0.15 * Math.sin(i * 3 + now / 90)), s = 0.08 + 0.06 * hsh(i); g.fillStyle = '#040406'; g.fillRect(tx + Math.cos(a) * rr * 0.75 - s / 2, ty - 0.65 + Math.sin(a) * rr - s / 2, s, s); }
+      if (Sx > 0.6) for (let f = 0; f < 4; f++) { const yy = ty - 1.05 + f * 0.16, pts = []; for (let k = 0; k <= 8; k++) { const a = -Math.PI / 2 + k / 8 * Math.PI * 1.6; pts.push([tx + Math.cos(a + f) * 0.26, yy + Math.sin(a + f) * 0.07]); } g.globalAlpha = ga; kpath(g, pts, 0.04, '#040406'); }
+    }
+    // yükselen duman telleri
+    for (let i = 0; i < 12; i++) { const k = (now / 1600 + i / 12) % 1, px = x + dx + Math.sin(i * 2.4) * 0.28 + Math.sin(now / 300 + i) * 0.05 * k, py = cut - 0.2 - k * 1.6 * sy, s = 0.1 * (1 - k) + 0.03; g.globalAlpha = ga * 0.6 * (1 - k) * (seal ? 1.5 : 1); g.fillStyle = '#06060a'; g.fillRect(px - s / 2, py - s / 2, s, s); }
+    g.globalAlpha = ga;
+  }
+  function body(g, type, rp, now, hunt, stArg, act, yo) {
+    const st = stArg || (typeof G !== 'undefined' && G && G.C ? G.C.K.state : 'patrol');
+    const S = SUSPECTS[type], sc = SUS_SC[type] || 1.15, face = faceOf(rp.dir), x = rp.x, y0 = rp.y, y = rp.y + yo, mov = rp.mov && !act;
+    const ph = rp.ph || 0, eyes = { xs: face === 0 ? [11.5, 19.5] : face === 1 ? [10] : face === 2 ? [22] : [], pts: [] };
+    const fwd = face === 1 ? -1 : face === 2 ? 1 : 0, f = face === 1 ? -1 : face === 2 ? 1 : face === 0 ? 1 : -1, mir = f < 0;
+    const ak = act ? act.k : '', ap = act ? (now - act.t0) / act.dur : 0;
+    let ux = fwd || 0, uy = fwd ? 0 : 1;
+    if (act && act.tx != null) { const dx = act.tx - x, dy = act.ty - y0, l = Math.hypot(dx, dy) || 1; ux = dx / l; uy = dy / l; }
+    const W = ak === 'atk' ? (ap < 0.35 ? ease(ap / 0.35) : 1 - ease((ap - 0.35) / 0.1)) : 0; // geri çekilme
+    const Sx = ak === 'atk' ? (ap < 0.35 ? 0 : ap < 0.5 ? ease((ap - 0.35) / 0.15) : 1 - ease((ap - 0.55) / 0.45)) : 0; // vuruş
+    const frameOf = q => mov ? (rp.run ? 20 : 10) + Math.floor(q * 8) % 8 : 0;
+    const ga = g.globalAlpha, dark = S_DARK(type, rp);
+    const tdist = act && act.tx != null ? Math.hypot(act.tx - x, act.ty - y0) : 1.5;
+    if (type === 'karanlik') { eyes.xs = face === 0 ? [11.5, 19.5] : face === 1 ? [9.5] : face === 2 ? [22.5] : []; drawKaranlik(g, { x, y0, y, face, now, st, ak, ap, W, Sx, act, sc, ux, uy, dark, ga, mov: rp.mov && !act, S, eyes, rp }); SUS_EYES = eyes.pts; return; }
+    if (S.walls) { // ================= ruhlar =================
+      const bob = Math.sin(now / 300) * 0.08, sp = charSpr(S.look, face, 0);
+      let al = 0.55 + 0.25 * Math.sin(now / 90) * (Math.sin(now / 777) > 0.7 ? 1 : 0.3), head = 0, dx = 0, dy = 0, sx = 1, sy = 1, bend = 0;
+      let tele = 0, blink = 0; const fdx = face === 1 ? -1 : face === 2 ? 1 : 0, fdy = face === 0 ? 1 : face === 3 ? -1 : 0;
+      if (type === 'fisilti') {
+        const fade = Math.sin(now / 1300); al *= fade > 0.85 ? 0.15 + 0.85 * (1 - (fade - 0.85) / 0.15) : 1; // yavaşça kaybolup belirir
+        dx += Math.sin(now / 1100) * 0.03; bend += sideLean(face, Math.sin(now / 1100) * 0.06); // süzülürken salınır
+        if (rp.mov && now % 3200 < 260) blink = 1; // ara sıra ileri "atlar", arkasında iz kalır
+        if (!rp.mov && !ak && st !== 'listen') { const c = (now % 7000) / 7000, tl = c < 0.35 ? ease(c / 0.35) : c < 0.7 ? 1 : 1 - ease((c - 0.7) / 0.3); head += tl * 1.1 * (face === 2 ? -1 : 1); } // kırık boyun
+        if (st === 'listen' && !ak) { al = 0.9; head = sideLean(face, 0.38) || 0.3; head += (Math.floor(now / 600) % 4 === 0 ? 0.08 : 0); bend = 0; }
+        if (ak === 'spot') { al = 0.95; head = (1 - ease(ap * 2.5)) * (Math.floor(now / 50) % 2 ? 0.5 : -0.5); }
+      }
+      const gI = type === 'gurultucu' && (st === 'harass' || st === 'chase') ? 1 : 0; // Gürültücü öfke düzeyi
+      if (type === 'gurultucu') { const fl = Math.max(0, Math.sin(now / 260)) ** 6; al = gI ? 0.18 + 0.5 * fl : 0.1 + 0.06 * Math.max(0, Math.sin(now / 900)) ** 8; if (ak === 'atk') al = 0.3 + 0.7 * Math.min(1, ap * 2.5); if (ak === 'spot') al = 0.6; }
+      if (type === 'gelin' && !ak && now % 6500 < 420) head += sideLean(face, 0.6) || 0.6; // boyun bir an yana kırılır
+      if (type === 'gelin') { dx = (Math.sin(now / 900) > 0.3 || ak === 'atk' ? 1 : 0) * Math.sin(now / 45) * (0.018 + 0.03 * W); bend = sideLean(face, 0.1 + 0.25 * W); }
+      if (ak === 'atk') { al = Math.max(al, 0.95); dx += ux * 0.45 * Sx - ux * 0.1 * W; dy += uy * 0.3 * Sx; sx = sy = 1 + 0.12 * Sx; head = sideLean(face, -0.25) * W; }
+      if (ak === 'spot') { const p = ease(ap / 0.6); al = Math.max(al, 0.9); sy = 1 - 0.08 * Math.sin(p * Math.PI); head = Math.sin(now / 40) * 0.12 * (1 - p); }
+      if (ak === 'seal') { al = (0.45 + 0.4 * Math.random()) * (Math.floor(now / 70) % 5 ? 1 : 0.3); head = Math.sin(now / 37) * 0.3; bend = Math.sin(now / 53) * 0.25; }
+      if (ak === 'mirror') { const p = ease(Math.min(1, ap * 3)); dx -= (fwd || 0) * 0.35 * p; dy -= (fwd ? 0 : 0.25 * p); al *= Math.floor(now / 90) % 3 ? 1 : 0.5; bend = sideLean(face, -0.2) * p; }
+      if (ak === 'throw') { const p = ap; bend = sideLean(face, (p < 0.35 ? -0.2 * ease(p / 0.35) : 0.35 * Math.sin(Math.min(1, (p - 0.35) / 0.3) * Math.PI))); al = Math.max(al, 0.2 + 0.7 * Math.sin(Math.min(1, p * 1.4) * Math.PI)); }
+      g.globalAlpha = ga * (type === 'karanlik' ? 0.9 : al);
+      if (type === 'karanlik') {
+        g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.ellipse(x, y0, 0.75, 0.3, 0, 0, 7); g.fill();
+        for (let i = 0; i < 14; i++) { const k = (now / 1400 + i / 14) % 1, a = i * 2.4, px = x + Math.cos(a) * (0.2 + k * 0.35), py = y - 0.2 - k * 1.5, s = 0.12 + (1 - k) * 0.1; g.fillStyle = `rgba(6,6,10,${0.55 * (1 - k)})`; g.fillRect(px - s / 2, py - s / 2, s, s); }
+      } else shadowAt(g, x, y0, 0.25);
+      if (type === 'fisilti') { // ayakların yerinde sis: hareketin tersine akar
+        for (let i = 0; i < 10; i++) { const t = i / 9, px = x + dx - (fdx || 0) * t * (rp.mov ? 0.5 : 0.15) + Math.sin(now / 200 + i) * 0.05, py = y - 0.17 + bob + t * 0.1 - (fdy || 0) * t * 0.2, s = (1 - t) * 0.16 + 0.04; g.fillStyle = `rgba(214,222,232,${0.42 * (1 - t)})`; g.fillRect(px - s / 2, py - s / 2, s, s); }
+      }
+      if (type === 'gelin') { g.fillStyle = 'rgba(248,248,248,.35)'; const tr = face === 1 ? 1 : face === 2 ? -1 : 0; g.beginPath(); g.moveTo(x + dx - 0.32, y - 0.14 + bob * 0.5); g.lineTo(x + dx + 0.32, y - 0.14 + bob * 0.5); g.lineTo(x + dx + 0.36 + tr * 0.28, y + 0.04); g.lineTo(x + dx - 0.36 + tr * 0.28, y + 0.04); g.fill(); }
+      // tül duvak: piksel sütunlar, dantel kenar, dalgalanır. back=true: başın arkasında (savrulmuş)
+      const tulle = (h, u, back) => {
+        const side = face === 1 ? 1 : face === 2 ? -1 : 0, L = lift, cols = [];
+        if (face === 0 || face === 3) for (let c = -11; c <= 10; c++) { const e = Math.abs(c + 0.5); cols.push([c, -21 + (e > 9 ? 2 : e > 7 ? 1 : 0) - (back ? 1 : 0), (back ? 3 : 8) + Math.sin(c * 0.9 + now / 300) * 1.5 + (e > 8 ? 4 : 0)]); }
+        else for (let k = -9; k <= 8 + 12 * L; k++) { const c = side * k, f = Math.max(0, k - 4); cols.push([c, -21 + (k < -7 ? 2 : 0) + f * (0.15 + 0.35 * L) - L * 2, (back ? -10 + f * 0.6 : (k < -2 ? 6 : 8 + f * 0.5)) + Math.sin(k * 0.8 + now / (L > 0.3 ? 90 : 300)) * (1.2 + 2 * L) + f * 0.4]); }
+        for (const [c, t, b] of cols) {
+          h.fillStyle = `rgba(250,250,255,${back ? 0.42 : 0.26})`; h.fillRect(c * u, t * u, u, (b - t) * u);
+          if (((c % 4) + 4) % 4 === 0) { h.fillStyle = 'rgba(255,255,255,.1)'; h.fillRect(c * u, (t + 2) * u, u, (b - t - 3) * u); } // kıvrım
+          h.fillStyle = 'rgba(255,255,255,.42)'; h.fillRect(c * u, (b - 1) * u, u, (c % 2 ? 1 : 1.6) * u); // dantel kenar
+        }
+        h.fillStyle = 'rgba(236,236,246,.85)'; h.fillRect(-9 * u, -22 * u, 18 * u, 2 * u); h.fillStyle = '#c8c8d8'; for (let c = -8; c < 9; c += 3) h.fillRect(c * u, -23 * u, u, u); // taç bandı
+      };
+      let gItems = () => {};
+      const gFace = (h, u) => { // görünür olunca öfkeli yüz: parlayan çizik gözler, yırtık ağız
+        const a = Math.max(0, (al - 0.3) / 0.6); if (a <= 0 || face === 3) return; const side = face === 1 ? 1 : face === 2 ? -1 : 0;
+        h.globalAlpha *= Math.min(1, a * 1.4); h.fillStyle = '#f6f2e6';
+        for (const e of face === 0 ? [-6, 3] : [side > 0 ? -8 : 5]) { h.fillRect(e * u, -9 * u, 3 * u, u); h.fillRect((e + (e < 0 ? 0 : 1)) * u, -10 * u, 2 * u, u); }
+        h.fillStyle = '#120608'; const mx = face === 0 ? -3 : side > 0 ? -7 : 2, mw = face === 0 ? 6 : 4; h.fillRect(mx * u, -5 * u, mw * u, 3 * u);
+        h.fillStyle = '#e8e0cc'; for (let c = 0; c < mw; c += 2) { h.fillRect((mx + c) * u, -5 * u, u, u); h.fillRect((mx + c + 1) * u, -3 * u, u, u); }
+        h.globalAlpha /= Math.min(1, a * 1.4);
+      };
+      const lift = ak === 'atk' ? Math.max(W * 0.35, Sx) : 0; // saldırıda duvak geriye savrulur
+      const HAIR = '#0b0b10', HL = '#262632', flow = rp.mov ? 1 : 0.35, spread = type === 'fisilti' && ak === 'atk' ? Sx : 0;
+      const hairBack = (h, u) => { // uzun saç kütlesi: başın arkası
+        const side = face === 1 ? 1 : face === 2 ? -1 : 0; h.fillStyle = HAIR;
+        if (!side) for (let c = -11; c <= 10; c++) { const e = Math.abs(c + 0.5), top = -20 + (e > 9 ? 2 : 0), len = 20 - (e > 8 ? 4 : 0) + ((c * 37 + 70) % 7) - 3 + Math.sin(now / 400 + c * 0.5) * 1.5 * flow + spread * 8; h.fillRect((c + Math.sign(c + 0.5) * spread * e * 0.6) * u, top * u, u, len * u); }
+        else for (let k = -1; k <= 9 + 4 * flow + spread * 5; k++) { const c = side * k, top = -20 + Math.max(0, k - 5) * (0.6 + 0.4 * flow), b = 2 + k * 0.3 + ((k * 37 + 70) % 5) - 2 + Math.sin(now / 250 + k * 0.7) * (1 + 1.5 * flow) - spread * k * 0.6; if (b > top + 1) h.fillRect(c * u, top * u, u, (b - top) * u); }
+      };
+      const hairFront = (h, u) => { // yüzü örten saç perdesi, arasından tek göz görünür
+        const side = face === 1 ? 1 : face === 2 ? -1 : 0, rev = type === 'fisilti' && ak === 'atk' && Sx > 0.2;
+        const g0 = Math.round(Math.sin(now / 2200) * 3);
+        if (face === 0) for (let c = -8; c <= 8; c++) {
+          if (c === g0 || c === g0 + 1 || (rev && c >= -4 && c <= 3)) continue;
+          const b = 2 + ((c * 7 + 20) % 5) + Math.sin(now / 500 + c) * (0.6 + flow * 0.6);
+          h.fillStyle = HAIR; h.fillRect(c * u, -19 * u, u, (b + 19) * u); if (((c % 4) + 4) % 4 === 1) { h.fillStyle = HL; h.fillRect(c * u, -17 * u, u, (b + 13) * u); }
+        }
+        else if (side) for (let k = -9; k <= -5; k++) { const c = side * k; h.fillStyle = HAIR; h.fillRect(c * u, -19 * u, u, (3 + (k % 2) * 2 + Math.sin(now / 400 + k)) * u + 19 * u); }
+        if (rev) { // açılan yüz: tek iri göz, çığlık atan ağız
+          const ex = face === 0 ? -4 : side > 0 ? -8 : 5, a = Math.min(1, (Sx - 0.2) * 3);
+          h.globalAlpha *= a; h.fillStyle = '#f2f4f6'; h.fillRect(ex * u, -10 * u, 3 * u, 2 * u); h.fillStyle = '#0a0a0e'; h.fillRect((ex + 1) * u, -10 * u, u, 2 * u);
+          h.fillStyle = '#1a0608'; h.fillRect((face === 0 ? -1 : ex) * u, -5 * u, 3 * u, (2 + 3 * Sx) * u); h.globalAlpha /= a;
+        }
+      };
+      const veil = type === 'gelin' && face !== 3 ? (h, u) => {
+        const side = face === 1 ? 1 : face === 2 ? -1 : 0;
+        if (lift > 0.05) { // açığa çıkan yüz: oyuk gözler, çığlık atan ağız
+          const ex = face === 0 ? [-5, 3] : [side > 0 ? -7 : 4];
+          h.fillStyle = `rgba(10,10,14,${0.9 * lift})`; for (const e of ex) h.fillRect(e * u, -8 * u, 3 * u, 3 * u);
+          h.fillStyle = `rgba(30,6,10,${0.9 * lift})`; const mx = face === 0 ? -2 : side > 0 ? -6 : 3; h.fillRect(mx * u, -4 * u, 4 * u, (2 + 3 * Sx) * u);
+        }
+        { const c = (now % 4000) / 4000; h.fillStyle = 'rgba(110,8,16,.85)'; for (const ex of face === 0 ? [-5, 3] : [side > 0 ? -7 : 5]) { const L = 3 + Math.round(4 * c); h.fillRect(ex * u, -6 * u, u, L * u); if (c > 0.6) h.fillRect(ex * u, (-6 + L + 1) * u, u, u); } } // kanlı gözyaşları
+        if (lift <= 0.5) tulle(h, u, false);
+        if (ak === 'mirror') { h.fillStyle = S.look.skin; h.fillRect(-8 * u, -14 * u, 16 * u, 4 * u); }
+      } : null;
+      const veilBack = type === 'gelin' ? (h, u) => { if (face === 3 || lift > 0.5) tulle(h, u, true); } : null;
+      let SHG = null;
+      const O = { rows: 40, head, bend, headBack: type === 'fisilti' ? hairBack : veilBack, armFn: type === 'gelin' || type === 'fisilti' ? (h, u, top, toW) => { SHG = [toW(-7 * u, top + 25 * u), toW(7 * u, top + 25 * u)]; } : null, sx: type === 'karanlik' ? sx * (1 + Math.sin(now / 500) * 0.04) : sx, sy, headFn: type === 'fisilti' ? hairFront : type === 'gurultucu' ? gFace : veil };
+      if (type === 'fisilti' && ak === 'atk' && act.tx != null) {
+        const ox = dx, oy = dy; dx = Math.sin(now / 1100) * 0.03; dy = 0; sx = sy = 1;
+        if (ap < 0.35) { al = 0.9 * (1 - W) + 0.08; dx += (Math.random() - 0.5) * 0.04 * W; }
+        else { tele = 1; dx += (act.tx - x) - ux * 0.42; dy += (act.ty - y0) - uy * 0.42; al = 1; dx += (Math.floor(now / 40) % 2 ? 0.025 : -0.025) * Sx; sx = sy = 1 + 0.1 * Sx;
+          const tr = 1 - Math.min(1, (ap - 0.35) / 0.2); if (tr > 0) for (const f of [0.3, 0.55, 0.8]) { g.globalAlpha = ga * 0.28 * tr * f; parts(g, sp, x + dx * f, y - 0.15 + bob + dy * f, sc, O); } }
+        g.globalAlpha = ga * al;
+      }
+      if (blink && !ak) { for (const k of [2, 1]) { g.globalAlpha = ga * al * (0.14 * (3 - k)); parts(g, sp, x + dx - fdx * 0.22 * k, y - 0.15 + bob + dy - fdy * 0.16 * k, sc, O); } g.globalAlpha = ga * al; dx += fdx * 0.1; dy += fdy * 0.07; }
+      if (ak === 'seal') { // bozulan görüntü: kayık kopyalar
+        const j = (Math.floor(now / 60) % 7) / 7 - 0.5; g.globalAlpha = ga * 0.3;
+        parts(g, sp, x + dx + j * 0.25, y - 0.15 + bob + dy, sc, O); parts(g, sp, x + dx - j * 0.18, y - 0.15 + bob + dy, sc, O);
+        g.globalAlpha = ga * al;
+      }
+      if (type === 'gurultucu') { // havada asılı eşyalar: arkadakiler önce, gölgeleri yerde
+        gItems = front => {
+          const n = GI.length, sp2 = gI ? 2.6 : 1;
+          for (let i = 0; i < n; i++) {
+            let a = now / (900 / sp2) + i * TAU / n; if (ak === 'spot' && ap < 0.4) a = i * TAU / n + 0.3;
+            const dep = Math.sin(a); if ((dep >= 0) !== !!front) continue;
+            let ix = x + Math.cos(a) * (0.66 + 0.08 * Math.sin(now / 700 + i)), gy = y0 + dep * 0.22, hgt = 0.72 + 0.16 * Math.sin(now / 420 + i * 1.7) + gI * 0.1 * Math.sin(now / 60 + i), rot = now / (340 + i * 90) * (0.4 + gI) + i, vis = 1;
+            if (gI) ix += Math.sin(now / 37 + i) * 0.02; // öfkede tıkırdar
+            if (ak === 'throw' && i === 0) { if (ap < 0.35) { const t = ease(ap / 0.35); hgt = lerp(hgt, 1.55, t); ix = lerp(ix, x, t * 0.6); rot = now / 40; } else vis = 0; }
+            if (ak === 'seal') { const t = ease(Math.min(1, ap * 4)); hgt = lerp(hgt, 0.05, t) + Math.abs(Math.sin(Math.min(1, ap * 4) * 9)) * 0.08 * (1 - t); rot = lerp(rot, i * 1.3, t); }
+            if (ak === 'atk' && act.tx != null) {
+              if (ap < 0.35) { const t = ease(ap / 0.3); hgt = lerp(hgt, 1.75 + i * 0.07, t); rot = lerp(rot, i, t); }
+              else if (ap < 0.5) { const t = (ap - 0.35) / 0.15; ix = lerp(ix, act.tx + (i - n / 2) * 0.14, t); gy = lerp(gy, act.ty + 0.02, t); hgt = lerp(1.75 + i * 0.07, 0.6, t * t); rot += t * 6; }
+              else vis = 0;
+            }
+            if (!vis) continue;
+            const sh = Math.max(0.05, 0.16 - hgt * 0.06); g.globalAlpha = ga * 0.35; g.fillStyle = '#000'; g.beginPath(); g.ellipse(ix, gy, sh * 1.3, sh * 0.45, 0, 0, 7); g.fill();
+            g.globalAlpha = ga * 0.97; pix(g, GI[i], ix, gy - hgt, rot, 1 / 26);
+          }
+          g.globalAlpha = ga * al;
+        };
+        gItems(0);
+        // titreşen, neredeyse görünmez gövde: yatay şeritler ayrı ayrı kayar
+        const B = 7, top = y - 0.15 + bob + dy - 1.25 * sc, hgt = 1.25 * sc;
+        for (let k = 0; k < B; k++) { g.save(); g.beginPath(); g.rect(x - 1, top + hgt * k / B - 0.01, 2, hgt / B + 0.02); g.clip(); parts(g, sp, x + dx + Math.sin(now / 120 + k * 1.1) * (0.02 + 0.04 * gI), y - 0.15 + bob + dy, sc, O, k === 2 ? eyes : null); g.restore(); }
+      } else
+      parts(g, sp, x + dx, y - 0.15 + bob + dy, sc, O, eyes);
+      if (type === 'gurultucu' && ak === 'atk' && act.tx != null && ap >= 0.5 && ap < 0.85) { // çarpma: kırık parçalar ve toz
+        const p = (ap - 0.5) / 0.35; g.globalAlpha = ga * (1 - p);
+        for (let k = 0; k < 16; k++) { const a = k * 2.4, v = 0.4 + (k % 4) * 0.18; g.fillStyle = ['#eef2f7', '#7a4e2a', '#7a2e2e', '#5a7aa8'][k % 4]; g.fillRect(act.tx + Math.cos(a) * v * p - 0.03, act.ty - 0.1 + Math.sin(a) * v * p * 0.4 - Math.sin(p * Math.PI) * 0.4 * (1 + k % 2) - 0.03, 0.06, 0.05); }
+        for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, r = 0.2 + p * 0.7, s = 0.12 + p * 0.12; g.fillStyle = `rgba(120,110,95,${0.5 * (1 - p)})`; g.fillRect(act.tx + Math.cos(a) * r - s / 2, act.ty + Math.sin(a) * r * 0.35 - s / 2, s, s); }
+        g.globalAlpha = ga;
+      }
+      if (type === 'karanlik' && dark && face !== 3) for (const [ex, ey] of eyes.pts) { g.fillStyle = 'rgba(170,20,20,.85)'; g.fillRect(ex - 0.035, ey - 0.025, 0.07, 0.05); }
+      // saldırı efektleri
+      if (ak === 'atk' && act.tx != null) {
+        const s = Sx, tx = act.tx, ty = act.ty;
+        if ((type === 'gelin' || (type === 'fisilti' && Math.abs(ux) > 0.5)) && SHG) { // uzun solgun kollar hedefin omuzlarını kavrar, etrafında soğuk sis
+          const reach = Math.max(0, s), sk = S.look.skin, skD = '#b8b8c4';
+          g.globalAlpha = ga * Math.min(1, 0.4 + reach);
+          SHG.forEach((p0, i) => {
+            const k = i ? 1 : -1, ex = lerp(p0.x + ux * 0.15, tx + k * 0.17, reach), ey = lerp(p0.y + 0.1, ty - 0.95 + 0.05 * k, reach);
+            const n = Math.ceil(Math.hypot(ex - p0.x, ey - p0.y) / 0.025);
+            for (let q = 0; q <= n; q++) { const t = q / n, px = lerp(p0.x, ex, t), py = lerp(p0.y, ey, t) + Math.sin(t * Math.PI) * 0.06; g.fillStyle = '#16161c'; g.fillRect(px - 0.05, py - 0.05, 0.1, 0.1); }
+            for (let q = 0; q <= n; q++) { const t = q / n, px = lerp(p0.x, ex, t), py = lerp(p0.y, ey, t) + Math.sin(t * Math.PI) * 0.06; g.fillStyle = t < 0.45 ? (q % 3 ? '#f4f4f6' : '#d8d8e2') : sk; g.fillRect(px - 0.035, py - 0.035, 0.07, 0.07); }
+            g.fillStyle = skD; for (const f of [-1, 0, 1]) g.fillRect(ex + ux * 0.05 - 0.015, ey + f * 0.035 - 0.015, 0.05, 0.025); // kemikli parmaklar
+          });
+          if (reach > 0.3) for (let q = 0; q < 14; q++) { const a = now / 260 + q * 0.45, r = 0.45 + Math.sin(q * 3 + now / 200) * 0.1; g.globalAlpha = ga * 0.55 * reach * (q % 2 ? 1 : 0.6); g.fillStyle = '#dfe8f2'; g.fillRect(tx + Math.cos(a) * r - 0.04, ty - 0.6 + Math.sin(a) * r * 0.5 - 0.04, 0.08, 0.08); }
+          g.globalAlpha = ga;
+        }
+        if (type === 'karanlik') { for (let i = 0; i < 22; i++) { const k = ((now / 500 + i / 22) % 1), t = Math.min(1, k * 1.4) * Math.max(0.15, s + W * 0.2), px = lerp(x, tx, t) + Math.sin(i * 7 + now / 120) * 0.15, py = lerp(y - 0.8, ty - 0.6, t) + Math.cos(i * 5 + now / 130) * 0.2, sz = 0.1 + 0.12 * t; g.globalAlpha = ga * 0.75 * (1 - k * 0.5); g.fillStyle = '#050508'; g.fillRect(px - sz / 2, py - sz / 2, sz, sz); } if (s > 0.2) { g.globalAlpha = ga * 0.6 * s; g.fillStyle = '#050508'; g.beginPath(); g.ellipse(tx, ty - 0.6, 0.45 * s, 0.7 * s, 0, 0, 7); g.fill(); } }
+      }
+      if (type === 'gurultucu') gItems(1);
+      g.globalAlpha = ga; SUS_EYES = eyes.pts; return;
+    }
+    if (type === 'dehliz') { drawDehliz(g, x, y0, y, face, rp, mov, ph, now, st, ak, ap, W, Sx, act, sc); SUS_EYES = []; return; }
+    // ================= insanlar ve canavarlar =================
+    let q = ph, o = { lean: 0, head: 0, dx: 0, dy: 0, sx: 1, sy: 1, bend: 0 };
+    if (type === 'kasap' && mov) { const s = Math.sin(ph * TAU); o.dy = s > 0 ? s * 0.07 : 0; o.lean = sideLean(face, s > 0 ? 0.07 : -0.02) + (fwd ? 0 : (s > 0 ? 0.06 : 0)); }
+    if (type === 'takipci' && st === 'stalk') o.head = face === 2 ? -0.3 : 0.3;
+    if (type === 'kuklaci') { q = Math.floor(ph * 3) / 3; if (mov) { o.dy = -Math.abs(Math.sin(q * TAU * 2)) * 0.05; o.lean = (Math.floor(now / 170) % 3 - 1) * 0.05; } if (st === 'pause' && !act) o.head = (Math.floor(now / 260) % 2 ? 1 : -1) * 0.42; }
+    if (type === 'pence') {
+      if (st === 'howl' && !act) { o.bend = sideLean(face, -0.12); o.head = sideLean(face, -0.6); }
+      else if (mov && (rp.run || st === 'chase')) { const b = Math.abs(Math.sin(ph * TAU * 2)); if (fwd) { o.bend = sideLean(face, 0.85); o.lean = sideLean(face, 0.12); o.dy = -b * 0.1; o.head = sideLean(face, -0.55); } else { o.sy = 0.72; o.dy = -b * 0.1; } }
+      else o.bend = sideLean(face, 0.3);
+    }
+    if (type === 'dehliz') { o.sx = 1.25; o.sy = 0.6; if (mov) o.dx = Math.sin(ph * TAU * 2) * 0.04; }
+    if (type === 'acgozlu') { // iri, ağır yapılı: dik yürür, yalpalar; sadece koklarken eğilir
+      o.sx = 1.08; const sniff = (st === 'circle' || st === 'check' || st === 'search') && !act;
+      if (mov) { const s = Math.sin(ph * TAU); o.lean = (fwd ? 0 : s * 0.07) + sideLean(face, 0.04); o.dy = -Math.abs(s) * 0.04; o.bend = sideLean(face, st === 'chase' ? 0.22 : 0.06); if (fwd) o.lean += s * 0.03; }
+      if (sniff) { o.bend = sideLean(face, 0.38); o.head = Math.sin(now / 110) * 0.12 + sideLean(face, 0.18); if (!fwd) o.sy = 0.94; }
+      else if (!mov && !act) o.head = Math.sin(now / 900) * 0.05; // dururken ağır nefes, hafif baş salınımı
+    }
+    if (!mov && !act) o.sy *= 1 + 0.014 * Math.sin(now / 650); // nefes
+    const STARE = { kasap: 0.22, takipci: 0.55, acgozlu: 0.18 }[type];
+    if (STARE && !mov && !act) { const c = (now % 6000) / 6000, tl = c < 0.3 ? ease(c / 0.3) : c < 0.75 ? 1 : 1 - ease((c - 0.75) / 0.25); o.head += tl * STARE * (face === 2 ? -1 : 1); } // donuk bakış: baş yavaşça yana yatar, öyle kalır
+    if (type === 'kuklaci' && !act && now % 2200 < 180) { const j = Math.sin((now % 2200) / 180 * Math.PI); o.dy -= 0.07 * j; o.head += 0.35 * j * (Math.floor(now / 2200) % 2 ? 1 : -1); } // görünmez ipler onu sarsar
+    if (type === 'kasap' && hunt && st === 'chase' && !act) o.sy *= 1 + 0.025 * Math.sin(now / 160); // ağır soluma
+    // ---- eylemler ----
+    const kf = (ks, p) => { for (let i = 1; i < ks.length; i++) if (p <= ks[i][0]) { const [p0, v0] = ks[i - 1], [p1, v1] = ks[i]; return lerp(v0, v1, ease((p - p0) / (p1 - p0))); } return ks[ks.length - 1][1]; };
+    const AG = type === 'acgozlu' && ak === 'atk'; // Aç Gözlü: kancayı kaldırır, hedefin omzuna geçirir, kendine çeker
+    const agL = AG ? kf([[0, 0], [0.35, -0.08], [0.47, 0.42], [0.6, 0.4], [0.8, 0.05], [1, 0]], ap) : 0; // gövde ileri/geri
+    const agB = AG ? kf([[0, 0], [0.35, -0.22], [0.47, 0.2], [0.6, 0.16], [0.8, -0.24], [1, 0]], ap) : 0; // bel eğimi
+    const lunge = { kasap: 0.3, takipci: 0.45, kuklaci: -0.12, pence: 0.6, dehliz: 0.1, acgozlu: 0.45 }[type] || 0.3;
+    if (AG) { o.dx += ux * agL; o.dy += uy * agL * 0.6; o.bend += sideLean(face, agB); if (!fwd) o.sy *= 1 - 0.05 * W; o.head += sideLean(face, 0.15 * Sx); }
+    else if (ak === 'atk') { o.dx += ux * (lunge * Sx) - ux * 0.08 * W; o.dy += uy * lunge * 0.6 * Sx; o.bend += sideLean(face, 0.4 * Sx - 0.25 * W) * (type === 'kuklaci' ? -1 : 1); if (!fwd) o.sy *= 1 - 0.06 * W; if (type === 'pence') o.dy -= Math.sin(Sx * Math.PI) * 0.25; if (type === 'acgozlu') { o.bend -= sideLean(face, 0.2 * Sx); o.head += sideLean(face, 0.3 * Sx) + Math.sin(now / 30) * 0.1 * Sx; } }
+    if (ak === 'spot') { const p = ap; o.sy *= 1 - 0.09 * Math.sin(Math.min(1, p * 1.6) * Math.PI); o.head += Math.sin(p * Math.PI * 3) * 0.12; }
+    if (ak === 'trap') { const tug = Math.max(0, Math.sin(now / 120)) ** 8; o.sy *= type === 'dehliz' ? 1 : 0.84; o.bend += sideLean(face, type === 'dehliz' ? 0 : 0.3) + (fwd ? 0 : 0); o.dx -= (fwd || 0) * 0.06 * tug; o.dy += 0.02; o.head += Math.sin(now / 75) * 0.08 * tug; }
+    if (ak === 'eat') { o.bend = sideLean(face, 0.6); o.lean = 0; if (!fwd) o.sy *= 0.88; o.head += Math.sin(now / 90) * 0.09; }
+    if (ak === 'blind') { const p = ap; o.head += sideLean(face, -0.35) || -0.1; o.dx -= (fwd || 0) * 0.18 * ease(p * 2); o.dy -= fwd ? 0 : 0.1 * ease(p * 2); o.lean += Math.sin(now / 60) * 0.04; }
+    if (ak === 'door') { const p = Math.sin(Math.min(1, ap) * Math.PI); o.bend += sideLean(face, 0.15 * p); o.dx += ux * 0.08 * p; }
+    const sp = charSpr(NOARM[type] || (NOARM[type] = { ...S.look, noArm: true }), face, frameOf(q)), S_DARKP = dark || hunt;
+    shadowAt(g, x + o.dx * 0.6, y0, 0.4);
+    if (ak === 'eat') pix(g, SPR.meat, x + (fwd || 0) * 0.42, y0 - 0.02 + (fwd ? 0 : 0.12), 0, 1 / 26);
+    if (type === 'dehliz' && mov) { g.fillStyle = '#3a4a2a'; for (let i = 0; i < 4; i++) { const side = i < 2 ? -1 : 1, k = Math.sin(ph * TAU * 2 + i * 1.7); g.fillRect(x + side * (0.5 + Math.abs(k) * 0.12), y - 0.25 + (i % 2) * 0.22, 0.18, 0.06); } }
+    // ---- kol ve alet: açılar yüzü sağa bakan karaktere göre (aşağı = PI/2, ileri = 0) ----
+    const sw = mov ? Math.sin(ph * TAU) : 0, PI = Math.PI, H = PI / 2;
+    const REST = { kasap: [H - 0.08, H - 0.45], takipci: [H - 0.05, H - 0.1], kuklaci: [-0.6, 0], pence: [H - 0.15, H + 0.1], dehliz: [H - 0.3, H - 0.1], acgozlu: [H - 0.1, 0] }[type];
+    let a = REST[0] + sw * 0.35, t = REST[1] + (type === 'acgozlu' ? -sw * 0.25 : sw * 0.2), back = false;
+    if (type === 'kuklaci') { a = -0.6 + Math.sin(now / 500) * 0.06; t = Math.sin(now / 700) * 0.12; }
+    if (type === 'pence' || type === 'dehliz') t = a + 0.15;
+    if (type === 'kasap') {
+      if (mov) { a = H + 0.22 + sw * 0.1; t = PI - 0.85 + sw * 0.05; } // satırı yerde sürür
+      if (hunt && st === 'chase' && !act) { a = -H - 1.05 + Math.sin(now / 90) * 0.04; t = -H - 0.25 + Math.sin(now / 90) * 0.06; } // satır omuzda, havada // başının üstünde
+      if (ak === 'atk') { a = lerp(lerp(-H - 1.05, -H - 0.55, W), H - 0.85, Sx); t = lerp(lerp(-H - 0.25, -PI + 0.75, W), H - 0.15, Sx); }
+    }
+    if (type === 'takipci') {
+      if (st === 'stalk' && !act) { a = H + 0.75; back = true; } // bıçak sırtında saklı
+      if (ak === 'atk') { a = lerp(lerp(a, PI - 0.5, W), 0.05, Sx); t = lerp(lerp(t, -0.2, W), 0, Sx); }
+    }
+    if (type === 'kuklaci' && ak === 'atk') { a = lerp(a, -1.1, Sx); }
+    if ((type === 'pence' || type === 'dehliz') && ak === 'atk') { a = lerp(lerp(a, -H - 0.3, W), 0.45, Sx); t = a + 0.2; }
+    if (AG) { // kanca ucu yönü = t + PI/2
+      a = kf([[0, a], [0.35, PI + 0.55], [0.47, 2 * PI - 0.5], [0.6, 2 * PI - 0.42], [0.8, 2 * PI + H + 0.5], [1, 2 * PI + REST[0]]], ap) + (ap > 0.47 && ap < 0.6 ? Math.sin(now / 35) * 0.04 : 0);
+      t = kf([[0, t], [0.35, -PI + 0.6], [0.47, -0.75], [0.6, -0.7], [0.8, 0.35], [1, REST[1]]], ap);
+    }
+    const rel = t - a; // tepkilerde alet kola bağlı kalır
+    if (ak === 'door') { a = lerp(a, 0.12, Math.sin(Math.min(1, ap) * PI)); if (type !== 'kuklaci') t = a + rel; }
+    if (ak === 'blind') { a = -1.1; t = a + rel; }
+    if (ak === 'trap') { a = H - 0.35 + Math.max(0, Math.sin(now / 120)) ** 8 * 0.2; t = a + rel; }
+    if (ak === 'eat') { a = H - 0.55 + Math.sin(now / 90) * 0.1; t = a + rel; }
+    const tool = { kasap: SPR.cleaver, takipci: SPR.knife, kuklaci: SPR.cross, pence: SPR.claws, dehliz: SPR.claws, acgozlu: SPR.hook }[type];
+    const side = !!fwd, fm = A => side ? A : Math.atan2(Math.sin(A), 0.4 * Math.cos(A) + 0.25); // önden/arkadan: ileri hareket kameraya doğru
+    let HW = null, AGT = null;
+    const handArm = (h, u, top, toW, withTool, withArm) => { // yakın kol + alet
+      if (face === 1) h.scale(-1, 1);
+      const sx = side ? 0 : 8.5 * u, sy = top + 25 * u, A = fm(a), T = fm(t);
+      const L = 10 * u, hx = sx + Math.cos(A) * L, hy = sy + Math.sin(A) * L;
+      if (withArm) armDraw(h, u, sx, sy, A, S.look, side);
+      if (withTool && tool) {
+        pix(h, tool, hx, hy, T, u, false);
+        if (type === 'kuklaci') { const swg = Math.sin(now / 420) * 3 * u + (ak === 'atk' ? -4 * u * Sx : 0), dx2 = hx + swg, dy2 = hy + 11 * u; h.strokeStyle = 'rgba(230,220,200,.6)'; h.lineWidth = 0.012; h.beginPath(); for (const k of [-4, 0, 4]) { h.moveTo(hx + k * u, hy); h.lineTo(dx2 + k * 0.4 * u, dy2); } h.stroke(); pix(h, SPR.doll, dx2, dy2, swg * 4, u * 0.9); }
+        if (withArm) { h.fillStyle = S.look.skin; h.fillRect(hx - 1.5 * u, hy - 1.5 * u, 3 * u, 3 * u); h.fillStyle = shade(S.look.skin, -28); h.fillRect(hx - 1.5 * u, hy + u, 3 * u, 0.5 * u); }
+        // savuruş izi: omuz çevresinde
+        if (ak === 'atk' && Sx > 0.05 && ap < (AG ? 0.5 : 0.62)) {
+          const al = Math.min(1, Sx) * (1 - Math.max(0, ap - 0.5) * 8), R = (10 + (type === 'takipci' ? 11 : 12)) * u;
+          if (type === 'takipci') { h.strokeStyle = `rgba(255,255,255,${al * 0.7})`; h.lineWidth = 0.03; h.beginPath(); h.moveTo(hx - 14 * u, hy); h.lineTo(hx + 10 * u, hy); h.stroke(); }
+          else if (type !== 'kuklaci') trail(h, sx, sy, R, AG ? A - 1.5 * Sx : fm(-H - 0.35), A, al * 0.8, false, type === 'pence' || type === 'dehliz' ? 3 : 1);
+        }
+        if (type === 'kasap' && mov && !(hunt && st === 'chase') && !act && Math.sin(now / 70) > 0.88) { const tx = hx + Math.cos(T) * 13 * u, ty = hy + Math.sin(T) * 13 * u; h.fillStyle = '#ffd27a'; h.fillRect(tx - 0.03, ty - 0.03, 0.05, 0.05); h.fillRect(tx - 0.1, ty - 0.08, 0.035, 0.035); }
+      }
+      if (AG && ap > 0.46 && ap < 0.75) { const tip = toW(hx + Math.cos(T + H) * 9 * u, hy + Math.sin(T + H) * 9 * u); AGT = [tip.x, tip.y]; }
+      const w = toW(hx, hy); HW = [w.x, w.y];
+    };
+    let FW = null, TOPW = null, SHW = null;
+    const freeArm = (h, u, top, toW) => {
+      if (!side) { const [ex, ey] = armDraw(h, u, -8.5 * u, top + 25 * u, H - sw * 0.35, S.look, false); const w = toW(ex, ey); FW = [w.x, w.y]; }
+      else { const w = toW(0, top + 25 * u); SHW = [w.x, w.y]; } // yandan: arka omuz
+    };
+    // Dehliz saldırısı: yerden uzanan iki kol
+    if (type === 'dehliz' && ak === 'atk' && act.tx != null) { const s = Math.max(W * 0.15, Sx); for (const k of [-0.18, 0.18]) { const ex = lerp(x + k, act.tx + k * 0.6, s), ey = lerp(y0 - 0.15, act.ty - 0.25, s); limb(g, x + k, y0 - 0.2, ex, ey, 0.11, S.look.skin, S.look.skin); pix(g, SPR.claws, ex, ey, Math.atan2(uy, ux), sc / 32, false); } }
+    const backView = face === 3, rear = side && Math.sin(a) < -0.6 && Math.cos(a) < 0.05; // yukarı-geri kalkan kol başın arkasında kalır
+    if (rear) back = true;
+    parts(g, sp, x, y, sc, { ...o,
+      armBack: (h, u, top, toW) => { if (backView || back) handArm(h, u, top, toW, true, back && !backView); },
+      rows: 48,
+      torsoFn: STAINS[type] && face !== 3 ? (h, u) => { const L = face === 0 ? STAINS[type].f : STAINS[type].s, top = -1.25 * sc; L.forEach(([px, py, w, hh], i) => { const X = face === 2 ? 32 - px - w : px; h.fillStyle = i % 2 ? '#5a0808' : '#7a1010'; h.fillRect((X - 16) * u, top + py * u, w * u, hh * u); }); } : null,
+      armFn: (h, u, top, toW) => { freeArm(h, u, top, toW); if (backView) handArm(h, u, top, toW, false, true); else if (!back) handArm(h, u, top, toW, true, true); },
+      headFn: (h, u2, toW) => {
+      if (type === 'kuklaci') { const w = toW(0, -21 * u2); TOPW = [w.x, w.y]; }
+      if (type === 'takipci') { // çatlak porselen maske, dikişli ağız, arkadan bağlı kayış
+        const P = (px, py) => [(px - 16) * u2, (py - 22) * u2];
+        if (face === 0) { const [mx, my] = P(10, 12); pix(h, SPR.maskF, mx, my, 0, u2, false); }
+        else if (face === 3) { h.fillStyle = '#1a1a1e'; const [sx, sy] = P(6, 15); h.fillRect(sx, sy, 21 * u2, u2); const [kx, ky] = P(15, 14); h.fillRect(kx, ky, 3 * u2, 3 * u2); h.fillRect(kx, ky + 3 * u2, u2, 4 * u2); h.fillRect(kx + 2 * u2, ky + 3 * u2, u2, 3 * u2); }
+        else { h.save(); if (face === 2) h.scale(-1, 1); h.fillStyle = '#1a1a1e'; const [sx, sy] = P(12, 15); h.fillRect(sx, sy, 8 * u2, u2); const [mx, my] = P(4, 12); pix(h, SPR.maskS, mx, my, 0, u2, false); h.restore(); }
+      }
+      if (type === 'pence' && face !== 3) { h.fillStyle = '#2a2018'; h.beginPath(); h.moveTo(-10 * u2, -19 * u2); h.lineTo(-7 * u2, -29 * u2); h.lineTo(-3 * u2, -19 * u2); h.moveTo(3 * u2, -19 * u2); h.lineTo(7 * u2, -29 * u2); h.lineTo(10 * u2, -19 * u2); h.fill(); }
+      if (type === 'pence' && face !== 3) { // kurt ağzı: hırlama, soluma, uluma, ısırma (sprite ağzı satır 19-21)
+        const sd = face === 1 ? 1 : face === 2 ? -1 : 0, R = (x0, y0, w, hh) => h.fillRect((sd < 0 ? -(x0 + w) : x0) * u2, y0 * u2, w * u2, hh * u2);
+        const howl = st === 'howl' && !act, pant = mov && (rp.run || st === 'chase') && !act;
+        let op = 0, tongue = false;
+        if (ak === 'atk') op = ap < 0.35 ? W : ap < 0.4 ? 1 : ap < 0.47 ? 0 : 0.15; // açılır, vuruşta çene kapanır
+        else if (howl) op = 0.85 + 0.15 * Math.sin(now / 160);
+        else if (ak === 'eat') op = 0.35 + 0.35 * Math.sin(now / 85);
+        else if (ak === 'spot') op = 0.75;
+        else if (pant) { op = 0.35 + 0.25 * Math.abs(Math.sin(now / 95)); tongue = true; }
+        else if (Math.sin(now / 700) > 0.75) op = 0.12; // ara sıra dudak kıvırıp dişlerini gösterir
+        if (sd) { h.fillStyle = S.look.skin; R(-11, -6, 3, 4); h.fillStyle = '#121216'; R(-11, -6, 1, 1); R(-11, -2, 3, 1); } // yandan burun/namlu
+        const mx = sd ? -11 : -4, mw = sd ? 6 : 8, my = -3, mh = Math.round(4 * op);
+        if (mh > 0) {
+          h.fillStyle = '#1a0606'; if (howl && !sd) R(-2, my - 1, 4, mh + 1); else R(mx, my, mw, mh); // ağız boşluğu (uluma: yuvarlak)
+          h.fillStyle = '#f2eee2'; // köpek dişleri: üstte aşağı, altta yukarı
+          if (sd) { R(mx, my, 1, 2); R(mx + 3, my, 1, 1); if (mh > 2) { R(mx + 1, my + mh - 2, 1, 2); R(mx + 4, my + mh - 1, 1, 1); } }
+          else if (!howl) { R(mx, my, 1, 2); R(mx + mw - 1, my, 1, 2); for (let k = 2; k < mw - 2; k += 2) R(mx + k, my, 1, 1); if (mh > 2) { R(mx + 1, my + mh - 2, 1, 2); R(mx + mw - 2, my + mh - 2, 1, 2); } }
+          if (tongue) { h.fillStyle = '#c0485a'; R(sd ? mx + 1 : -1, my + mh - 1, 2, 2 + Math.round(Math.abs(Math.sin(now / 95)))); }
+        } else { h.fillStyle = '#121216'; R(mx, my, mw, 1); h.fillStyle = '#f2eee2'; R(mx + (sd ? 1 : 1), my + 1, 1, 1); if (!sd) R(mx + mw - 2, my + 1, 1, 1); } // kapalı: dışarı taşan dişler
+        if (howl || pant) { const k = (now / (howl ? 500 : 300)) % 1; h.fillStyle = `rgba(220,226,232,${0.5 * (1 - k)})`; const vx = sd ? -12 - k * 6 : -1, vy = howl ? my - 2 - k * 8 : my + 1 - k * 2; R(vx, vy, 2 + k * 2, 1 + k); } // nefes buharı
+        h.fillStyle = S_DARKP ? '#ffd23a' : '#d8a020'; for (const ex of sd ? [-7] : [-6, 2]) R(ex, -7, 1, 1); if (S_DARKP) { h.fillStyle = 'rgba(255,200,40,.3)'; for (const ex of sd ? [-7] : [-6, 2]) R(ex - 1, -8, 3, 3); } // kehribar gözler
+        h.fillStyle = '#6a0808'; if (sd) { R(-11, -1, 1, 2); R(-8, -1, 1, 1); } else { R(-5, -2, 1, 2); R(4, -2, 1, 3); R(-1, 0, 1, 1); } // ağız kenarında kurumuş kan
+        if (ak === 'atk' && ap >= 0.4 && ap < 0.5) { h.fillStyle = 'rgba(255,255,255,.8)'; const fx = sd ? -14 : -5; R(fx, my - 2, 1, 1); R(fx - (sd ? 1 : -10), my + 1, 1, 1); R(fx + (sd ? 0 : 10), my - 2, 1, 1); } // çene kapanma kıvılcımı
+      }
+      if (type === 'acgozlu' && face !== 3) { // yüz: sprite'ın gerçek yüz bölgesine göre (göz satır 15-17, çene 19-21)
+        const sd = face === 1 ? 1 : face === 2 ? -1 : 0, R = (x0, y0, w, hh) => h.fillRect((sd < 0 ? -(x0 + w) : x0) * u2, y0 * u2, w * u2, hh * u2);
+        const M = sd ? [-9, -3, 4] : [-4, -4, 8]; // ağız: x, y, genişlik
+        h.fillStyle = '#6a4a3a'; if (sd) R(-9, -6, 2, 2); else R(-2, -7, 4, 2); // burun
+        const op = ak === 'atk' ? Math.max(Sx, W * 0.4) : ak === 'eat' ? 0.5 + 0.5 * Math.sin(now / 90) : 0;
+        if (op > 0.15) { const mh = 1 + Math.round(3 * op); h.fillStyle = '#2a0a0a'; R(M[0], M[1], M[2], mh); h.fillStyle = '#f0ece0'; for (let k = 0; k < M[2]; k += 2) { R(M[0] + k, M[1], 1, 1); if (mh > 2) R(M[0] + k + 1, M[1] + mh - 1, 1, 1); } }
+        else { h.fillStyle = '#3a1a14'; R(M[0], M[1] + 1, M[2], 1); } // kapalı ağız çizgisi
+        if ((st === 'circle' || !mov || ak === 'eat') && ak !== 'atk') { const k = (now / 900) % 1; h.fillStyle = `rgba(190,220,230,${0.8 * (1 - k)})`; R(M[0] + (sd ? 1 : 3), M[1] + 2 + k * 12, 1, 2); } } // salya
+    } }, eyes);
+    if (BLOOD[type] && HW && !(ak === 'atk' && ap < 0.5)) for (let k = 0; k < 2; k++) { // aletten damlayan kan, yerde küçük gölcük
+      const c = ((now + k * 650 + (type.length * 300)) % 1300) / 1300, sx2 = HW[0] + (k ? 0.04 : -0.02) + BLOOD[type][0] * (face === 1 ? -1 : face === 2 ? 1 : 0), sy2 = HW[1] + BLOOD[type][1];
+      g.fillStyle = '#5a0606'; g.globalAlpha = ga * 0.55; g.beginPath(); g.ellipse(sx2, y0 + 0.02, 0.07, 0.025, 0, 0, 7); g.fill(); g.globalAlpha = ga;
+      if (sy2 < y0) { g.fillStyle = '#8a1010'; const py = lerp(sy2, y0, c * c); g.fillRect(sx2 - 0.017, py - 0.025, 0.034, c < 0.15 ? 0.03 : 0.05); }
+    }
+    if (type === 'takipci' && HW && !act && now % 2600 < 160 && !(st === 'stalk')) { const k = Math.sin((now % 2600) / 160 * Math.PI), s = 0.09 * k; g.fillStyle = '#ffffff'; g.fillRect(HW[0] - s, HW[1] + 0.1, s * 2, 0.02); g.fillRect(HW[0] - 0.01, HW[1] + 0.1 - s, 0.02, s * 2); } // bıçak parıltısı
+    if (AGT) { const p = (ap - 0.46) / 0.29; g.fillStyle = '#8a1010'; for (let k = 0; k < 6; k++) { const s = k % 2 ? 0.035 : 0.05; g.fillRect(AGT[0] + (k - 2.5) * 0.03 - s / 2, AGT[1] + p * (0.15 + (k % 3) * 0.12) - s / 2, s, s); } }
+    if (type === 'kuklaci') { // kendi ipleri: başının tepesine ve ellerine bağlı, yukarıda görünmeyen bir yere uzanır
+      const pts = [TOPW, HW, FW || SHW].filter(Boolean);
+      g.strokeStyle = 'rgba(225,215,195,.55)'; g.lineWidth = 0.016; g.beginPath();
+      pts.forEach(([px, py], i) => { const topX = px * 0.85 + x * 0.15 + Math.sin(now / 400 + i) * 0.04; g.moveTo(px, py); g.lineTo(topX, y - 3.4); });
+      g.stroke(); g.fillStyle = 'rgba(240,230,210,.8)'; for (const [px, py] of pts) g.fillRect(px - 0.02, py - 0.02, 0.04, 0.04); // düğüm
+    }
+    // Kuklacı saldırısı: iplerini hedefe fırlatıp kendine çeker
+    if (type === 'kuklaci' && ak === 'atk' && act.tx != null && HW) { const [hx, hy] = HW, t2 = ease(Math.min(1, ap / 0.35)), pull = Sx; g.strokeStyle = `rgba(235,225,205,${0.85 * (1 - Math.max(0, ap - 0.8) * 5)})`; g.lineWidth = 0.02; g.beginPath(); for (const k of [-0.12, 0, 0.12]) { const ex = lerp(hx, act.tx + k, t2) - ux * 0.15 * pull, ey = lerp(hy, act.ty - 0.8 + k, t2) - uy * 0.15 * pull; g.moveTo(hx, hy); g.quadraticCurveTo((hx + ex) / 2, (hy + ey) / 2 + 0.25 * (1 - pull), ex, ey); } g.stroke(); }
+    if (ak === 'trap') { const tug = Math.max(0, Math.sin(now / 120)) ** 8; pix(g, SPR.trap, x - (fwd || 0) * 0.08 + tug * 0.02, y0 - 0.04, 0, 1 / 28); }
+    SUS_EYES = eyes.pts;
+  }
+
+  // ================= Dehliz: dört ayak üstünde sürünen kör yaratık =================
+  function drawDehliz(g, x, y0, y, face, rp, mov, ph, now, st, ak, ap, W, Sx, act, sc) {
+    const u = sc / 32, side = face === 1 || face === 2, fs = face === 2 ? 1 : -1;
+    const fast = rp.run || st === 'chase', phi = ph * TAU, m = mov ? 1 : 0;
+    const atk = ak === 'atk' && act.tx != null, trap = ak === 'trap', spot = ak === 'spot';
+    const SK = '#a3ad97', SH = '#68735e', FAR = '#5b6552', OL = '#10130e';
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y0 + 0.03, side ? 0.78 : 0.58, 0.2, 0, 0, 7); g.fill();
+    const bob = mov ? Math.abs(Math.sin(phi * 2)) * (fast ? 1.2 : 0.8) : Math.sin(now / 700) * 0.4;
+    let lx = 0, ly = 0;
+    if (atk) { lx = (act.tx - x) * (0.4 * Sx - 0.08 * W); ly = (act.ty - y0) * 0.4 * Sx; }
+    if (trap) lx = Math.sin(now / 60) * 0.03 * (Math.sin(now / 400) > 0 ? 1 : 0.2);
+    if (!atk && !trap && now % 2700 < 220) lx += Math.sin(now / 17) * 0.035; // ani kasılma
+    const bx = x + lx, by = y + ly;
+    const P = side ? (px, py) => [bx + fs * px * u, by - (py + bob) * u] : (px, py) => [bx + px * u, by - (py + bob) * u];
+    const dot = (p, s, col) => { g.fillStyle = col; g.fillRect(p[0] - s * u / 2, p[1] - s * u / 2, s * u, s * u); };
+    const seg = (a, b, s, col) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (u * 0.7))); for (let i = 0; i <= n; i++) dot([lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)], s, col); };
+    const ik = (J, F, a, b) => { // iki kemikli uzuv: dirsek/diz yukarı bükülür
+      let dx = F[0] - J[0], dy = F[1] - J[1], dd = Math.hypot(dx, dy) || 0.01; const L = a + b - 0.05;
+      if (dd > L) { F = [J[0] + dx / dd * L, J[1] + dy / dd * L]; dx = F[0] - J[0]; dy = F[1] - J[1]; dd = L; }
+      const A = Math.acos(Math.max(-1, Math.min(1, (a * a + dd * dd - b * b) / (2 * a * dd)))), base = Math.atan2(dy, dx);
+      const e1 = [J[0] + Math.cos(base + A) * a, J[1] + Math.sin(base + A) * a], e2 = [J[0] + Math.cos(base - A) * a, J[1] + Math.sin(base - A) * a];
+      return [e1[1] > e2[1] ? e1 : e2, F];
+    };
+    const limb = (J, F, a, b, col, w = 2.2) => { const [E, F2] = ik(J, F, a, b), pj = P(...J), pe = P(...E), pf = P(...F2); seg(pj, pe, w + 1.6, OL); seg(pe, pf, w + 1.4, OL); seg(pj, pe, w, col); seg(pe, pf, w - 0.3, col); dot(pe, w + 0.4, col); // parmaklar
+      const k = side ? fs : (F2[0] >= 0 ? 1 : -1); for (const o of [-1, 0, 1]) { const q = [pf[0] + k * 1.6 * u, pf[1] + o * 0.8 * u]; dot(q, 1.2, OL); dot([q[0] - k * 0.3 * u, q[1]], 0.8, '#d8d4c4'); } return pf; };
+    const gait = (bx0, o, lift = 3) => [bx0 + 4 * Math.cos(phi + o) * m, Math.max(0, -Math.sin(phi + o)) * lift * m];
+    const tgtL = dy => atk ? [side ? (act.tx - bx) / u * fs : (act.tx - bx) / u, -(act.ty - 0.12 - by) / u - bob + dy] : null; // hedefin bacakları
+    const reach = (base, t, s, raise) => t ? [lerp(base[0] + 3 * W, t[0], s), lerp(base[1] + 7 * W * raise, t[1], s)] : base; // geri çekip kaldırır, sonra hedefe saplar
+    const AL = atk ? 1 + 1.5 * Sx : 1; // kollar saldırıda uzar
+    const head = (p, ang, open, front) => { const s = front ? (open ? SPR.dehFo : SPR.dehF) : (open ? SPR.dehSo : SPR.dehS); pix(g, s, p[0], p[1], ang, u, !front && fs > 0); };
+    const open = (atk && Sx > 0.15) || spot || (trap && Math.sin(now / 300) > 0.4);
+    const twitch = (st === 'search' || st === 'listen' || !mov) && !atk ? (Math.floor(now / 340) % 3 - 1) * 0.18 : 0;
+    if (side) {
+      const low = fast ? -2 : 0, rear = spot ? 5 * Math.sin(Math.min(1, ap * 1.5) * Math.PI) : 0;
+      const hip = [-10, 10 + low], mid = [-1, 14 + low + rear * 0.5], sh = [9, 12 + low + rear], neck = [13, 10 + low + rear];
+      const t1 = tgtL(-2), t2 = tgtL(2);
+      // uzak uzuvlar (koyu)
+      limb([8, 11 + low + rear], reach(gait(13, Math.PI), t2, Sx, 1), 9 * AL, 10 * AL, FAR);
+      limb([-9, 10 + low], gait(-12, 0), 8, 9, FAR);
+      // gövde: kamburlu omurga
+      const spine = [hip, mid, sh, neck], pts = [];
+      for (let i = 0; i < 3; i++) for (let k = 0; k <= 6; k++) { const t = k / 6, a = spine[i], b = spine[i + 1]; pts.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), (i * 6 + k) / 18]); }
+      for (const [px, py, t] of pts) dot(P(px, py), (2.6 + Math.sin(t * Math.PI) * 2.2) * 2 + 1.6, OL);
+      for (const [px, py, t] of pts) dot(P(px, py - 0.6), (2.6 + Math.sin(t * Math.PI) * 2.2) * 2, SH);
+      for (const [px, py, t] of pts) dot(P(px, py + 0.5), (2.6 + Math.sin(t * Math.PI) * 2.2) * 2 - 1.6, SK);
+      for (const t of [0.42, 0.52, 0.62]) { const k = Math.floor(t * 18), q = pts[k]; dot(P(q[0], q[1] - 1.5), 1, SH); dot(P(q[0], q[1] - 2.5), 1, SH); } // kaburgalar
+      for (let k = 2; k < 18; k += 3) { const q = pts[k]; dot(P(q[0], q[1] + 2.6 + Math.sin(q[2] * Math.PI) * 2), 1.1, '#c4ccb8'); } // omurga çıkıntıları
+      // baş
+      const hp = P(neck[0] + 2, neck[1] - 1), hang = (open ? -0.15 : 0) + twitch * fs + (trap ? Math.sin(now / 50) * 0.15 : 0);
+      head(hp, hang, open, false);
+      // yakın uzuvlar
+      const nf = limb([9, 11 + low + rear], reach(gait(16, 0), t1, Sx, 1), 9 * AL, 10 * AL, SK);
+      const nh = limb([-9, 10 + low], trap ? [-8, 0] : gait(-8, Math.PI), 8, 9, SK);
+      if (trap) pix(g, SPR.trap, nh[0], y0 - 0.03, 0, 1 / 28);
+    } else {
+      const back = face === 3, low = fast ? -2 : 0;
+      const t1 = tgtL(0), t2 = t1;
+      const arms = () => { for (const s of [-1, 1]) limb([s * 5, 10 + low], reach(gait(s * 13, s > 0 ? 0 : Math.PI, 3), t1 && [t1[0] + s * 3, t1[1]], Sx, 1), 9 * AL, 10 * AL, SK); };
+      const legs = () => { for (const s of [-1, 1]) limb([s * 4, 13 + low], trap && s > 0 ? [s * 9, 1] : gait(s * 9, s > 0 ? Math.PI : 0, 2), 8, 9, back ? SK : FAR); };
+      const hump = () => { const c = P(0, 13.5 + low), el = (rx, ry, dy, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(c[0], c[1] + dy * u, rx * u, ry * u, 0, 0, 7); g.fill(); }; el(7.4, 6.6, 0, OL); el(6.6, 5.8, 0, SH); el(5.6, 4.8, -0.8, SK); for (let k = 0; k < 4; k++) dot(P(0, 18.5 + low - k * 2.2), 1.1, '#c4ccb8'); for (const s of [-1, 1]) for (const k of [0, 1, 2]) dot(P(s * (3 + k * 0.4), 15 + low - k * 2), 1, SH); };
+      if (back) { legs(); hump(); arms(); }
+      else { legs(); hump(); arms(); head(P(0, 7 + low), twitch + (trap ? Math.sin(now / 50) * 0.15 : 0), open, true); }
+      if (trap) pix(g, SPR.trap, bx + 9 * u, y0 - 0.03, 0, 1 / 28);
+    }
+  }
+
+  return drawSuspectA;
+})();
+let _eyeCtx = null;
 function suspectEyes(g, type, rp, a) {
-  const sc = SUS_SC[type] || 1.15, face = faceOf(rp.dir); if (face === 3) return;
-  const ghost = SUSPECTS[type].walls, top = rp.y - 1.25 * sc - (ghost ? 0.15 : 0) + (type === 'dehliz' ? 0.35 : 0), ey = top + (16 / 48) * 1.5 * sc, L = rp.x - 0.5 * sc;
-  const xs = face === 0 ? [11.5, 19.5] : face === 1 ? [10] : [22];
-  const col = type === 'karanlik' ? '255,255,255' : ghost ? '200,230,255' : SUSPECTS[type].cls === 'm' ? '255,200,40' : '255,30,30';
+  if (faceOf(rp.dir) === 3) return;
+  // gözlerin yeri o anki duruştan alınır (eğik baş, kambur gövde): görünmez bir tuvale çizip noktaları okur
+  _eyeCtx = _eyeCtx || cnv(2, 2).getContext('2d'); _eyeCtx.setTransform(1, 0, 0, 1, 0, 0);
+  drawSuspect(_eyeCtx, type, rp, performance.now(), G.hunt);
+  const ghost = SUSPECTS[type].walls, col = type === 'karanlik' ? '200,30,30' : ghost ? '200,230,255' : SUSPECTS[type].cls === 'm' ? '255,200,40' : '255,30,30';
   g.save(); g.shadowColor = `rgb(${col})`; g.shadowBlur = 12 * dpr; g.fillStyle = `rgba(${col},${a})`;
-  g.beginPath(); for (const ex of xs) g.arc(L + (ex / 32) * sc, ey, 0.05, 0, 7); g.fill(); g.restore();
+  g.beginPath(); for (const [ex, ey] of SUS_EYES) { g.moveTo(ex + 0.05, ey); g.arc(ex, ey, 0.05, 0, 7); } g.fill(); g.restore();
 }
 // yere konan eşyalar ve ipucu süsleri
 function drawPlaced(g, it, now) {

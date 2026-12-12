@@ -111,3 +111,42 @@ https://bigsoundbank.com — kayıtlar: Joseph Sardin. Her biri kısa bir kesit,
 | it_termo | 2191 | Thermostat #1 |
 | it_video | 2254 | Digital watch, beep #1 |
 | it_cizirti | 2145 | Flashing light bulb #3 (baş/son sessizlik kesildi) |
+
+## Katillerin kendi sesleri — BigSoundBank (CC0)
+Her kaydın en güçlü bölümü kesildi (0,5–6 sn), tek kanal, ses seviyesi eşitlendi. Kalın sesler yavaşlatılarak pesleştirildi (ka_growl, pe_roar, pe_growl, ac_grunt).
+
+| Dosya | BigSoundBank no | Kayıt |
+|---|---|---|
+| k_swing | 1796 | Whoosh #4 |
+| k_swing2 | 0128 | Sword Through the Air |
+| k_hit | 2593 | Gore (pepper) #1 |
+| k_drag | 0857 | Metal grinding #2 |
+| k_breath | 1103 | Breathless Man |
+| t_stab | 2580 | Knife blade #7 |
+| t_gore | 2597 | Gore (grapefruit) #3 |
+| t_sharpen | 0327 | Knife blade scraped on a stone #1 |
+| t_laugh | 0475 | Horrible Laugh #1 |
+| p_music | 0416 | Plush music box #2 |
+| p_wind | 1674 | Winder #1 |
+| p_clatter | 0582 | Four dice on wooden table |
+| p_rattle | 0371 | Rattle (toy) |
+| p_laugh | 2093 | Delirious Laughter #3 |
+| gh_moan1, gh_moan2, gh_moan3 | 2046, 2047, 2051 | Ghost #1, #2, #6 |
+| g_knock | 0401 | Knock-knock on a tiled wall |
+| g_whoosh | 1797 | Whoosh #5 |
+| ge_mirror | 0387 | A Mirror Explodes |
+| ka_growl | 0486 | Grunts |
+| pe_roar | 1881 | Cat roar #1 |
+| pe_growl | 1060 | 2 small dogs bark and growl |
+| pe_snap | 0789 | Chattering teeth #1 |
+| de_click | 1038 | Tongue clicks |
+| de_hiss | 2108 | Zombie #3 |
+| de_bone | 0596 | Bones cracking #1 |
+| ac_chew | 0352 | Mouth Noises #1 |
+| ac_gore | 0334 | Tripes |
+| ac_nibble | 0185 | Rat nibbling |
+| ac_grunt | 2106 | Zombie #1 |
+| ac_chain | 0619 | Medium chain |
+| ac_choke | 1639 | Strangled man #1 |
+| trap | 1234 | Trap |
+| z_grab1, z_grab2 | 2112, 2107 | Zombie #7, #2 |

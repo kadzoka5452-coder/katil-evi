@@ -809,6 +809,10 @@ const sfx = {
 const SND = {}, SND_LIST = ['chime', 'thud', 'click', 'creak_k1', 'drawer1', 'drawer2', 'door1', 'door2', 'door_close', 'scream1', 'scream2', 'spray', 'shutter', 'static', 'whisper1', 'whisper2', 'switch', 'fuse', 'buzz', 'crash1', 'crash2', 'scrape1', 'scrape2', 'sniff1', 'sniff2', 'knock', 'tin1', 'rattle', 'sting1', 'sting2', 'hunt', 'heart1', 'heart2', 'howl1', 'howl2', 'howl3', 'howl4', 'howl5', 'howl6', 'sob1', 'sob2', 'it_adrenalin', 'it_enerji_ac', 'it_enerji_ic', 'it_pil', 'it_tuz', 'it_mum', 'it_muhur', 'it_kapan', 'it_et', 'it_alarm_kur', 'it_alarm_cal', 'it_tel', 'it_su', 'it_ayna', 'it_termo', 'it_video', 'it_cizirti',
   'owl1', 'owl_b1', 'dog1', 'dog2', 'car', 'fcreak1', 'fcreak2', 'fcreak3', 'drip1', 'drip2', 'drip3', 'tick', 'thunder1', 'thunder2', 'wind', 'rain', 'cricket', 'fridge', 'boiler', 'engine'];
 for (const k of ['w', 't', 'c', 'b', 'g', 's', 'van']) for (let i = 1; i <= 4; i++) SND_LIST.push('step_' + k + i);
+// katillerin kendi sesleri (CC0, BigSoundBank; ses/KAYNAKLAR.md)
+SND_LIST.push('k_swing', 'k_swing2', 'k_hit', 'k_drag', 'k_breath', 't_stab', 't_gore', 't_sharpen', 't_laugh', 'p_music', 'p_wind', 'p_clatter', 'p_rattle', 'p_laugh',
+  'gh_moan1', 'gh_moan2', 'gh_moan3', 'g_knock', 'g_whoosh', 'ge_mirror', 'ka_growl', 'pe_roar', 'pe_growl', 'pe_snap', 'de_click', 'de_hiss', 'de_bone',
+  'ac_chew', 'ac_gore', 'ac_nibble', 'ac_grunt', 'ac_chain', 'ac_choke', 'trap', 'z_grab1', 'z_grab2');
 function sndLoad() {
   const one = (n, left) => fetch('ses/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject())
     .then(b => new Promise((res, rej) => AC.decodeAudioData(b, res, rej))).then(buf => { SND[n] = buf; if (SND_LOOP[n]) SND_LOOP[n](buf); })
@@ -986,6 +990,27 @@ let toastT = 0;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3000); }
 const pname = id => { const p = G && G.players[id]; return p ? p.name : '?'; };
 const psn = i => G && G.C && G.C.persons[i] ? G.C.persons[i].name : '?';
+// katil animasyonu (draw.js drawSuspect: rp.act). Işınlanmada yeni rp oluşur: bekleyen eylem çizimde bağlanır (render.js)
+let KACT = null;
+function kAct(k, dur, tx, ty) { KACT = { k, t0: performance.now(), dur, tx, ty }; const kr = RP.get('K'); if (kr) { kr.act = KACT; if (k !== 'rise') KACT = null; } }
+// katillerin kendi sesleri: [dosya, gecikme ms, ses düzeyi, hız]; '@' = eski kayıt. Ses uzaklıkla kısılır.
+const KSND = {
+  atk: { kasap: [['k_swing', 0, 0.9], ['k_hit', 300, 1], ['z_grab1', 450, 0.55]], takipci: [['k_swing2', 0, 0.8], ['t_stab', 160, 1], ['t_gore', 260, 0.8]], kuklaci: [['p_rattle', 0, 0.9], ['p_laugh', 350, 0.8]],
+    fisilti: [['gh_moan1', 0, 0.9]], gurultucu: [['g_whoosh', 0, 0.8], ['g_whoosh', 90, 0.7, 0.85], ['@crash2', 380, 0.9], ['@crash1', 450, 0.7]], gelin: [['gh_moan2', 0, 0.8]],
+    karanlik: [['ka_growl', 0, 1], ['gh_moan3', 250, 0.5, 0.6]], pence: [['pe_roar', 0, 1], ['pe_snap', 330, 0.9]], dehliz: [['de_hiss', 0, 0.9], ['de_bone', 300, 0.8]],
+    acgozlu: [['k_swing', 0, 0.8, 0.8], ['ac_gore', 380, 1], ['ac_chain', 500, 0.7], ['ac_choke', 900, 0.5]] },
+  spot: { kasap: [['k_breath', 0, 0.7]], takipci: [['t_sharpen', 0, 0.8], ['t_sharpen', 380, 0.7, 1.1]], kuklaci: [['p_wind', 0, 0.8]], gurultucu: [['g_knock', 0, 0.8]], karanlik: [['gh_moan3', 0, 0.8, 0.8]],
+    pence: [['pe_growl', 0, 0.8]], dehliz: [['de_click', 0, 0.9]], acgozlu: [['ac_grunt', 0, 0.8]] },
+  clue: { kasap: [['k_drag', 0, 0.6], ['@step_w1', 900, 0.5, 0.8]], takipci: [['t_sharpen', 0, 0.25], ['t_laugh', 1400, 0.18]], kuklaci: [['p_music', 0, 0.5]], fisilti: [['@whisper1', 0, 0.8]],
+    gurultucu: [['g_knock', 0, 0.8], ['@crash1', 1600, 0.6]], gelin: [['@sob1', 0, 0.8]], karanlik: [['@buzz', 0, 0.6], ['gh_moan3', 300, 0.6, 0.7]], pence: [['@howl1', 0, 0.7]],
+    dehliz: [['de_click', 0, 0.8], ['@scrape1', 700, 0.5]], acgozlu: [['@sniff1', 0, 0.7], ['ac_grunt', 700, 0.6]] },
+  eat: { pence: [['pe_snap', 0, 0.8, 0.85], ['ac_gore', 120, 0.9, 0.8], ['pe_growl', 300, 0.45, 0.9], ['ac_chew', 700, 0.5, 0.75], ['pe_snap', 1500, 0.7, 0.8], ['ac_gore', 1650, 0.8, 0.7]],
+    acgozlu: [['ac_chew', 0, 0.75], ['ac_nibble', 900, 0.6]] }
+};
+function kSnd(seq, x, y, R) { // ilk ses çalabildiyse true
+  if (!AC || !seq) return false; const me = G.players[myId], d = x == null ? 0 : Math.hypot(me.x - x, me.y - y), v = Math.max(0.12, 1 - d / (R || 16));
+  const ok = SND[seq[0][0].replace('@', '')]; for (const [n, ms, g, r] of seq) setTimeout(() => sPlay([n.replace('@', '')], g * v, null, r), ms); return !!ok;
+}
 const nearMe = (x, y, r) => { const me = G.players[myId]; return me.scene === 'house' && Math.hypot(me.x - x, me.y - y) < r; };
 function handleEvent(e) {
   if (e.to !== undefined && e.to !== myId) return;
@@ -994,15 +1019,17 @@ function handleEvent(e) {
     case 'toast': toast(e.t); break;
     case 'ev': toast(`🔎 KANIT: ${EVID[e.k].e} ${EVID[e.k].n}${e.by !== myId ? ' (' + pname(e.by) + ')' : ''} — rapora işlendi`); sfx.chime(); vib(60); break;
     case 'empty': if (e.by === myId) { toast(pick(['Boş…', 'Sadece toz.', 'Eski faturalar…', 'Kırık bir oyuncak.', 'Paslı anahtarlar, işe yaramaz.', 'Solmuş bir aile fotoğrafı.'])); sfx.thud(); } break;
-    case 'spot': if (e.id === myId) { toast(e.h ? '⚠️ SENİ DUYDU! KAÇ!' : '⚠️ SENİ GÖRDÜ! KAÇ!'); sfx.sting(); vib([80, 40, 80]); shakeT = 0.3; } else if (G.players[myId].scene === 'house') toast(`⚠️ ${pname(e.id)} kovalanıyor!`); break;
+    case 'spot': kAct('spot', 700); { const K = G.C && G.C.K; if (K && nearMe(K.x, K.y, 14)) kSnd(KSND.spot[G.C.type], K.x, K.y); }
+      if (e.id === myId) { sfx.sting(); vib([80, 40, 80]); shakeT = 0.3; } break;
     case 'open': sfx.creak(); break;
-    case 'door': case 'kdoor': { const o = SC.house.O[e.i]; if (o && nearMe(o.x, o.y, 9)) sfx.door(); break; }
-    case 'down': sfx.scream(); vib([200, 60, 200]); toast(e.id === myId ? '🪢 YAKALANDIN! 60 saniye içinde biri ipini çözmeli…' : `🪢 ${pname(e.id)} yakalandı! 60 saniyen var, git çöz!`); break;
+    case 'door': case 'kdoor': { if (e.e === 'kdoor') kAct('door', 700); const o = SC.house.O[e.i]; if (o && nearMe(o.x, o.y, 9)) sfx.door(); break; }
+    case 'down': { const p = G.players[e.id], K = G.C && G.C.K; if (p) kAct('atk', 900, p.x, p.y); if (K && nearMe(K.x, K.y, 16)) kSnd(KSND.atk[G.C.type], K.x, K.y); }
+      sfx.scream(); vib([200, 60, 200]); toast(e.id === myId ? '🪢 YAKALANDIN! 60 saniye içinde biri ipini çözmeli…' : `🪢 ${pname(e.id)} yakalandı! 60 saniyen var, git çöz!`); break;
     case 'dead': if (e.id === myId) { inv = [null, null, null, null]; saveInv(); buildInv(); } else fear = Math.max(0, fear - 15); toast(e.id === myId ? '👻 Artık bir hayaletsin. Üstündeki eşyaları kaybettin.' : `💀 ${pname(e.id)} kurtarılamadı…`); break;
     case 'rescue': toast(e.id === myId ? `🙌 ${pname(e.by)} seni kurtardı!` : `🙌 ${pname(e.id)} kurtarıldı!`); sfx.chime(); break;
-    case 'light': sfx.switch_(); if (e.k && G.players[myId].scene === 'house') toast('💡 Bir ışık kendi kendine söndü…'); break;
+    case 'light': sfx.switch_(); break;
     case 'nopower': toast('⚡ Elektrik yok. Sigorta kutusu evin sol dış duvarında.'); break;
-    case 'power': sfx.power(e.on); if (e.k) toast('⚡ Sigorta attı! Işıklar söndü…'); else if (mine) toast(e.on ? '⚡ Elektrik geldi.' : '⚡ Elektriği kestin.'); break;
+    case 'power': sfx.power(e.on); if (!e.k && mine) toast(e.on ? '⚡ Elektrik geldi.' : '⚡ Elektriği kestin.'); break;
     case 'freed': toast(e.by === myId ? `🙂 ${psn(e.i)} serbest! Seni takip ediyor — karavana götür.` : `🙂 ${pname(e.by)}, ${psn(e.i)}'i buldu!`); sfx.chime(); break;
     case 'lead': if (e.by === myId) toast(`🙂 ${psn(e.i)} peşinde.`); break;
     case 'lost': toast(`😟 ${psn(e.i)} geride kaldı, bekliyor.`); break;
@@ -1012,30 +1039,37 @@ function handleEvent(e) {
     case 'whisper': if (e.id === myId) { toast(`📻 "${e.t}"`); sfx.whisper(); vib(40); } break;
     case 'static': if (e.id === myId) toast('📻 Sadece cızırtı…'); break;
     case 'photo': if (e.id === myId) { const n = e.got.length; toast(n ? `📷 ${e.got.includes('K') ? 'ŞÜPHELİNİN fotoğrafını çektin!' : 'Ceset fotoğrafı çekildi.'} (+para)` : '📷 Çekildi. İşe yarar bir şey yok.'); } break;
-    case 'clue': if (nearMe(e.x, e.y, 13)) { const C2 = { kasap: ['🦶 Ağır, sürüklenen adım sesleri…', () => sfx.step(0.5)], takipci: ['…çok sessiz. Fazla sessiz.', null], kuklaci: ['🧵 Bir yerden tık tık, ip gerilme sesi…', () => sfx.click()], fisilti: ['🌬️ Biri adını fısıldadı mı?', () => sfx.whisper()], gurultucu: ['💥 Bir şey yere düşüp kırıldı!', () => sfx.crash()], gelin: ['😢 Uzaktan bir kadın ağlıyor…', () => sfx.sob()], karanlik: ['💡 Işıklar titredi…', () => sfx.power(0)], pence: ['🐺 Uzaktan bir uluma!', () => sfx.howl()], dehliz: ['🧱 Duvarların içinden sürtünme sesi…', () => sfx.scrape()], acgozlu: ['👃 Burun çekme, soluma sesi…', () => sfx.sniff()] }[e.k]; if (C2) { toast(C2[0]); C2[1] && C2[1](); } } break;
-    case 'blocked': if (nearMe(e.x, e.y, 10)) toast(e.k === 'tuz' ? '🧂 Tuz çizgisinin önünde bir şey durdu…' : '🕯️ Mum alevi titredi, bir şey yaklaşamıyor!'); break;
-    case 'blind': if (nearMe(e.x, e.y, 8)) toast('🔦 Fenerin gözünü aldı! Bir an durdu.'); break;
-    case 'vent': if (nearMe(e.x, e.y, 10)) { toast('🕳️ Havalandırmadan bir şey süründü…'); sfx.scrape(); } break;
-    case 'throw': if (e.id === myId) { dazeT = 1.6; fear = Math.max(0, fear - 6); vib(120); shakeT = 0.4; toast('🍽️ Bir şey fırlatıldı, sersemledin!'); } if (nearMe(e.x, e.y, 10)) sfx.crash(); break;
-    case 'sniff': if (nearMe(e.x, e.y, 8)) { sfx.sniff(); toast('👃 Bir şey kokunu alıyor…'); } break;
-    case 'stalk': if (e.id === myId) { toast('👁️ …biri seni izliyor.'); vib(40); } break;
-    case 'howl': if (nearMe(e.x, e.y, 22)) sfx.howl(); if (e.id === myId) { toast('🐺 Seni gördü ve uluyor! KAÇ!'); vib([60, 40, 60]); shakeT = 0.25; } break;
-    case 'harass': if (e.id === myId) toast('🍽️ Bir şey seni fark etti… eşyalar titriyor.'); break;
-    case 'listen': if (nearMe(e.x, e.y, 9)) toast('🤫 …dinliyor. Kıpırdama.'); break;
-    case 'trapped': toast('🪤 KAPAN TUTTU! Şüpheli bir süre kımıldayamaz.'); sfx.thud(); if (nearMe(e.x, e.y, 14)) vib(80); pings.push({ x: e.x, y: e.y, e: '🪤', sc: 'house', t: performance.now() }); break;
-    case 'eat': toast('🥩 Şüpheli yeme saldırdı, oyalanıyor!'); pings.push({ x: e.x, y: e.y, e: '🥩', sc: 'house', t: performance.now() }); break;
+    case 'clue': if (nearMe(e.x, e.y, 13)) { // yazı yok: katil kendi sesinden tanınır
+      if (!kSnd(KSND.clue[e.k], e.x, e.y, 13)) { const F = { kasap: () => sfx.step(0.5), kuklaci: () => sfx.click(), fisilti: () => sfx.whisper(), gurultucu: () => sfx.crash(), gelin: () => sfx.sob(), karanlik: () => sfx.power(0), pence: () => sfx.howl(), dehliz: () => sfx.scrape(), acgozlu: () => sfx.sniff() }[e.k]; F && F(); }
+    } break;
+    case 'blocked': if (nearMe(e.x, e.y, 10) && G.C) { const sq = KSND.spot[G.C.type] || [['gh_moan3', 0, 0.8, 0.8]]; kSnd(sq.map(([n, ms, g, r]) => [n, ms, g * 0.5, r]), e.x, e.y, 10); } break; // yazı yok: katilin kısık sesi
+    case 'blind': kAct('blind', 1200); break;
+    case 'vent': { const K = G.C && G.C.K; kfxAdd({ k: 'sink', x: e.x, y: e.y, dir: K ? K.dir : 0, type: G.C ? G.C.type : 'dehliz', t0: performance.now(), dur: 900 }); kAct('rise', 900); if (nearMe(e.x, e.y, 10)) { if (!kSnd([['de_bone', 0, 0.8], ['@scrape1', 150, 0.6]], e.x, e.y, 10)) sfx.scrape(); } } break;
+    case 'throw': { const p = G.players[e.id]; if (p) { kAct('throw', 600, p.x, p.y); kfxAdd({ k: 'proj', x0: e.x, y0: e.y, x1: p.x, y1: p.y, t0: performance.now() + 245, dur: 520, it: 0 }); if (nearMe(e.x, e.y, 12)) kSnd([['g_whoosh', 240, 0.8]], e.x, e.y); } }
+      if (e.id === myId) { dazeT = 1.6; fear = Math.max(0, fear - 6); vib(120); shakeT = 0.4; } if (nearMe(e.x, e.y, 10)) sfx.crash(); break;
+    case 'sniff': if (nearMe(e.x, e.y, 8)) { sfx.sniff(); if (G.C && G.C.type === 'acgozlu') kSnd([['ac_grunt', 500, 0.6]], e.x, e.y, 8); } break;
+    case 'stalk': if (e.id === myId) vib(40); break;
+    case 'howl': if (nearMe(e.x, e.y, 22)) sfx.howl(); if (e.id === myId) { vib([60, 40, 60]); shakeT = 0.25; } break;
+    case 'harass': break;
+    case 'listen': break;
+    case 'trapped': kAct('trap', (G.C && G.C.type === 'takipci' ? 12 : 6) * 1000); if (nearMe(e.x, e.y, 16)) kSnd([['trap', 0, 1]], e.x, e.y);
+      sfx.thud(); if (nearMe(e.x, e.y, 14)) vib(80); pings.push({ x: e.x, y: e.y, e: '🪤', sc: 'house', t: performance.now() }); break;
+    case 'eat': kAct('eat', 5000); if (nearMe(e.x, e.y, 14) && G.C) kSnd(KSND.eat[G.C.type], e.x, e.y, 14);
+      pings.push({ x: e.x, y: e.y, e: '🥩', sc: 'house', t: performance.now() }); break;
     case 'alarm': if (nearMe(e.x, e.y, 16) && !sPlay(['it_alarm_cal'], 0.55)) sfx.alarm(); break;
-    case 'wire': toast('🧵 Gürültü teli öttü! Şüpheli orada.'); sfx.alarm(); pings.push({ x: e.x, y: e.y, e: '🧵', sc: 'house', t: performance.now() }); break;
-    case 'ktel': if (e.id === myId) { toast('🧵 Bir tele takıldın! Etraf çınladı…'); sfx.alarm(); } break;
-    case 'sealed': toast('🔯 Mühür bir ruhu hapsetti!'); sfx.chime(); break;
+    case 'wire': sfx.alarm(); pings.push({ x: e.x, y: e.y, e: '🧵', sc: 'house', t: performance.now() }); break;
+    case 'ktel': if (e.id === myId) sfx.alarm(); break;
+    case 'sealed': kAct('seal', 3000);
+      sfx.chime(); break;
     case 'placed': if (e.id === myId) toast(`${ITEMS[e.k].e} ${ITEMS[e.k].n} yerleştirildi.`); break;
-    case 'holy': if (e.id === myId) toast(e.ok ? '💧 Ruh çığlık attı ve çekildi!' : '💧 Su yere döküldü… yakında ruh yok.'); if (e.ok) sfx.scream(); break;
-    case 'mirror': if (e.id === myId) toast(e.ok ? '🪞 Gelin kendi yüzünü gördü ve kaçtı!' : '🪞 Aynada sadece kendini görüyorsun.'); break;
-    case 'bride': if (e.id === myId) { toast('👰 Gözlerin buğulandı… BİRİ SENİ SEÇTİ.'); vib([60, 60, 60]); } break;
+    case 'holy': if (e.ok) kAct('seal', 3000);
+      if (e.ok) sfx.scream(); break;
+    case 'mirror': if (e.ok) { kAct('mirror', 3000); const K = G.C && G.C.K; if (K && nearMe(K.x, K.y, 12)) kSnd([['ge_mirror', 0, 0.9]], K.x, K.y); } break;
+    case 'bride': if (e.id === myId) vib([60, 60, 60]); break;
     case 'key': { const nm = e.by === myId ? 'Sen' : pname(e.by); toast(`🗝️ ${nm} ${e.n} anahtarını buldu! Kapının kilidi açıldı.`); sfx.chime(); break; }
     case 'locked': toast(`🔒 ${SC.house.O[e.i].ln || 'Kapı'} kilitli. Anahtar evin bir yerindeki eşyalarda saklı.`); sfx.click(); break;
     case 'stairs': if (e.id === myId) { toast(e.down ? '⬇️ Bodruma indin. Burası çok soğuk…' : '⬆️ Kilere çıktın.'); sfx.step(0.4); } break;
-    case 'kstairs': if (nearMe(e.x, e.y, 10)) { toast('⚠️ Merdivenden ayak sesleri… peşinden geliyor!'); sfx.sting(); } break;
+    case 'kstairs': if (nearMe(e.x, e.y, 10)) { sfx.sting(); kSnd([['@step_b1', 200, 0.7, 0.85], ['@step_b2', 650, 0.8, 0.85], ['@step_b3', 1100, 0.9, 0.85]], e.x, e.y, 10); } break;
     case 'needkit': toast('🦴 Burada bir şey var ama toplamak için elinde 🧪 Delil Kiti olmalı.'); break;
     case 'qm': { const p = G.players[e.id]; if (!p) break; p.qm = { k: e.k, t: performance.now() }; pings.push({ x: e.x, y: e.y, e: QMSG[e.k].e, sc: e.sc, t: performance.now() }); if (e.id !== myId) { toast(`${QMSG[e.k].e} ${p.name}: ${QMSG[e.k].t}`); sfx.click(); } break; }
     case 'hunt': if (G.players[myId].scene === 'house' || e.on) { toast(e.on ? '🩸 AV BAŞLADI! Saklan ya da kaç!' : '🌫️ Sessizlik… şüpheli çekildi.'); if (e.on) { sfx.hunt(); vib([100, 50, 100]); } } break;

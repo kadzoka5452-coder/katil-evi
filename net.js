@@ -88,7 +88,7 @@ function onGuestData(d) {
   else if (d.t === 's' && G) applyState(d);
 }
 /* ---------- paketleme ---------- */
-const KSN = ['patrol', 'chase', 'investigate', 'search', 'check', 'look', 'idle', 'bait'];
+const KSN = ['patrol', 'chase', 'investigate', 'search', 'check', 'look', 'idle', 'bait', 'stalk', 'howl', 'harass', 'circle', 'pause', 'listen'];
 const PST = ['lost', 'wait', 'follow', 'saved', 'dead', 'found'];
 function packCase(C) {
   return { type: C.type, lair: C.lair, witness: C.witness, prepEnd: C.prepEnd, spd: C.spd, temps: C.temps.map(r2), blood: C.blood.map(b => [r2(b.x), r2(b.y), r2(b.r)]), persons: C.persons.map(p => ({ id: p.id, name: p.name, g: p.g, age: p.age, look: p.look, alive: p.alive, note: p.note, seen: p.seen, x: p.x, y: p.y, st: p.st })), decor: C.decor, challenges: C.challenges, cls: C.cls, wx: C.wx };

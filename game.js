@@ -30,6 +30,8 @@ const housePlayers = () => G.players.filter(p => active(p) && p.scene === 'house
 
 /* ---------------- ŞÜPHELİ ---------------- */
 function lowAt(s, x, y) { const tx = Math.floor(x), ty = Math.floor(y); return inB(s, tx, ty) && !!s.low[ty * s.w + tx]; }
+// kovalamaya girmiş durumlar (her şüphelinin kendi tarzı)
+const K_ENG = new Set(['chase', 'stalk', 'howl', 'harass', 'circle', 'pause']);
 function kSees(K, p) {
   if (p.scene !== 'house' || !active(p) || p.hid >= 0) return false;
   if (G.C.type === 'gelin' && K.bride !== p.id) return false;
@@ -46,7 +48,7 @@ function kSees(K, p) {
   }
   if (d > range) return false;
   const diff = Math.abs(angDiff(Math.atan2(p.y - K.y, p.x - K.x), K.dir));
-  const ok = diff < fov || d < 1.6 || (K.state === 'chase' && d < 5);
+  const ok = diff < fov || d < 1.6 || (K_ENG.has(K.state) && d < 5);
   return ok && los(s, K.x, K.y, p.x, p.y);
 }
 function kFloors() { const s = HS(), Y = s.yard; return s._kf || (s._kf = s.floors.filter(f => f.x >= Y.x0 && f.x <= Y.x1 && f.y >= Y.y0 && f.y <= Y.y1)); }
@@ -131,7 +133,7 @@ function kSpecial(dt) {
     if (ambientAt(s, K.x, K.y) < 0.3) K.slow = 1.3;
     if (litBy(K, 4)) K.slow = 0.45;
     const ri = roomAt(s, K.x, K.y);
-    if (hunt && ri >= 0 && G.lights[ri] && Math.random() < dt * 0.5) { G.lights[ri] = false; hostEvent({ e: 'light', r: ri, on: 0, k: 1 }); }
+    if (hunt && ri >= 0 && G.lights[ri] && (ri === K.darkRoom || Math.random() < dt * 0.5)) { if (ri === K.darkRoom) K.darkRoom = -1; G.lights[ri] = false; hostEvent({ e: 'light', r: ri, on: 0, k: 1 }); }
   }
   if (type === 'kuklaci' && hunt && K.state === 'chase' && K.flashCD <= 0 && litBy(K, 3)) { K.stun = 1.2; K.flashCD = 7; hostEvent({ e: 'blind', x: r2(K.x), y: r2(K.y) }); }
   if (type === 'dehliz') {
@@ -141,9 +143,9 @@ function kSpecial(dt) {
   if (type === 'gurultucu' && hunt) {
     K.throwT -= dt;
     if (K.throwT <= 0) {
-      K.throwT = 4 + Math.random() * 3;
+      K.throwT = K.state === 'harass' ? 2.5 : 4 + Math.random() * 3;
       const t = housePlayers().filter(p => p.hid < 0 && dist(p, K) < 6 && los(s, K.x, K.y, p.x, p.y)).sort((a, b) => dist(a, K) - dist(b, K))[0];
-      if (t) { hostEvent({ e: 'throw', id: t.id, x: r2(K.x), y: r2(K.y) }); addNoise(K.x, K.y, 6); }
+      if (t) { hostEvent({ e: 'throw', id: t.id, x: r2(K.x), y: r2(K.y) }); addNoise(K.x, K.y, 6); if (t.id === K.target) K.hits = (K.hits || 0) + 1; }
     }
   }
   if (type === 'acgozlu' && hunt && K.state === 'patrol') {
@@ -177,6 +179,40 @@ function placedUpdate(dt) {
     }
   }
 }
+// şüpheli birini fark edince: tarzına göre başlar
+function kEngage(K, p) {
+  const T = G.C.type; K.target = p.id; K.seenT = G.t; K.lastSeen = { x: p.x, y: p.y }; K.path = null;
+  if (T === 'takipci' && !(K.stalkCD > G.t)) { K.state = 'stalk'; K.timer = 3; hostEvent({ e: 'stalk', id: p.id }); return; }
+  if (T === 'takipci') { K.state = 'chase'; K.lunge = G.t + 6; }
+  else if (T === 'pence' && !(K.howlCD > G.t)) { K.state = 'howl'; K.timer = 1.2; K.howlCD = G.t + 15; hostEvent({ e: 'howl', id: p.id, x: r2(K.x), y: r2(K.y) }); return; }
+  else if (T === 'gurultucu') { K.state = 'harass'; K.timer = 10; K.hits = 0; K.goal = null; K.throwT = Math.min(K.throwT, 0.8); hostEvent({ e: 'harass', id: p.id }); return; }
+  else { K.state = 'chase'; if (T === 'kuklaci') K.pauseAt = G.t + 2.5; }
+  hostEvent({ e: 'spot', id: p.id });
+}
+function kSeen(K, p) { // son görülen yer + kaçış yönü (Kasap tahmin eder)
+  const o = K.lastSeen; if (o && Math.hypot(p.x - o.x, p.y - o.y) > 0.05) K.runDir = Math.atan2(p.y - o.y, p.x - o.x);
+  K.lastSeen = { x: p.x, y: p.y }; K.seenT = G.t;
+}
+function kVanish(K, cd) { K.state = 'patrol'; K.goal = pickPatrol(true); K.path = null; K.stalkCD = G.t + cd; }
+function kLost(K) { // gözden kaybedince: tarzına göre
+  const T = G.C.type, s = HS(); K.goal = null; K.path = null;
+  if (T === 'takipci') { kVanish(K, 10); return; }
+  if (T === 'fisilti') { K.state = 'listen'; K.timer = 2; hostEvent({ e: 'listen', x: r2(K.x), y: r2(K.y) }); return; }
+  if (T === 'karanlik' && K.x >= s.yard.x0) { // ışığı söndürmeye gider: en yakın ışıklı zemin (bodrumda değilken)
+    let bf = null, bd = 1e9, br = -1;
+    for (const f of kFloors()) {
+      const ri = roomAt(s, f.x + 0.5, f.y + 0.5); if (ri < 0 || !G.lights[ri] || s.ROOMS[ri].base || !kCanRoom(ri)) continue;
+      const d = Math.hypot(f.x + 0.5 - K.x, f.y + 0.5 - K.y); if (d < bd) { bd = d; bf = f; br = ri; }
+    }
+    if (bf) { K.state = 'investigate'; K.goal = { x: bf.x + 0.5, y: bf.y + 0.5 }; K.darkRoom = br; return; }
+  }
+  K.state = 'search'; K.timer = T === 'kasap' ? 12 : T === 'dehliz' ? 4 : 7;
+  if ((T === 'pence' || T === 'acgozlu')) K.trackT = G.t + 5; // koku izini sürer
+  if (T === 'kasap' && K.runDir != null) { // kaçtığın yönde devam eder
+    const g = { x: K.x + Math.cos(K.runDir) * 3, y: K.y + Math.sin(K.runDir) * 3 };
+    if (inB(s, Math.floor(g.x), Math.floor(g.y)) && !solidAt(s, Math.floor(g.x), Math.floor(g.y), 'kc')) K.goal = g;
+  }
+}
 function kUpdate(dt) {
   const C = G.C, K = C.K, P = G.players, S = sus(), s = HS(), sp = S.speed, m = C.spd;
   kSpecial(dt);
@@ -187,15 +223,15 @@ function kUpdate(dt) {
   let best = null, bd = 1e9;
   if (hunt) for (const p of P) { if (kSees(K, p)) { const d = dist(K, p); if (d < bd) { bd = d; best = p; } } }
   if (best) {
-    if (K.state !== 'chase' || K.target !== best.id) hostEvent({ e: 'spot', id: best.id });
-    K.state = 'chase'; K.target = best.id; K.lastSeen = { x: best.x, y: best.y }; K.seenT = G.t;
+    if (!K_ENG.has(K.state) || K.target !== best.id) kEngage(K, best);
+    K.target = best.id; kSeen(K, best);
   } else if (hunt) {
-    const X = S.sense || {}, free = K.state !== 'chase' && K.state !== 'check' && K.state !== 'bait';
+    const X = S.sense || {}, free = !K_ENG.has(K.state) && K.state !== 'listen' && K.state !== 'check' && K.state !== 'bait';
     if (!X.deaf) for (const n of G.noises) { // sağır hiçbir şey duymaz
       if (C.type === 'gelin' && n.id != null && n.id !== K.bride) continue; // gelin sadece seçtiğini duyar
-      const r = n.r * (n.step ? (X.step ?? X.hear ?? 1) : (X.hear ?? 1));
+      const r = n.r * (n.step ? (X.step ?? X.hear ?? 1) : (X.hear ?? 1)) * (K.state === 'listen' ? 1.5 : 1); // dinlerken daha iyi duyar
       if (dist(K, n) >= r) continue;
-      if (X.blind && n.id != null && (free || K.state === 'chase')) { // kör: sesi çıkaranın peşine düşer, ses sürdükçe izler
+      if (X.blind && n.id != null && (free || K.state === 'chase' || K.state === 'listen')) { // kör: sesi çıkaranın peşine düşer, ses sürdükçe izler
         if (K.state !== 'chase' || K.target !== n.id) hostEvent({ e: 'spot', id: n.id, h: 1 });
         K.state = 'chase'; K.target = n.id; K.lastSeen = { x: n.x, y: n.y }; K.seenT = G.t; K.path = null;
       } else if (free) { K.state = 'investigate'; K.goal = { x: n.x, y: n.y }; K.path = null; }
@@ -210,13 +246,62 @@ function kUpdate(dt) {
     }
   }
   G.noises.length = 0;
-  if (!hunt && (K.state === 'chase' || K.state === 'check' || K.state === 'investigate' || K.state === 'search')) { K.state = 'patrol'; K.goal = null; }
+  if (!hunt && (K_ENG.has(K.state) || K.state === 'listen' || K.state === 'check' || K.state === 'investigate' || K.state === 'search')) { K.state = 'patrol'; K.goal = null; }
+  if (K.state === 'patrol' || K.state === 'search') K.circled = false;
   switch (K.state) {
     case 'chase': {
-      const goal = best ? { x: best.x, y: best.y } : K.lastSeen;
-      if (!best && dist(K, goal) < 0.5) { K.state = 'search'; K.timer = 7; K.goal = null; break; }
-      kGo(K, goal, sp.chase * m, dt); break;
+      const goal = best ? { x: best.x, y: best.y } : K.lastSeen, T = C.type;
+      if (T === 'takipci' && G.t > K.lunge) { kVanish(K, 10); break; } // atılma süresi bitti: kaybolur
+      if (T === 'gurultucu' && G.t > K.lunge) { K.state = best ? 'harass' : 'search'; K.timer = best ? 10 : 5; K.goal = null; break; }
+      if (T === 'kuklaci' && best && G.t > K.pauseAt) { K.state = 'pause'; K.timer = 1.2; K.moving = false; break; } // durup başını çevirir
+      if (T === 'acgozlu' && best && !K.circled && dist(K, best) < 2.5) { K.state = 'circle'; K.timer = 1.5; K.circled = true; K.orb = Math.atan2(K.y - best.y, K.x - best.x); hostEvent({ e: 'sniff', x: r2(K.x), y: r2(K.y) }); break; }
+      if (!best && dist(K, goal) < 0.5) { kLost(K); break; }
+      kGo(K, goal, sp.chase * m * (T === 'takipci' ? 1.15 : 1), dt); break;
     }
+    case 'stalk': { // Takipçi: mesafeyi koruyup izler, sonra atılır
+      const q = best || null; K.timer -= dt;
+      if (!q && G.t - K.seenT > 1.5) { kVanish(K, 8); break; }
+      const tgt = q || K.lastSeen, d0 = dist(K, tgt);
+      K.dir = lerpAng(K.dir, Math.atan2(tgt.y - K.y, tgt.x - K.x), dt * 8);
+      if (d0 > 5.5) kGo(K, tgt, sp.patrol * m, dt); else K.moving = false;
+      if (K.timer <= 0) { K.state = 'chase'; K.lunge = G.t + 6; hostEvent({ e: 'spot', id: K.target }); }
+      break;
+    }
+    case 'howl': { // Pençe: durup ulur, sonra atılır
+      K.moving = false; K.timer -= dt; const tgt = best || K.lastSeen;
+      if (tgt) K.dir = lerpAng(K.dir, Math.atan2(tgt.y - K.y, tgt.x - K.x), dt * 8);
+      if (K.timer <= 0) K.state = 'chase';
+      break;
+    }
+    case 'pause': { // Kuklacı: durur; çok yakındaysan hemen atılır
+      K.moving = false; K.timer -= dt; K.dir += dt * 3 * Math.sin(G.t * 5);
+      if ((best && dist(K, best) < 2) || K.timer <= 0) { K.state = 'chase'; K.pauseAt = G.t + 2.5; }
+      break;
+    }
+    case 'circle': { // Aç Gözlü: avının çevresinde dolaşıp koklar, sonra atılır
+      K.timer -= dt; const q = best || K.lastSeen;
+      K.orb += dt * 1.6; const g = { x: q.x + Math.cos(K.orb) * 1.6, y: q.y + Math.sin(K.orb) * 1.6 };
+      if (solidAt(s, Math.floor(g.x), Math.floor(g.y), 'kc')) K.orb += 0.8; else kGo(K, g, sp.inv * m, dt);
+      K.dir = lerpAng(K.dir, Math.atan2(q.y - K.y, q.x - K.x), dt * 6);
+      if (K.timer <= 0) K.state = 'chase';
+      break;
+    }
+    case 'harass': { // Gürültücü: kovalamaz, çevrende dolaşıp fırlatır
+      K.timer = best ? 10 : K.timer - dt; const q = best || K.lastSeen; // görürken vazgeçmez
+      if (!best && G.t - K.seenT > 3) { K.state = 'search'; K.timer = 5; K.goal = null; break; }
+      if (!K.goal || dist(K, K.goal) < 0.6 || K.repick < G.t) {
+        K.orb = Math.atan2(K.y - q.y, K.x - q.x) + (Math.random() < 0.5 ? -0.9 : 0.9); const r = 4 + Math.random() * 2;
+        K.goal = { x: q.x + Math.cos(K.orb) * r, y: q.y + Math.sin(K.orb) * r }; K.repick = G.t + 2;
+      }
+      kGo(K, K.goal, sp.inv * m, dt);
+      if (K.hits >= 3) { K.hits = 0; K.state = 'chase'; K.lunge = G.t + 4; hostEvent({ e: 'spot', id: K.target }); }
+      else if (K.timer <= 0) { K.state = 'search'; K.timer = 5; K.goal = null; }
+      break;
+    }
+    case 'listen': // Fısıltı: kıpırdamadan dinler
+      K.moving = false; K.timer -= dt;
+      if (K.timer <= 0) { K.state = 'search'; K.timer = 7; K.goal = null; }
+      break;
     case 'bait':
       if (!G.placed.some(it => it.id === K.bait)) { K.state = 'patrol'; K.goal = null; break; }
       kGo(K, K.goal, sp.chase * 0.85 * m, dt); break;
@@ -224,12 +309,15 @@ function kUpdate(dt) {
       kGo(K, K.goal, sp.inv * m, dt);
       if (dist(K, K.goal) < 0.6 || K.stuck > 1.5) { K.state = 'look'; K.timer = 1.8; }
       break;
-    case 'search':
+    case 'search': {
       K.timer -= dt;
-      if (!K.goal || dist(K, K.goal) < 0.5) K.goal = randomNear(K.lastSeen || K, 4);
+      const tq = K.trackT > G.t && P[K.target]; // koku izi: gerçek yerine yönelir
+      if (tq && active(tq) && tq.scene === 'house' && tq.hid < 0 && !(tq.scentT > G.t)) K.goal = { x: tq.x, y: tq.y };
+      else if (!K.goal || dist(K, K.goal) < 0.5) K.goal = randomNear(K.lastSeen || K, 4);
       kGo(K, K.goal, sp.inv * 0.9 * m, dt);
-      if (K.timer <= 0) { K.state = 'patrol'; K.goal = null; }
+      if (K.timer <= 0) { K.state = 'patrol'; K.goal = null; if (C.type === 'dehliz') K.ventT = 0; } // Dehliz hemen havalandırmaya dalar
       break;
+    }
     case 'check': {
       const o = s.O[K.checkSpot];
       if (!K.goal) K.goal = adjFree(s, o, K, 'kc') || objCenter(o);
@@ -257,7 +345,9 @@ function kUpdate(dt) {
         if (st) { const c = objCenter(st); if (dist(K, c) < 0.8) { K.x = st.to.x; K.y = st.to.y; K.path = null; K.goal = null; } else kGo(K, c, sp.patrol * m, dt); }
         break;
       }
-      if (!K.goal || dist(K, K.goal) < 0.5) K.goal = pickPatrol(false);
+      const br = C.type === 'gelin' && hunt && P[K.bride];
+      if (br && active(br) && br.scene === 'house' && br.hid < 0) { if (!K.goal || K.repick < G.t) { K.goal = { x: br.x, y: br.y }; K.repick = G.t + 1; } } // Gelin: seçtiğinin yerini bilir, ona yürür
+      else if (!K.goal || dist(K, K.goal) < 0.5) K.goal = pickPatrol(false);
       kGo(K, K.goal, sp.patrol * m, dt);
       K.hc -= dt;
       if (hunt && K.hc <= 0) {

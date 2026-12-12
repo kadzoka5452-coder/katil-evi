@@ -1018,6 +1018,10 @@ function handleEvent(e) {
     case 'vent': if (nearMe(e.x, e.y, 10)) { toast('🕳️ Havalandırmadan bir şey süründü…'); sfx.scrape(); } break;
     case 'throw': if (e.id === myId) { dazeT = 1.6; fear = Math.max(0, fear - 6); vib(120); shakeT = 0.4; toast('🍽️ Bir şey fırlatıldı, sersemledin!'); } if (nearMe(e.x, e.y, 10)) sfx.crash(); break;
     case 'sniff': if (nearMe(e.x, e.y, 8)) { sfx.sniff(); toast('👃 Bir şey kokunu alıyor…'); } break;
+    case 'stalk': if (e.id === myId) { toast('👁️ …biri seni izliyor.'); vib(40); } break;
+    case 'howl': if (nearMe(e.x, e.y, 22)) sfx.howl(); if (e.id === myId) { toast('🐺 Seni gördü ve uluyor! KAÇ!'); vib([60, 40, 60]); shakeT = 0.25; } break;
+    case 'harass': if (e.id === myId) toast('🍽️ Bir şey seni fark etti… eşyalar titriyor.'); break;
+    case 'listen': if (nearMe(e.x, e.y, 9)) toast('🤫 …dinliyor. Kıpırdama.'); break;
     case 'trapped': toast('🪤 KAPAN TUTTU! Şüpheli bir süre kımıldayamaz.'); sfx.thud(); if (nearMe(e.x, e.y, 14)) vib(80); pings.push({ x: e.x, y: e.y, e: '🪤', sc: 'house', t: performance.now() }); break;
     case 'eat': toast('🥩 Şüpheli yeme saldırdı, oyalanıyor!'); pings.push({ x: e.x, y: e.y, e: '🥩', sc: 'house', t: performance.now() }); break;
     case 'alarm': if (nearMe(e.x, e.y, 16) && !sPlay(['it_alarm_cal'], 0.55)) sfx.alarm(); break;

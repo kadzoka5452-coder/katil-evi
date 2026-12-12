@@ -209,6 +209,13 @@ function toggleCrouch() {
   if (me.cr && hits(curScene(), me.x, me.y, PR, 'p')) { toast('Burada ayağa kalkamazsın, önce çık.'); return; }
   me.cr = !me.cr; me.emote = null;
 }
+function unstick(s, e, mode) {
+  for (let r = 0.05; r <= 0.8; r += 0.05) for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2, nx = e.x + Math.cos(a) * r, ny = e.y + Math.sin(a) * r;
+    if (!hits(s, nx, ny, PR, mode)) { e.x = nx; e.y = ny; return true; }
+  }
+  return false;
+}
 function localControl(dt) {
   const me = G.players[myId]; if (!me) return;
   const s = curScene(), c = getCtx(me);
@@ -237,6 +244,8 @@ function localControl(dt) {
   const walkV = tired ? 1.7 : 2.1;
   const target = (mag < 0.1 ? 0 : me.dead ? 2.8 : me.cr ? 1.25 : wantRun ? 4.6 * (energyT > 0 ? 1.25 : 1) : walkV * (energyT > 0 ? 1.15 : 1)) * (dazeT > 0 ? 0.4 : 1);
   const mode = me.cr ? 'pc' : 'p', lv = me._lv;
+  // güvenlik ağı: bir sebeple duvara / kapıya gömülü kaldıysan en yakın boş noktaya çık (saklanırken değil)
+  if (me.hid < 0 && !me.down && !me.gone && hits(s, me.x, me.y, PR, mode)) unstick(s, me, mode);
   if (mag > 0.1) {
     // koşarken ters yöne dönüş: bir anlık yavaşlama (ağırlık hissi)
     if (lv && me.spd > 3 && vx * lv[0] + vy * lv[1] < -0.3) me.spd = Math.max(walkV, me.spd * 0.55);

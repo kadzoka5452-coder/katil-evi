@@ -305,7 +305,9 @@ function hostAct(pid, a, d) {
       const key = 'house' + d.i, open = !G.doors[key];
       if (open && doorLocked(s, d.i)) { hostEvent({ e: 'locked', to: pid, i: d.i }); return; }
       if (open && G.hunt && (o.front || o.back)) { hostEvent({ e: 'toast', to: pid, t: '🔒 Kapı kilitlendi! Av bitene kadar açılmaz.' }); return; }
-      if (!open && (G.players.some(q => q.scene === 'house' && Math.floor(q.x) === o.x && Math.floor(q.y) === o.y) || (C && Math.floor(C.K.x) === o.x && Math.floor(C.K.y) === o.y))) return;
+      // kapanırken gövdesi (sadece merkezi değil) kapı karesine değen biri varsa kapanmaz; yoksa içinde sıkışır
+      const onDoor = (e, r) => e.x + r > o.x && e.x - r < o.x + 1 && e.y + r > o.y && e.y - r < o.y + 1;
+      if (!open && (G.players.some(q => q.scene === 'house' && !q.gone && onDoor(q, PR + 0.05)) || (C && (onDoor(C.K, KR + 0.05) || C.persons.some(ps => ps.st !== 'saved' && onDoor(ps, PR + 0.05)))))) return;
       G.doors[key] = open; addNoise(o.x + 0.5, o.y + 0.5, 3); hostEvent({ e: 'door', i: d.i, o: open ? 1 : 0 }); break;
     }
     case 'hide': {

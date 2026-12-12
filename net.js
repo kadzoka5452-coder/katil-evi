@@ -59,7 +59,7 @@ function onHostData(c, d) {
     }
     const ok = active(p) && p.hid < 0;
     p.run = !!d.r && ok; p.cr = !!d.c && ok; p.srch = !!d.s && ok; p.spd = +d.v || 0; p.hand = ITEMS[d.h] ? d.h : null;
-    p.fear = clamp(+d.f || 0, 0, 100); p.scentT = G.t + (+d.sc || 0); p.shoes = !!d.sh; p.tz = !!d.tz; p.talk = !!d.tk && ok;
+    p.fear = clamp(+d.f || 0, 0, 100); p.scentT = G.t + (+d.sc || 0); p.shoes = !!d.sh; p.tz = !!d.tz; p.talk = !!d.tk && ok; p.lt = d.lt === 0 ? 0 : 1;
     setRemoteEmote(p, ok ? d.e : 0);
   } else if (d.t === 'req') hostAct(id, d.a, d.d);
 }
@@ -159,7 +159,7 @@ function netTick(dt) {
     if (Object.keys(conns).length) broadcast(packState()); else G.evq = [];
   } else if (role === 'guest') {
     const me = G.players[myId];
-    send({ t: 'p', x: r2(me.x), y: r2(me.y), d: r2(me.dir), r: me.run ? 1 : 0, c: me.cr ? 1 : 0, s: me.srch ? 1 : 0, v: r2(me.spd || 0), h: me.hand || 0, e: me.emote ? me.emote.k : 0, tp: me.tp || 0, f: Math.round(fear), sc: Math.ceil(scentT), sh: me.shoes ? 1 : 0, tz: me.tz ? 1 : 0, tk: micTalking ? 1 : 0 });
+    send({ t: 'p', x: r2(me.x), y: r2(me.y), d: r2(me.dir), r: me.run ? 1 : 0, c: me.cr ? 1 : 0, s: me.srch ? 1 : 0, v: r2(me.spd || 0), h: me.hand || 0, e: me.emote ? me.emote.k : 0, tp: me.tp || 0, f: Math.round(fear), sc: Math.ceil(scentT), sh: me.shoes ? 1 : 0, tz: me.tz ? 1 : 0, tk: micTalking ? 1 : 0, lt: bat > 0 ? 1 : 0 });
   } else G.evq = [];
 }
 

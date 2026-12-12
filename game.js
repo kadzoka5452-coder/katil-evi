@@ -21,7 +21,7 @@ const wxNow = () => (G && G.C && WX[G.C.wx] ? G.C.wx : 'acik');
 const isGhost = () => sus() && sus().cls === 'g';
 
 function hostEvent(e) { G.evq.push(e); handleEvent(e); }
-function addNoise(x, y, r) { G.noises.push({ x, y, r }); }
+function addNoise(x, y, r, id, step) { G.noises.push({ x, y, r, id, step }); } // id: sesi çıkaran oyuncu, step: ayak sesi (titreşim)
 function addEv(k, by) {
   if (!hasEv(k) || G.evidence.has(k)) return false;
   G.evidence.add(k); hostEvent({ e: 'ev', k, by }); return true;
@@ -33,12 +33,20 @@ function lowAt(s, x, y) { const tx = Math.floor(x), ty = Math.floor(y); return i
 function kSees(K, p) {
   if (p.scene !== 'house' || !active(p) || p.hid >= 0) return false;
   if (G.C.type === 'gelin' && K.bride !== p.id) return false;
+  const X = sus().sense || {}; if (X.blind) return false; // kör: sadece sesle bulur
   const s = HS(), d = dist(K, p);
-  let range = 8.5 * (1 + (1 - (p.fear ?? 100) / 100) * 0.3);
-  if (p.cr) { range = 5; if (lowAt(s, p.x, p.y)) range = 1.5; else if (coverBetween(s, K.x, K.y, p.x, p.y)) range = 2.4; }
+  let range, fov = X.fov ?? 0.95;
+  if (X.light) { // sadece ışığı görür: feneri ona dönükse çok uzaktan, değilse sadece yakındaki parıltıyı
+    const facing = p.lt !== 0 && Math.abs(angDiff(Math.atan2(K.y - p.y, K.x - p.x), p.dir)) < 0.6;
+    range = facing ? 12 : p.lt === 0 ? 1.5 : 3; fov = 1.4; if (p.cr && lowAt(s, p.x, p.y)) range = 1.5;
+  }
+  else {
+    range = (X.range ?? 8.5) * (1 + (1 - (p.fear ?? 100) / 100) * 0.3);
+    if (p.cr) { range = Math.min(range, 5); if (lowAt(s, p.x, p.y)) range = 1.5; else if (coverBetween(s, K.x, K.y, p.x, p.y)) range = Math.min(range, 2.4); }
+  }
   if (d > range) return false;
   const diff = Math.abs(angDiff(Math.atan2(p.y - K.y, p.x - K.x), K.dir));
-  const ok = diff < 0.95 || d < 1.6 || (K.state === 'chase' && d < 5);
+  const ok = diff < fov || d < 1.6 || (K.state === 'chase' && d < 5);
   return ok && los(s, K.x, K.y, p.x, p.y);
 }
 function kFloors() { const s = HS(), Y = s.yard; return s._kf || (s._kf = s.floors.filter(f => f.x >= Y.x0 && f.x <= Y.x1 && f.y >= Y.y0 && f.y <= Y.y1)); }
@@ -181,8 +189,25 @@ function kUpdate(dt) {
   if (best) {
     if (K.state !== 'chase' || K.target !== best.id) hostEvent({ e: 'spot', id: best.id });
     K.state = 'chase'; K.target = best.id; K.lastSeen = { x: best.x, y: best.y }; K.seenT = G.t;
-  } else if (hunt && K.state !== 'chase' && K.state !== 'check' && K.state !== 'bait') {
-    for (const n of G.noises) if (dist(K, n) < n.r) { K.state = 'investigate'; K.goal = { x: n.x, y: n.y }; K.path = null; }
+  } else if (hunt) {
+    const X = S.sense || {}, free = K.state !== 'chase' && K.state !== 'check' && K.state !== 'bait';
+    if (!X.deaf) for (const n of G.noises) { // sağır hiçbir şey duymaz
+      if (C.type === 'gelin' && n.id != null && n.id !== K.bride) continue; // gelin sadece seçtiğini duyar
+      const r = n.r * (n.step ? (X.step ?? X.hear ?? 1) : (X.hear ?? 1));
+      if (dist(K, n) >= r) continue;
+      if (X.blind && n.id != null && (free || K.state === 'chase')) { // kör: sesi çıkaranın peşine düşer, ses sürdükçe izler
+        if (K.state !== 'chase' || K.target !== n.id) hostEvent({ e: 'spot', id: n.id, h: 1 });
+        K.state = 'chase'; K.target = n.id; K.lastSeen = { x: n.x, y: n.y }; K.seenT = G.t; K.path = null;
+      } else if (free) { K.state = 'investigate'; K.goal = { x: n.x, y: n.y }; K.path = null; }
+    }
+    if (X.smell && (K.state === 'patrol' || K.state === 'search' || K.state === 'look')) { // koku: yakındakinin yerine yönelir (duvar arkasından da)
+      K.smellT = (K.smellT || 0) - dt;
+      if (K.smellT <= 0) {
+        K.smellT = 1;
+        const q = P.find(p => active(p) && p.scene === 'house' && p.hid < 0 && !(p.scentT > G.t) && dist(K, p) < X.smell + (X.smellFear || 0) * (1 - (p.fear ?? 100) / 100));
+        if (q) { K.state = 'investigate'; K.goal = { x: q.x, y: q.y }; K.path = null; hostEvent({ e: 'sniff', x: r2(K.x), y: r2(K.y) }); }
+      }
+    }
   }
   G.noises.length = 0;
   if (!hunt && (K.state === 'chase' || K.state === 'check' || K.state === 'investigate' || K.state === 'search')) { K.state = 'patrol'; K.goal = null; }
@@ -471,11 +496,11 @@ function hostUpdate(dt) {
     if (!active(p) || p.scene !== 'house') continue;
     p.nt -= dt;
     if (p.nt <= 0) {
-      if (p.run) { addNoise(p.x, p.y, 6); p.nt = 0.3; }
-      else if (p.srch) { addNoise(p.x, p.y, 4.5); p.nt = 0.3; }
-      else if (p.emote && EMO[p.emote.k] && EMO[p.emote.k].loud) { addNoise(p.x, p.y, EMO[p.emote.k].loud); p.nt = 0.8; }
-      else if (p.talk) { addNoise(p.x, p.y, 3.5); p.nt = 0.8; }
-      else if (p.spd > 0.5 && !p.cr && !p.shoes) { addNoise(p.x, p.y, 2.2); p.nt = 0.5; }
+      if (p.run) { addNoise(p.x, p.y, 6, p.id, 1); p.nt = 0.3; }
+      else if (p.srch) { addNoise(p.x, p.y, 4.5, p.id); p.nt = 0.3; }
+      else if (p.emote && EMO[p.emote.k] && EMO[p.emote.k].loud) { addNoise(p.x, p.y, EMO[p.emote.k].loud, p.id); p.nt = 0.8; }
+      else if (p.talk) { addNoise(p.x, p.y, 3.5, p.id); p.nt = 0.8; }
+      else if (p.spd > 0.5 && !p.cr && !p.shoes) { addNoise(p.x, p.y, 2.2, p.id, 1); p.nt = 0.5; }
     }
   }
   personsUpdate(dt);

@@ -365,7 +365,7 @@ function deviceTick(dt, me) {
     } else df = 1;
     fear = clamp(fear + df * dt, 0, 100);
   }
-  me.fear = fear;
+  me.fear = fear; me.lt = bat > 0 ? 1 : 0; // fener yanıyor mu (Karanlık sadece ışığı görür)
   const it = heldItem(), dev = $('dev');
   let html = '';
   if (it !== 'termo' && it !== 'video') devBeep = '';
@@ -994,7 +994,7 @@ function handleEvent(e) {
     case 'toast': toast(e.t); break;
     case 'ev': toast(`🔎 KANIT: ${EVID[e.k].e} ${EVID[e.k].n}${e.by !== myId ? ' (' + pname(e.by) + ')' : ''} — rapora işlendi`); sfx.chime(); vib(60); break;
     case 'empty': if (e.by === myId) { toast(pick(['Boş…', 'Sadece toz.', 'Eski faturalar…', 'Kırık bir oyuncak.', 'Paslı anahtarlar, işe yaramaz.', 'Solmuş bir aile fotoğrafı.'])); sfx.thud(); } break;
-    case 'spot': if (e.id === myId) { toast('⚠️ SENİ GÖRDÜ! KAÇ!'); sfx.sting(); vib([80, 40, 80]); shakeT = 0.3; } else if (G.players[myId].scene === 'house') toast(`⚠️ ${pname(e.id)} kovalanıyor!`); break;
+    case 'spot': if (e.id === myId) { toast(e.h ? '⚠️ SENİ DUYDU! KAÇ!' : '⚠️ SENİ GÖRDÜ! KAÇ!'); sfx.sting(); vib([80, 40, 80]); shakeT = 0.3; } else if (G.players[myId].scene === 'house') toast(`⚠️ ${pname(e.id)} kovalanıyor!`); break;
     case 'open': sfx.creak(); break;
     case 'door': case 'kdoor': { const o = SC.house.O[e.i]; if (o && nearMe(o.x, o.y, 9)) sfx.door(); break; }
     case 'down': sfx.scream(); vib([200, 60, 200]); toast(e.id === myId ? '🪢 YAKALANDIN! 60 saniye içinde biri ipini çözmeli…' : `🪢 ${pname(e.id)} yakalandı! 60 saniyen var, git çöz!`); break;

@@ -862,6 +862,55 @@ function drawPlayer(g, p, rp, now) {
   }
 }
 // kayıp kişi
+/* ---------- kurtarılan mağdurlar: karavandaki L bankta oturur / yatar ---------- */
+// yerler kurtarılma sırasına göre: üst bank (oturur), yan bank (yatar), yan bankın ucu (oturur)
+const VAN_SLOTS = [{ t: 'sit', x: 13.7, y: 1.62, f: 0 }, { t: 'lie', x: 14.33, y: 2.15 }, { t: 'sit', x: 14.35, y: 5.75, f: 1 }];
+const VB_PAL = [['#5b6b4a', '#3e4a33', '#8a9a6a', '#c9b98a'], ['#7a3a34', '#55241f', '#a85a48', '#d8b88a'], ['#4a5a7a', '#2f3a55', '#6a7ea8', '#c8c0a0']];
+// kareli battaniye deseni (çağıran kırpma yolunu kurar)
+function vbPlaid(g, x0, y0, w, h, i) {
+  const [b, d, l] = VB_PAL[i % 3];
+  g.fillStyle = b; g.fillRect(x0, y0, w, h);
+  g.fillStyle = d; for (let x = x0 + 0.06; x < x0 + w; x += 0.16) g.fillRect(x, y0, 0.05, h);
+  g.globalAlpha *= 0.55; for (let y = y0 + 0.06; y < y0 + h; y += 0.12) g.fillRect(x0, y, w, 0.04); g.globalAlpha /= 0.55;
+  g.fillStyle = l; g.fillRect(x0, y0, w, 0.03);
+}
+// omuzlara atılmış battaniye: yaka açık, kollardan sarkar, alt kenarı saçaklı
+function vbShoulder(g, x, y, i, w, h) {
+  g.save(); g.beginPath();
+  g.moveTo(x - 0.1, y); g.quadraticCurveTo(x - w * 0.55, y + 0.02, x - w * 0.62, y + 0.16); g.lineTo(x - w * 0.66, y + h);
+  g.lineTo(x + w * 0.66, y + h); g.lineTo(x + w * 0.62, y + 0.16); g.quadraticCurveTo(x + w * 0.55, y + 0.02, x + 0.1, y);
+  g.quadraticCurveTo(x, y + 0.07, x - 0.1, y); g.closePath(); g.clip();
+  vbPlaid(g, x - w, y - 0.05, w * 2, h + 0.1, i);
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x - w * 0.66, y + 0.12, 0.07, h); g.fillRect(x + w * 0.66 - 0.07, y + 0.12, 0.07, h); g.fillRect(x - 0.02, y + 0.06, 0.04, h);
+  g.restore();
+  g.fillStyle = VB_PAL[i % 3][3]; for (let k = 0; k < 9; k++) g.fillRect(x - w * 0.62 + k * (w * 1.24 / 8) - 0.012, y + h, 0.024, 0.06);
+}
+function drawSavedVictim(g, ps, S, i, now) {
+  if (S.t === 'sit') {
+    const br = Math.sin(now / 800 + i * 2) * 0.01;
+    shadowAt(g, S.x, S.y + 0.05, 0.3);
+    g.drawImage(charSpr({ ...ps.look, es: 'tired', ms: 'flat' }, S.f, 0), 0, 0, 32, 36, S.x - 0.5, S.y - 1.0 + br, 1, 1.125);
+    g.fillStyle = '#2a2a2a';
+    if (S.f === 1) g.fillRect(S.x - 0.47, S.y + 0.06, 0.09, 0.2); else { g.fillRect(S.x - 0.16, S.y + 0.1, 0.1, 0.14); g.fillRect(S.x + 0.06, S.y + 0.1, 0.1, 0.14); }
+    vbShoulder(g, S.x, S.y - 0.36 + br, i, 0.62, 0.4);
+    return;
+  }
+  // yatan: baş yastıkta, battaniye çeneye kadar çekili, göğüs hafifçe inip kalkar
+  const br = Math.sin(now / 1100 + i) * 0.012, x = S.x, y = S.y;
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x, y + 0.8, 0.3, 0.85, 0, 0, 7); g.fill();
+  g.fillStyle = '#d8d0c0'; g.fillRect(x - 0.36, y - 0.12, 0.72, 0.42); g.fillStyle = '#b8b0a0'; g.fillRect(x - 0.36, y + 0.27, 0.72, 0.03); // yastık
+  g.save(); g.translate(x, y + 0.12); g.rotate(-0.08);
+  g.drawImage(charSpr({ ...ps.look, es: 'sleepy', ms: 'flat' }, 0, 0), 0, 0, 32, 24, -0.45, -0.42, 0.9, 0.675); g.restore();
+  const by = y + 0.36, bw = 0.62, bh = 1.26 + br;
+  g.save(); g.beginPath();
+  g.moveTo(x - bw / 2, by + 0.05); g.quadraticCurveTo(x - 0.12, by - 0.04, x, by); g.quadraticCurveTo(x + 0.12, by - 0.04, x + bw / 2, by + 0.05);
+  g.lineTo(x + bw / 2 + 0.02, by + bh); g.quadraticCurveTo(x, by + bh + 0.06, x - bw / 2 - 0.02, by + bh); g.closePath(); g.clip();
+  vbPlaid(g, x - 0.5, by - 0.06, 1, bh + 0.15, i);
+  g.fillStyle = VB_PAL[i % 3][2]; g.fillRect(x - 0.5, by - 0.06, 1, 0.1); // katlanmış üst kenar
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + bw / 2 - 0.07, by, 0.07, bh + 0.1); g.fillRect(x - bw / 2, by + 0.04, bw, 0.03); g.fillRect(x - bw / 2, by + 0.55, bw, 0.03);
+  g.restore();
+  g.fillStyle = VB_PAL[i % 3][3]; for (let k = 0; k < 6; k++) g.fillRect(x - bw / 2 + 0.04 + k * (bw - 0.08) / 5 - 0.012, by + bh + 0.02, 0.024, 0.06);
+}
 function drawPerson(g, ps, rp, now) {
   const x = rp.x, y = rp.y;
   if (!ps.alive) {

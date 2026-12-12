@@ -152,6 +152,7 @@ function visOf(s, vr, lights, e) {
   for (const L of lights) { if (a >= 1) break; const f = flashCone(L, e, L.hid); if (f > a && (L === vr || los(s, L.x, L.y, e.x, e.y))) a = f; }
   return Math.min(1, a * 1.1);
 }
+const VSEAT = { C: null, m: {}, n: 0 };
 function render(dt) {
   const w = cv.width, h = cv.height, now = performance.now();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
@@ -262,6 +263,16 @@ function render(dt) {
     }
     if (ka > 0.02) ents.push({ y: kr.y, a: ka, f: () => drawSuspect(ctx, C.type, kr, now, G.hunt) });
     G._kr = kr; G._ka = ka;
+  }
+  // kurtarılan mağdurlar karavanın bankında: yer kurtarılma sırasıyla verilir, sonradan değişmez
+  if (s.van && C) {
+    if (VSEAT.C !== C) { VSEAT.C = C; VSEAT.m = {}; VSEAT.n = 0; }
+    for (const ps of C.persons) {
+      if (ps.st !== 'saved' || !ps.alive) continue;
+      if (VSEAT.m[ps.id] === undefined) VSEAT.m[ps.id] = VSEAT.n++;
+      const i = VSEAT.m[ps.id], S = VAN_SLOTS[i]; if (!S) continue;
+      ents.push({ y: S.t === 'lie' ? S.y + 0.6 : S.y, a: 1, f: () => drawSavedVictim(ctx, ps, S, i, now) });
+    }
   }
   ents.sort((a, b) => a.y - b.y).forEach(e => { ctx.globalAlpha = e.a; e.f(); });
   ctx.globalAlpha = 1;

@@ -164,7 +164,8 @@ function targetCtx(me, t) {
 function getCtx(me) {
   if (!me || me.gone) return null;
   if (me.dead) return { a: null, label: '👻' };
-  if (me.down) return { a: null, label: 'Bağlısın' };
+  if (me.down && me.cap === 4) return { a: null, label: 'Baygınsın' };
+  if (me.down) return { a: null, label: me.cap === 3 ? (me.selfUsed ? 'Bağlısın' : 'İpi çöz (1 hak)') : 'Sürükleniyorsun' };
   if (me.hid >= 0) return { a: 'unhide', label: 'Çık', instant: 1 };
   let best = null, bd = 1e9;
   const consider = (t, bonus) => { const c = targetCtx(me, t); if (!c) return; const pt = tgtPoint(t), face = Math.abs(angDiff(Math.atan2(pt.y - me.y, pt.x - me.x), me.dir)); const sc = tgtDist(me, t) + face * 0.25 - bonus - (c.a ? 0.3 : 0); if (sc < bd) { bd = sc; best = c; } };
@@ -234,6 +235,10 @@ function localControl(dt) {
   const s = curScene(), c = getCtx(me);
   if (actPressed && c && c.a) { walk = null; startCtx(me, c, false); }
   actPressed = false;
+  if (me.down && !me.dead && me.cap === 3 && !me.selfUsed) { // bağlıyken E basılı: ipi gevşet (vaka başına 1 kez)
+    if (actDown) { untieP = Math.min(1, untieP + dt / 3); if (untieP >= 1) { untieP = 0; doAction('selffree'); } }
+    else untieP = Math.max(0, untieP - dt * 0.25);
+  } else untieP = 0;
   let v = keyVec(), src = 'key';
   if (v) walk = null;
   if (!v) { v = holdDir(me); src = 'hold'; }
@@ -1007,6 +1012,9 @@ const KSND = {
   eat: { pence: [['pe_snap', 0, 0.8, 0.85], ['ac_gore', 120, 0.9, 0.8], ['pe_growl', 300, 0.45, 0.9], ['ac_chew', 700, 0.5, 0.75], ['pe_snap', 1500, 0.7, 0.8], ['ac_gore', 1650, 0.8, 0.7]],
     acgozlu: [['ac_chew', 0, 0.75], ['ac_nibble', 900, 0.6]] }
 };
+// bağlama sesleri: ip sürtünmesi, hayalet inlemesi, gölge fısıltısı, Dehliz'in kusması
+const TIE_SND = { ip: [['@scrape1', 0, 0.6], ['@scrape2', 900, 0.6], ['@scrape1', 1800, 0.5]], ruh: [['gh_moan3', 0, 0.6], ['@whisper1', 700, 0.5]], golge: [['@whisper2', 0, 0.6, 0.7], ['de_hiss', 800, 0.4, 0.6]], balcik: [['ac_choke', 0, 0.9], ['de_hiss', 600, 0.6], ['ac_choke', 1300, 0.7, 0.85]] };
+let dragSndT = 0, untieP = 0; // sürükleme sesi aralığı; kendini çözme ilerlemesi (0..1)
 function kSnd(seq, x, y, R) { // ilk ses çalabildiyse true
   if (!AC || !seq) return false; const me = G.players[myId], d = x == null ? 0 : Math.hypot(me.x - x, me.y - y), v = Math.max(0.12, 1 - d / (R || 16));
   const ok = SND[seq[0][0].replace('@', '')]; for (const [n, ms, g, r] of seq) setTimeout(() => sPlay([n.replace('@', '')], g * v, null, r), ms); return !!ok;
@@ -1023,10 +1031,24 @@ function handleEvent(e) {
       if (e.id === myId) { sfx.sting(); vib([80, 40, 80]); shakeT = 0.3; } break;
     case 'open': sfx.creak(); break;
     case 'door': case 'kdoor': { if (e.e === 'kdoor') kAct('door', 700); const o = SC.house.O[e.i]; if (o && nearMe(o.x, o.y, 9)) sfx.door(); break; }
-    case 'down': { const p = G.players[e.id], K = G.C && G.C.K; if (p) kAct('atk', 900, p.x, p.y); if (K && nearMe(K.x, K.y, 16)) kSnd(KSND.atk[G.C.type], K.x, K.y); }
-      sfx.scream(); vib([200, 60, 200]); toast(e.id === myId ? '🪢 YAKALANDIN! 60 saniye içinde biri ipini çözmeli…' : `🪢 ${pname(e.id)} yakalandı! 60 saniyen var, git çöz!`); break;
+    case 'down': { const p = G.players[e.id], K = G.C && G.C.K; if (p) { kAct('atk', 900, e.x ?? p.x, e.y ?? p.y); p._kn = { t0: performance.now(), x: e.x ?? p.x, y: e.y ?? p.y, bx: e.bx ?? 1, by: e.by ?? 0 }; p._tie = 0; p._grab = 0; } if (K && nearMe(K.x, K.y, 16)) kSnd(KSND.atk[G.C.type], K.x, K.y);
+      setTimeout(() => { if (p && nearMe(p.x, p.y, 14)) sfx.thud(); }, 420); if (e.id === myId) shakeT = 0.45; }
+      sfx.scream(); vib([200, 60, 200]); toast(e.id === myId ? '🪢 YAKALANDIN! Seni bir yere sürüklüyor…' : `🪢 ${pname(e.id)} yakalandı! Sürükleniyor, peşinden git!`); break;
+    // yakalanan oyuncu: bileğinden tutma, sürükleme, bağlama, kendini çözme (yazı yok; ses ve animasyon)
+    case 'kgrab': { kAct('grab', 800); const p = G.players[e.id]; if (p) p._grab = performance.now(); const K = G.C && G.C.K; if (K) kSnd([['z_grab1', 0, 0.7]], K.x, K.y, 14); break; }
+    case 'kdrag': kAct('drag', 60000); dragSndT = 0; break;
+    case 'ktie': { const p = G.players[e.id]; kAct('tie', 2500, e.x, e.y); if (p) { p._tie = performance.now(); p._tieMat = TIE_MAT(G.C ? G.C.type : ''); } kSnd(TIE_SND[TIE_MAT(G.C ? G.C.type : '')], e.x, e.y, 14); if (e.id === myId) vib([40, 80, 40, 80, 40]); break; }
+    case 'kko': { // yardıma gelen oldu: taşıdığını bayıltıp ona döner
+      const p = G.players[e.id], kr = RP.get('K'); kAct('atk', 900, e.x, e.y);
+      if (p) { p._ko = performance.now(); p._koD = p._dragD || (kr ? (Math.abs(Math.cos(kr.dir)) >= Math.abs(Math.sin(kr.dir)) ? [-Math.sign(Math.cos(kr.dir)) || 1, 0] : [0, -Math.sign(Math.sin(kr.dir)) || 1]) : [1, 0]); p._tie = 0; p._kn = null; p._grab = 0; }
+      const K = G.C && G.C.K; if (K && nearMe(K.x, K.y, 16)) { kSnd([['k_hit', 250, 1], ['@thud', 330, 0.9]], K.x, K.y); kSnd(KSND.spot[G.C.type], K.x, K.y); }
+      if (e.id === myId) { vib([120, 50, 200]); shakeT = 0.5; } if (e.by === myId) { sfx.sting(); vib([80, 40, 80]); shakeT = 0.3; } break; }
+    case 'kwake': { const p = G.players[e.id]; if (p) p._ko = 0; break; }
+    case 'kdrop': { const kr = RP.get('K'); if (kr) kr.act = null; const p = G.players[e.id]; if (p) p._tie = 0; if (nearMe(e.x, e.y, 14)) sfx.thud(); if (e.id === myId) vib(60); break; }
+    case 'selffree': { const p = G.players[e.id]; kfxAdd({ k: 'rope', x: e.x, y: e.y, t0: performance.now(), dur: 1400, mat: (p && p._tieMat) || TIE_MAT(G.C ? G.C.type : '') }); if (nearMe(e.x, e.y, 12)) sfx.scrape(); if (e.id === myId) { untieP = 0; vib(80); } break; }
     case 'dead': if (e.id === myId) { inv = [null, null, null, null]; saveInv(); buildInv(); } else fear = Math.max(0, fear - 15); toast(e.id === myId ? '👻 Artık bir hayaletsin. Üstündeki eşyaları kaybettin.' : `💀 ${pname(e.id)} kurtarılamadı…`); break;
-    case 'rescue': toast(e.id === myId ? `🙌 ${pname(e.by)} seni kurtardı!` : `🙌 ${pname(e.id)} kurtarıldı!`); sfx.chime(); break;
+    case 'rescue': { const p = G.players[e.id]; if (p && p.scene === 'house') kfxAdd({ k: 'rope', x: p.x, y: p.y, t0: performance.now(), dur: 1400, mat: p._tieMat || TIE_MAT(G.C ? G.C.type : '') }); }
+      toast(e.id === myId ? `🙌 ${pname(e.by)} seni kurtardı!` : `🙌 ${pname(e.id)} kurtarıldı!`); sfx.chime(); break;
     case 'light': sfx.switch_(); break;
     case 'nopower': toast('⚡ Elektrik yok. Sigorta kutusu evin sol dış duvarında.'); break;
     case 'power': sfx.power(e.on); if (!e.k && mine) toast(e.on ? '⚡ Elektrik geldi.' : '⚡ Elektriği kestin.'); break;
@@ -1091,7 +1113,8 @@ function setHTML(id, h) { if (_hc[id] !== h) { _hc[id] = h; $(id).innerHTML = h;
 const ACT_ICO = { door: 'door', stairs: 'stairs', hide: 'eye', unhide: 'exit', search: 'search', inspect: 'search', switch: 'bulb', fuse: 'bolt', '@console': 'monitor', '@rack': 'bag', van_in: 'van', van_out: 'exit', '@say': 'eye', '@pano': 'eye', lead: 'users', rescue: 'hand', free: 'hand' };
 function actIco(c) { const me = G && G.players[myId]; if (me && me.dead) return ico('ghost'); if (/Kilitli/.test(c.label)) return ico('lock'); return ico(ACT_ICO[c.a] || (c.label && /^✝/.test(c.label) ? 'skull' : 'hand')); }
 function hudTick(dt) {
-  $('act').style.setProperty('--p', hold ? (hold.t / hold.need).toFixed(3) : 0);
+  { const me0 = G.players[myId]; $('act').style.setProperty('--p', hold ? (hold.t / hold.need).toFixed(3) : me0 && me0.down ? untieP.toFixed(3) : 0); }
+  if (G.C && G.C.K.state === 'drag' && G.phase === 'case') { dragSndT -= dt; if (dragSndT <= 0) { dragSndT = 1.15; const K = G.C.K; if (nearMe(K.x, K.y, 14)) kSnd([['k_drag', 0, 0.55, 0.9 + Math.random() * 0.2]], K.x, K.y, 14); } } // sürükleme sürtünmesi
   hudAcc += dt; if (hudAcc < 0.1) return; hudAcc = 0;
   const me = G.players[myId], s = SC[me.scene], C = G.C;
   let ph = '';
@@ -1109,7 +1132,8 @@ function hudTick(dt) {
   $('crBtn').classList.toggle('on', !!me.cr);
   let st = '';
   if (me.dead) st = '👻 Hayaletsin — izliyorsun';
-  else if (me.down) st = `🪢 Bağlısın… ${Math.ceil(me.downT)} sn`;
+  else if (me.down && me.cap === 4) { const left = me._ko ? 10 - (performance.now() - me._ko) / 1000 : me.downT - 1.5; st = left > 0 ? `💫 Bayıldın… ${Math.ceil(left)} sn` : '💫 Kendine geliyorsun…'; }
+  else if (me.down) st = me.cap === 3 ? `🪢 Bağlısın… ${Math.ceil(me.downT)} sn` + (me.selfUsed ? '' : ' · E basılı tut: çöz') : '🪢 Sürükleniyorsun…';
   else if (me.hid >= 0) st = '🫥 Saklanıyorsun — sessiz ol…';
   else if (C && C.K.state === 'chase' && C.K.target === myId && G.hunt) st = '🔪 KOVALIYOR!';
   else if (me.cr && me.scene === 'house') st = lowAt(s, me.x, me.y) ? '🫣 Eşyanın altındasın' : '';

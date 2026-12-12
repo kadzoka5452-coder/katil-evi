@@ -88,7 +88,7 @@ function onGuestData(d) {
   else if (d.t === 's' && G) applyState(d);
 }
 /* ---------- paketleme ---------- */
-const KSN = ['patrol', 'chase', 'investigate', 'search', 'check', 'look', 'idle', 'bait', 'stalk', 'howl', 'harass', 'circle', 'pause', 'listen'];
+const KSN = ['patrol', 'chase', 'investigate', 'search', 'check', 'look', 'idle', 'bait', 'stalk', 'howl', 'harass', 'circle', 'pause', 'listen', 'drag'];
 const PST = ['lost', 'wait', 'follow', 'saved', 'dead', 'found'];
 function packCase(C) {
   return { type: C.type, lair: C.lair, witness: C.witness, prepEnd: C.prepEnd, spd: C.spd, temps: C.temps.map(r2), blood: C.blood.map(b => [r2(b.x), r2(b.y), r2(b.r)]), persons: C.persons.map(p => ({ id: p.id, name: p.name, g: p.g, age: p.age, look: p.look, alive: p.alive, note: p.note, seen: p.seen, x: p.x, y: p.y, st: p.st })), decor: C.decor, challenges: C.challenges, cls: C.cls, wx: C.wx };
@@ -113,7 +113,7 @@ function packState() {
   const o = {
     t: 's', ph: G.phase, md: G.mapId, df: G.diff, ct: r2(G.caseT || 0), tt: r2(G.travelT || 0), hu: G.hunt ? 1 : 0, fl: G.flick ? 1 : 0, pw: G.power ? 1 : 0,
     U: Object.keys(G.unlocked || {}).map(Number), L: Object.keys(G.lights).filter(k => G.lights[k]).map(Number), D: Object.keys(G.doors).filter(k => G.doors[k]).map(k => +k.slice(5)),
-    P: G.players.map(p => [p.scene === 'house' ? 1 : 0, r2(p.x), r2(p.y), r2(p.dir), p.hid, p.down ? 1 : 0, p.dead ? 1 : 0, p.run ? 1 : 0, p.cr ? 1 : 0, p.gone ? 1 : 0, p.emote ? p.emote.k : 0, p.hand || 0, r2(p.spd || 0), p.tp || 0, Math.ceil(p.downT || 0), p.tz ? 1 : 0])
+    P: G.players.map(p => [p.scene === 'house' ? 1 : 0, r2(p.x), r2(p.y), r2(p.dir), p.hid, p.down ? 1 : 0, p.dead ? 1 : 0, p.run ? 1 : 0, p.cr ? 1 : 0, p.gone ? 1 : 0, p.emote ? p.emote.k : 0, p.hand || 0, r2(p.spd || 0), p.tp || 0, Math.ceil(p.downT || 0), p.tz ? 1 : 0, p.cap || 0, p.selfUsed ? 1 : 0])
   };
   if (G.C) { const K = G.C.K; o.K = [r2(K.x), r2(K.y), r2(K.dir), KSN.indexOf(K.state), K.moving ? 1 : 0, K.target, K.bride]; o.Q = G.C.persons.map(p => [r2(p.x), r2(p.y), r2(p.dir), PST.indexOf(p.st), p.follow, p.alive ? 1 : 0]); o.cid = G.caseId; }
   if (slow) {
@@ -132,11 +132,12 @@ function applyState(d) {
   d.P.forEach((a, i) => {
     let p = G.players[i];
     if (!p) { p = G.players[i] = newPlayer(i, '…', DEFAULT_LOOKS[i]); }
-    const [sc, x, y, dir, hid, down, dead, run, cr, gone, em, hand, spd, tp, dT, tz] = a, scene = sc ? 'house' : 'van';
+    const [sc, x, y, dir, hid, down, dead, run, cr, gone, em, hand, spd, tp, dT, tz, cap, su] = a, scene = sc ? 'house' : 'van';
     if (i === myId) {
-      if (tp > (p.tp || 0)) { p.x = x; p.y = y; p.scene = scene; p.tp = tp; walk = null; }
+      if (tp > (p.tp || 0) || down) { p.x = x; p.y = y; p.scene = scene; p.tp = tp; walk = null; } // yakalanınca (sürüklenirken) yeri ev sahibinden gelir
+      p.cap = cap || 0; p.selfUsed = !!su;
       p.hid = hid; p.down = !!down; p.dead = !!dead; p.downT = dT; if (p.down || p.hid >= 0) { p.emote = null; p.cr = false; }
-    } else { Object.assign(p, { scene, x, y, dir, hid, down: !!down, dead: !!dead, run: !!run, cr: !!cr, gone: !!gone, hand: hand || null, spd, tp, downT: dT, tz: !!tz }); setRemoteEmote(p, em); }
+    } else { Object.assign(p, { scene, x, y, dir, hid, down: !!down, dead: !!dead, run: !!run, cr: !!cr, gone: !!gone, hand: hand || null, spd, tp, downT: dT, tz: !!tz, cap: cap || 0, selfUsed: !!su }); setRemoteEmote(p, em); }
   });
   if (d.RO) d.RO.forEach((r, i) => { if (r && G.players[i]) { G.players[i].name = r[0]; G.players[i].col = r[1]; G.players[i].pk = r[2] || null; } });
   if (d.PL) G.placed = d.PL.map(([id, k, x, y, t]) => ({ id, k, x, y, t }));

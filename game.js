@@ -85,7 +85,7 @@ function ritualBlock(x0, y0, x1, y1) {
 }
 function kGo(K, goal, spd, dt) {
   if (!goal) { K.moving = false; return; }
-  const s = HS(), S = sus(), ghost = !!S.walls, mode = ghost ? 'g' : 'k', cmode = ghost ? 'g' : 'kc';
+  const s = HS(), S = sus(), ghost = !!S.walls && !K.drag, mode = ghost ? 'g' : 'k', cmode = ghost ? 'g' : 'kc'; // sürüklerken ruhlar da duvardan geçmez (oyuncu duvara girmesin)
   if (K.doorWait > 0) { K.doorWait -= dt; K.moving = false; if (K.doorWait <= 0 && K.doorK >= 0) { G.doors['house' + K.doorK] = true; hostEvent({ e: 'kdoor', i: K.doorK }); } return; }
   let tx = goal.x, ty = goal.y;
   if (!walkLine(s, K.x, K.y, goal.x, goal.y, KR, cmode)) {
@@ -215,6 +215,7 @@ function kLost(K) { // gözden kaybedince: tarzına göre
 }
 function kUpdate(dt) {
   const C = G.C, K = C.K, P = G.players, S = sus(), s = HS(), sp = S.speed, m = C.spd;
+  if (K.drag) { placedUpdate(dt); kDragUpdate(dt); G.noises.length = 0; return; } // yakaladığını sürüklüyor
   kSpecial(dt);
   placedUpdate(dt);
   if (K.stun > 0) { K.stun -= dt; K.moving = false; G.noises.length = 0; return; }
@@ -370,10 +371,81 @@ function kUpdate(dt) {
 function catchPlayer(p, how) {
   const K = G.C.K;
   p.down = true; p.downT = 60; p.run = false; p.srch = false; p.cr = false;
-  hostEvent({ e: 'down', id: p.id, how });
+  p.cap = 1; // 1: yere düşürüldü, 2: sürükleniyor, 3: bağlı (süre ancak bağlanınca işler)
+  // darbe oyuncuyu katilin tersine iter; sırt üstü düştüğü yer (duvara girmez)
+  const a = Math.atan2(p.y - K.y, p.x - K.x), c = Math.cos(a), sn = Math.sin(a), bx = Math.abs(c) >= Math.abs(sn) ? Math.sign(c) || 1 : 0, by = bx ? 0 : Math.sign(sn) || 1;
+  const x0 = r2(p.x), y0 = r2(p.y), nx = p.x + bx * 0.55, ny = p.y + by * 0.45;
+  if (!hits(HS(), nx, ny, PR, 'p')) { p.x = nx; p.y = ny; }
+  hostEvent({ e: 'down', id: p.id, how, x: x0, y: y0, bx, by });
   for (const ps of G.C.persons) if (ps.follow === p.id) { ps.follow = -1; ps.st = 'wait'; }
-  K.stun = 2; K.state = 'patrol'; K.goal = pickPatrol(true); K.path = null; K.target = -1;
-  if (G.C.type === 'gelin') pickBride();
+  K.stun = 0; K.state = 'drag'; K.goal = null; K.path = null; K.target = -1; K.moving = false;
+  K.drag = { id: p.id, ph: 'knock', t: 0, to: dragRoomSpot(p), trail: [], prog: 0 };
+}
+// sürükleme hedefi: oyuncunun bulunduğu odadan başka, koridor/üs olmayan, açık bir odada rastgele bir yer
+function dragRoomSpot(p) {
+  const s = HS(), cur = roomAt(s, p.x, p.y), F = kFloors();
+  const ok = s.ROOMS.map((r, i) => i).filter(i => i !== cur && !s.ROOMS[i].hall && !s.ROOMS[i].base && (!s.ROOMS[i].lock || roomUnlocked(i)));
+  for (let k = 0; k < 12 && ok.length; k++) {
+    const ri = pick(ok), r = s.ROOMS[ri], fl = F.filter(f => f.x >= r.x0 && f.x <= r.x1 && f.y >= r.y0 && f.y <= r.y1 && !hits(s, f.x + 0.5, f.y + 0.5, 0.45, 'k'));
+    if (!fl.length) continue;
+    const f = pick(fl), q = { x: f.x + 0.5, y: f.y + 0.5 };
+    if (bfs(s, Math.floor(p.x), Math.floor(p.y), f.x, f.y, 'k')) return q;
+  }
+  return { x: p.x, y: p.y }; // uygun oda yoksa olduğu yerde bağlar
+}
+// katil yakaladığını sürükleyip bağlar; bu sırada başka bir şey yapmaz. Sersemletilirse (tuzak, kutsal su…) oyuncu kurtulur.
+const DRAG_GAP = 0.95, TIE_T = 2.5, KO_T = 10, KO_UP = 1.5;
+function kDragUpdate(dt) {
+  const C = G.C, K = C.K, D = K.drag, p = G.players[D.id], s = HS(), m = C.spd;
+  const end = () => { K.drag = null; K.state = 'patrol'; K.goal = pickPatrol(true); K.path = null; K.target = -1; K.moving = false; if (C.type === 'gelin') pickBride(); };
+  if (!p || p.gone || p.dead || !p.down) { end(); return; }
+  if (K.stun > 0) { // sersemletildi: yakalanan kurtulur
+    p.down = false; p.cap = 0; p.downT = 0; hostEvent({ e: 'kdrop', id: p.id, x: r2(p.x), y: r2(p.y) }); K.drag = null; K.state = 'patrol'; K.goal = null; K.path = null; K.target = -1; K.moving = false; return;
+  }
+  // yardıma gelen: taşıdığını bayıltıp ona saldırır (bağlarken gelirse bağlamayı bitirip saldırır)
+  const helper = D.ph !== 'knock' ? G.players.find(q => q !== p && active(q) && q.scene === 'house' && q.hid < 0 && dist(K, q) < 1.5) : null;
+  if (helper && D.ph !== 'tie') {
+    if (hits(s, p.x, p.y, PR, 'p')) { p.x = K.x; p.y = K.y; }
+    p.cap = 4; p.koT = KO_T + KO_UP; p.downT = p.koT; // baygın: 10 sn yatar, sonra yavaşça kalkar
+    hostEvent({ e: 'kko', id: p.id, by: helper.id, x: r2(p.x), y: r2(p.y) });
+    K.drag = null; K.stun = 0.7; K.state = 'chase'; K.target = helper.id; K.lastSeen = { x: helper.x, y: helper.y }; K.seenT = G.t; K.goal = null; K.path = null; K.moving = false;
+    if (!K.lunge || K.lunge < G.t + 6) K.lunge = G.t + 6; // atılma süreli katiller de bir süre kovalasın
+    return;
+  }
+  if (helper) D.helper = helper.id;
+  D.t += dt; K.state = 'drag'; // engel (tuz/mum) durumu değiştirse de sürüklemede kalır
+  const face = (x, y) => { K.dir = lerpAng(K.dir, Math.atan2(y - K.y, x - K.x), dt * 10); };
+  switch (D.ph) {
+    case 'knock': K.moving = false; if (D.t > 1.1) { D.ph = 'walk'; D.t = 0; } break; // vurdu, oyuncu yere düştü
+    case 'walk': { // ayaklarının ucuna gelir
+      const a = Math.atan2(K.y - p.y, K.x - p.x), goal = { x: p.x + Math.cos(a) * DRAG_GAP, y: p.y + Math.sin(a) * DRAG_GAP };
+      if (dist(K, goal) > 0.12 && D.t < 2) kGo(K, goal, sus().speed.patrol * m, dt);
+      else { K.moving = false; D.ph = 'grab'; D.t = 0; hostEvent({ e: 'kgrab', id: p.id }); }
+      face(p.x, p.y); break;
+    }
+    case 'grab': K.moving = false; face(p.x, p.y); if (D.t > 0.8) { D.ph = 'drag'; D.t = 0; p.cap = 2; D.trail = [{ x: p.x, y: p.y }]; hostEvent({ e: 'kdrag', id: p.id }); } break;
+    case 'drag': {
+      const x0 = K.x, y0 = K.y;
+      kGo(K, D.to, sus().speed.patrol * m * 0.8, dt);
+      const tr = D.trail, last = tr[tr.length - 1];
+      if (Math.hypot(K.x - last.x, K.y - last.y) > 0.05) tr.push({ x: K.x, y: K.y });
+      // oyuncu katilin yürüdüğü izden DRAG_GAP geride gelir (duvardan geçmez)
+      let need = DRAG_GAP, i = tr.length - 1, px = K.x, py = K.y;
+      while (i > 0 && need > 0) { const a = tr[i], b = tr[i - 1], l = Math.hypot(a.x - b.x, a.y - b.y); if (l >= need) { px = a.x + (b.x - a.x) * need / l; py = a.y + (b.y - a.y) * need / l; need = 0; break; } need -= l; px = b.x; py = b.y; i--; }
+      if (need > 0) { px = tr[0].x; py = tr[0].y; }
+      if (tr.length > 400) tr.splice(0, tr.length - 200);
+      p.x = px; p.y = py; p.dir = Math.atan2(K.y - py, K.x - px);
+      D.prog = Math.hypot(K.x - x0, K.y - y0) > 0.001 ? 0 : D.prog + dt; // takıldı mı
+      if (dist(K, D.to) < 0.35 || D.prog > 2.5 || D.t > 40) {
+        if (hits(s, p.x, p.y, PR, 'p')) { p.x = K.x; p.y = K.y; } // duvar içinde kalmasın
+        D.ph = 'tie'; D.t = 0; K.moving = false; p.cap = 3; p.downT = 60;
+        hostEvent({ e: 'ktie', id: p.id, x: r2(p.x), y: r2(p.y) });
+      }
+      break;
+    }
+    case 'tie': K.moving = false; face(p.x, p.y); if (D.t > TIE_T) { hostEvent({ e: 'kleave', id: p.id }); const h = D.helper != null ? G.players[D.helper] : null; end();
+      if (h && active(h) && h.scene === 'house' && dist(K, h) < 5) { K.state = 'chase'; K.target = h.id; K.lastSeen = { x: h.x, y: h.y }; K.seenT = G.t; if (!K.lunge || K.lunge < G.t + 6) K.lunge = G.t + 6; } } break;
+  }
 }
 function pickBride() {
   const K = G.C.K, c = housePlayers().filter(p => p.hid < 0 || true).sort((a, b) => (a.fear ?? 100) - (b.fear ?? 100));
@@ -469,7 +541,8 @@ function hostAct(pid, a, d) {
       hostEvent({ e: first ? 'freed' : 'lead', i: ps.id, by: pid }); break;
     }
     case 'inspect': { if (!canAct || !C) return; const ps = C.persons[d.i]; if (!ps || ps.alive || ps.st === 'found') return; ps.st = 'found'; hostEvent({ e: 'corpse', i: ps.id, by: pid }); break; }
-    case 'rescue': { const t = G.players[d.i]; if (!canAct || !t || !t.down || t.dead) return; t.down = false; t.downT = 0; G.mateRescued = true; hostEvent({ e: 'rescue', id: t.id, by: pid }); break; }
+    case 'selffree': { if (!p.down || p.dead || p.cap !== 3 || p.selfUsed) return; p.down = false; p.cap = 0; p.downT = 0; p.selfUsed = true; hostEvent({ e: 'selffree', id: p.id, x: r2(p.x), y: r2(p.y) }); break; }
+    case 'rescue': { const t = G.players[d.i]; if (!canAct || !t || !t.down || t.dead || (t.cap && t.cap !== 3)) return; t.down = false; t.downT = 0; t.cap = 0; G.mateRescued = true; hostEvent({ e: 'rescue', id: t.id, by: pid }); break; }
     case 'van_in': {
       if (p.scene !== 'house' || p.down) return;
       for (const ps of C ? C.persons : []) if (ps.follow === pid && dist(ps, p) < 6) savePerson(ps, pid);
@@ -542,7 +615,7 @@ function hostAct(pid, a, d) {
       Object.assign(G, { unlocked: {}, keyJust: false, phase: 'travel', travelT: 7, caseT: 0, hunt: false, huntT: 0, doors: {}, power: false, lights: {}, searched: new Set(), evidence: new Set(), report: { persons: {}, guess: null }, photos: new Set(), fps: [], bloodSeen: new Set(), result: null, flick: false, flickT: 0, placed: [], placeSeq: 0, hidUsed: false, trapHit: false, mateRescued: false, ritualUsed: false });
       if (G.C.type === 'kuklaci') { const s2 = HS(); for (let i = 0; i < 3; i++) { const r = s2.ROOMS[pick(s2.ROOMS.map((q, i) => i).filter(i => !s2.ROOMS[i].lock && !s2.ROOMS[i].base && !s2.ROOMS[i].hall))], F = kFloors().filter(f => f.x >= r.x0 && f.x <= r.x1 && f.y >= r.y0 && f.y <= r.y1); if (F.length) { const f = pick(F); G.placed.push({ id: ++G.placeSeq, k: 'ktel', x: f.x + 0.5, y: f.y + 0.5 }); } } }
       G.C.persons.forEach(ps => G.report.persons[ps.id] = '?');
-      for (const q of G.players) { q.down = false; q.dead = false; q.downT = 0; q.hid = -1; }
+      for (const q of G.players) { q.down = false; q.dead = false; q.downT = 0; q.hid = -1; q.cap = 0; q.selfUsed = false; }
       hostEvent({ e: 'travel', caseId: G.caseId }); break;
     }
     case 'close': {
@@ -554,7 +627,7 @@ function hostAct(pid, a, d) {
     case 'newcase': {
       if (pid !== 0 || G.phase !== 'result') return;
       G.phase = 'lobby'; G.C = null; G.result = null; G.hunt = false; G.placed = [];
-      G.players.forEach((q, i) => { q.down = false; q.dead = false; q.downT = 0; if (q.scene !== 'van') tpPlayer(q, 'van', SC.van.spawn.x - 1 + i, SC.van.spawn.y); });
+      G.players.forEach((q, i) => { q.down = false; q.dead = false; q.downT = 0; q.cap = 0; q.selfUsed = false; if (q.scene !== 'van') tpPlayer(q, 'van', SC.van.spawn.x - 1 + i, SC.van.spawn.y); });
       hostEvent({ e: 'lobby' }); break;
     }
   }
@@ -582,7 +655,8 @@ function hostUpdate(dt) {
     }
   }
   for (const p of G.players) {
-    if (p.down && !p.dead) { p.downT -= dt; if (p.downT <= 0) { p.dead = true; p.down = false; hostEvent({ e: 'dead', id: p.id }); } continue; }
+    if (p.cap === 4 && p.down && !p.dead) { p.koT -= dt; p.downT = p.koT; if (p.koT <= 0) { p.down = false; p.cap = 0; p.downT = 0; hostEvent({ e: 'kwake', id: p.id }); } continue; } // baygın: ölüm süresi işlemez
+    if (p.down && !p.dead) { if (p.cap && p.cap < 3) continue; p.downT -= dt; if (p.downT <= 0) { p.dead = true; p.down = false; hostEvent({ e: 'dead', id: p.id }); } continue; }
     if (!active(p) || p.scene !== 'house') continue;
     p.nt -= dt;
     if (p.nt <= 0) {
@@ -595,7 +669,7 @@ function hostUpdate(dt) {
   }
   personsUpdate(dt);
   kUpdate(dt);
-  if (G.players.every(p => p.gone || p.dead || p.down)) finishCase(true);
+  if (G.players.every(p => p.gone || p.dead || (p.down && p.selfUsed && p.cap === 3 && !(G.C.K.drag && G.C.K.drag.id === p.id)))) finishCase(true); // kendini çözme hakkı kalan ya da henüz bağlanmamış oyuncu varsa vaka sürer
 }
 function challengeDone(k) {
   const C = G.C;

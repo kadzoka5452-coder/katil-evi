@@ -826,15 +826,198 @@ function heldGlow(g, k, face, x, y, now, up, id) {
     g.fillStyle = `rgba(190,120,255,${a})`; g.beginPath(); g.arc(cx, cy, 0.18, 0, 7); g.fill();
   }
 }
+// yakalanan oyuncu: saldırıyla yere düşme, ayaklarından sürüklenme, bağlı oturma, kendini çözme (katile göre ip / ruhani ip / gölge / balçık)
+(function () {
+  const TAU = Math.PI * 2, u = 1 / 32;
+  const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t;
+  const ROPE = '#c9a36a', ROPE_D = '#8a6a3a', ROPE_L = '#e6c890';
+  // bağlama malzemesi: insanlar ip, hayaletler ruhani ip, Karanlık gölge ipi, Dehliz kustuğu balçık
+  const MAT = {
+    ip: { o: '#141210', c: ROPE, d: ROPE_D, l: ROPE_L, w: 2.2 },
+    ruh: { o: 'rgba(110,190,255,.28)', c: 'rgba(205,236,255,.8)', d: 'rgba(150,205,255,.85)', l: '#ffffff', w: 2.0, ow: 5.5 },
+    golge: { o: '#3c2856', c: '#050507', d: '#170e22', l: '#6a4590', w: 2.6 },
+    balcik: { o: '#26310f', c: '#8ea43a', d: '#66791f', l: '#e0f58a', w: 3.4 },
+  };
+  window.TIE_MAT = type => ({ fisilti: 'ruh', gelin: 'ruh', gurultucu: 'ruh', karanlik: 'golge', dehliz: 'balcik' })[type] || 'ip';
+  let CM = MAT.ip, CMK = 'ip';
+  window.TIE_GAP = type => type === 'dehliz' ? 1.45 : 1.0; // bağlarken katil ile oyuncu arası (Dehliz uzaktan kusar)
+  const SPC = {}; // ifade + kolsuz sprite önbelleği
+  const spr = (look, es, ms, noArm, face = 0) => { const k = JSON.stringify(look) + es + ms + noArm + face; return SPC[k] || (SPC[k] = charSpr({ ...look, es, ms, noArm }, face, 0)); };
+  // kalın piksel çizgi (bacak, kol)
+  function seg(g, x0, y0, x1, y1, w, col, ol) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (w * 0.4)));
+    if (ol) { g.fillStyle = ol; for (let i = 0; i <= n; i++) { const t = i / n; g.fillRect(x0 + (x1 - x0) * t - w / 2 - u, y0 + (y1 - y0) * t - w / 2 - u, w + 2 * u, w + 2 * u); } }
+    g.fillStyle = col; for (let i = 0; i <= n; i++) { const t = i / n; g.fillRect(x0 + (x1 - x0) * t - w / 2, y0 + (y1 - y0) * t - w / 2, w, w); }
+  }
+  // ip sargısı: yatay bant, çapraz çizgili; p: sarılma oranı (soldan sağa), loose: gevşeme
+  function band(g, cx, cy, w, p, loose, now, k) {
+    if (p <= 0) return; const L = w * Math.min(1, p), x0 = cx - w / 2, sag = loose * 0.06, j = loose > 0 ? Math.sin(now / 45 + k) * 0.012 * loose : 0;
+    g.fillStyle = '#121216'; g.fillRect(x0 - u, cy - 2.5 * u + sag + j, L + 2 * u, 5 * u);
+    g.fillStyle = ROPE; g.fillRect(x0, cy - 1.5 * u + sag + j, L, 3 * u);
+    g.fillStyle = ROPE_D; for (let x = 0; x < L; x += 3 * u) g.fillRect(x0 + x, cy - 1.5 * u + sag + j + ((x / u / 3) % 2 ? 0 : u), u, 2 * u);
+    g.fillStyle = ROPE_L; g.fillRect(x0, cy - 1.5 * u + sag + j, L, u * 0.6);
+  }
+  function knot(g, x, y, s) { if (CMK !== 'ip') { g.fillStyle = CM.o; g.fillRect(x - 2.5 * u * s, y - 2 * u * s, 5 * u * s, 4 * u * s); g.fillStyle = CM.c; g.fillRect(x - 1.8 * u * s, y - 1.5 * u * s, 3.6 * u * s, 3 * u * s); g.fillStyle = CM.l; g.fillRect(x - 1 * u * s, y - 1 * u * s, u * s, u * s); return; } g.fillStyle = '#121216'; g.fillRect(x - 2.5 * u * s, y - 2.5 * u * s, 5 * u * s, 5 * u * s); g.fillStyle = ROPE; g.fillRect(x - 1.5 * u * s, y - 1.5 * u * s, 3 * u * s, 3 * u * s); g.fillStyle = ROPE_D; g.fillRect(x - 0.5 * u * s, y - 1.5 * u * s, u * s, 3 * u * s); }
+
+  // ince ip sargısı: (x0,y0)→(x1,y1) arası, ortası 'bulge' kadar aşağı kavisli; p: ne kadarı sarıldı; loose: gevşeme
+  function coil(g, x0, y0, x1, y1, bulge, p, loose, now, k) {
+    if (p <= 0) return; p = Math.min(1, p);
+    const n = 14, pts = []; for (let i = 0; i <= n * p; i++) { const t = i / n, j = loose ? Math.sin(now / 50 + k * 2 + t * 6) * 0.012 * loose : 0; pts.push([lerp(x0, x1, t), lerp(y0, y1, t) + (bulge + loose * 0.05) * (1 - (2 * t - 1) ** 2) + j]); }
+    const M = CM, ga = g.globalAlpha;
+    if (CMK === 'ruh') g.globalAlpha = ga * (0.75 + 0.25 * Math.sin(now / 180 + k)); // ruhani ip nabız gibi parlar
+    for (const [w, col] of [[M.ow || M.w + 1.8, M.o], [M.w, M.c]]) { g.fillStyle = col; for (const [x, y] of pts) g.fillRect(x - w * u / 2, y - w * u / 2, w * u, w * u); }
+    g.fillStyle = M.d; pts.forEach(([x, y], i) => { if (i % 2) g.fillRect(x - 0.5 * u, y - 0.4 * u, u, u); });
+    g.fillStyle = M.l; pts.forEach(([x, y], i) => { if (!(i % 2)) g.fillRect(x - 0.5 * u, y - 1.1 * u, u, 0.6 * u); });
+    if (CMK === 'ruh') pts.forEach(([x, y], i) => { const f = (now / 900 + i * 0.37 + k) % 1; if (i % 3 === 0) { g.fillStyle = `rgba(220,245,255,${0.7 * (1 - f)})`; g.fillRect(x - 0.5 * u, y - f * 0.22, u, u); } }); // yükselen ışık zerreleri
+    if (CMK === 'golge') pts.forEach(([x, y], i) => { const f = (now / 1100 + i * 0.29 + k) % 1; if (i % 3 === 1) { g.fillStyle = `rgba(10,6,16,${0.6 * (1 - f)})`; const s = (1.5 + f * 2.5) * u; g.fillRect(x - s / 2 + Math.sin(f * 6 + i) * 0.02, y - f * 0.25, s, s); } }); // tüten gölge
+    if (CMK === 'balcik') pts.forEach(([x, y], i) => { if (i % 4 === 2) { const f = (now / (1300 + i * 70) + i * 0.41 + k) % 1, L = f < 0.7 ? f / 0.7 * 0.08 : 0.08; g.fillStyle = M.c; g.fillRect(x - 0.5 * u, y, u * 1.2, L); if (f >= 0.7) { g.fillRect(x - 0.6 * u, y + 0.08 + (f - 0.7) * 0.6, 1.4 * u, 1.6 * u); } g.fillStyle = M.l; g.fillRect(x - 0.3 * u, y + 0.3 * u, 0.5 * u, 0.5 * u); } }); // sarkıp damlayan balçık
+    g.globalAlpha = ga;
+  }
+
+  // ---- ayaklarından sürüklenen oyuncu ----
+  // (kx,ky): katilin ayak noktası; (bx,by): katilden geriye birim yön; grip: tutulan bilekler. Oyuncunun kalçası katilin 0.95 gerisinde.
+  window.DRAG_DIST = 0.95;
+  window.drawDragged = function (g, look, kx, ky, bx, by, grip, now) { drawDraggedAt(g, look, kx + bx * DRAG_DIST, ky + by * DRAG_DIST * (Math.abs(bx) > 0.45 ? 1 : 0.8), bx, by, grip, now, true); };
+  // yerde sırt üstü yatan oyuncu; (bx,by): başın gittiği yön (katilin tersi); grip: tutulan bilekler (yoksa ayaklar yerde)
+  window.drawDraggedAt = function (g, look, px, py, bx, by, grip, now, moving, daze = 0) {
+    const side = Math.abs(bx) > 0.45, bob = moving ? Math.abs(Math.sin(now / 110)) * 0.015 : 0;
+    if (!grip) grip = [px - bx * 0.5, py - 0.06 - by * 0.4]; // ayaklar yerde, katile doğru
+    // yerde sürtünme izi ve toz
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(px + bx * 0.4, py + by * 0.3, side ? 0.7 : 0.33, side ? 0.18 : 0.42, 0, 0, TAU); g.fill();
+    if (moving) for (let i = 0; i < 5; i++) { const k = (now / 500 + i / 5) % 1, s = 0.05 + k * 0.08; g.fillStyle = `rgba(130,118,100,${0.35 * (1 - k)})`; g.fillRect(px + bx * (0.9 + k * 0.4) + Math.sin(i * 3) * 0.12 - s / 2, py + by * (0.7 + k * 0.4) - k * 0.15 - s / 2, s, s); }
+    const pc = look.pants || '#2a3a5a', hy = py - 0.1 - bob, ang = side ? (bx > 0 ? Math.PI / 2 : -Math.PI / 2) : (by > 0 ? Math.PI : 0);
+    const draw = () => {
+      // kollar: omuzlardan başın iki yanına savrulur, yere sürtünür
+      for (const k of [-1, 1]) { const sx = px + bx * 0.38 + (side ? 0 : k * 0.2), sy = hy + by * 0.3 + (side ? k * 0.06 : 0), sw = Math.sin(now / 140 + k * 2) * 0.05, ex = sx + bx * 0.5 + (side ? 0 : k * 0.25) + (side ? 0 : sw), ey = sy + by * 0.4 + (side ? k * 0.2 + sw : 0); seg(g, sx, sy, ex, ey, 0.085, look.shirt || '#a33', '#121216'); g.fillStyle = look.skin; g.fillRect(ex - 0.045, ey - 0.045, 0.09, 0.09); }
+      const sp = spr(look, daze ? 'sleepy' : 'round', daze ? 'sad' : 'o', true); g.save(); g.translate(px, hy); g.rotate(ang + Math.sin(now / 160) * 0.04); if (!side) g.scale(1, 0.8); g.drawImage(sp, 0, 0, 32, 35, -0.5, -35 * u, 1, 35 * u); g.restore();
+    };
+    const legs = () => { for (const k of [-1, 1]) { const ox = side ? 0 : k * 0.08, oy = side ? k * 0.04 : 0; seg(g, px + ox, hy + oy, grip[0] + ox * 0.5, grip[1] + oy * 0.5, 0.12, pc, '#121216'); g.fillStyle = '#121216'; g.fillRect(grip[0] + ox * 0.5 - 0.065, grip[1] + oy * 0.5 - 0.065, 0.13, 0.11); g.fillStyle = '#e8e4dc'; g.fillRect(grip[0] + ox * 0.5 - 0.05, grip[1] + oy * 0.5 - 0.05, 0.1, 0.08); } };
+    if (by > 0.5) { legs(); draw(); } else { draw(); legs(); }
+    if (daze > 0) { // sersemleme: başın üstünde dönen yıldızlar
+      const hx = px + bx * 0.78, hy = py - 0.35 + by * 0.6;
+      for (let i = 0; i < 3; i++) { const a = now / 260 + i * TAU / 3; g.globalAlpha = daze; g.fillStyle = '#ffe36a'; const sx = hx + Math.cos(a) * 0.22, sy = hy + Math.sin(a) * 0.08; g.fillRect(sx - 0.035, sy - 0.01, 0.07, 0.02); g.fillRect(sx - 0.01, sy - 0.035, 0.02, 0.07); }
+      g.globalAlpha = 1;
+    }
+  };
+  // saldırı darbesiyle geriye itilip sırt üstü düşme: t 0..1 (yaklaşık 0.6 sn). (x,y): darbe anındaki yer; sonunda (x+bx*PUSH, y+by*PUSH) noktasında yatar
+  window.PUSH = 0.55;
+  window.drawKnock = function (g, look, x, y, bx, by, t, now) {
+    const side = Math.abs(bx) > 0.45, e = 1 - (1 - Math.min(1, t)) ** 2, px = x + bx * PUSH * e, py = y + by * PUSH * e * (side ? 1 : 0.8);
+    if (t >= 0.75) { // yere çarptı: küçük sekme + toz
+      const b = Math.sin(Math.min(1, (t - 0.75) / 0.25) * Math.PI) * 0.06;
+      drawDraggedAt(g, look, px, py - b, bx, by, null, now, false, 1);
+      const k = (t - 0.75) / 0.25; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, r = 0.25 + k * 0.4; g.fillStyle = `rgba(150,135,110,${0.55 * (1 - k)})`; const s = 0.06 + k * 0.06; g.fillRect(px + bx * 0.4 + Math.cos(a) * r - s / 2, py + Math.sin(a) * r * 0.35 - s / 2, s, s); }
+      return;
+    }
+    const f = t / 0.75, sp = charSpr({ ...look, es: 'round', ms: 'o' }, side ? (bx > 0 ? 1 : 2) : (by > 0 ? 3 : 0), f < 0.4 ? 1 : 0);
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(px, py, 0.3 + f * 0.3, 0.12, 0, 0, TAU); g.fill();
+    const lift = Math.sin(f * Math.PI) * 0.18; // darbeyle havalanır
+    if (side) { // kalçadan dönerek sırt üstü devrilir
+      const ang = (bx > 0 ? 1 : -1) * ease(f) * Math.PI / 2;
+      g.save(); g.translate(px, py - 0.16 - lift); g.rotate(ang); g.drawImage(sp, -0.5, -1.09, 1, 1.5); g.restore();
+    } else { // önden/arkadan: geriye yıkılırken boyu kısalır
+      g.save(); g.translate(px, py + 0.25 - lift); g.scale(1, 1 - 0.55 * ease(f)); g.drawImage(sp, -0.5, -1.5, 1, 1.5); g.restore();
+    }
+    // darbe çizgileri
+    if (f < 0.35) { g.strokeStyle = `rgba(255,255,255,${0.8 * (1 - f / 0.35)})`; g.lineWidth = 0.025; g.beginPath(); for (let i = -1; i <= 1; i++) { const ox = -bx * 0.45, oy = i * 0.18 - 0.6; g.moveTo(px + ox, py + oy); g.lineTo(px + ox - bx * 0.25, py + oy); } g.stroke(); }
+  };
+
+  // ---- bağlı oturan oyuncu (duvara yaslı, eller arkada) ----
+  // tie: 0..1 bağlanma (bilekler → göğüs → ayak bilekleri), untie: 0..1 kendini çözme
+  window.drawTied = function (g, look, x, y, now, tie = 1, untie = 0, mat = 'ip') {
+    CMK = MAT[mat] ? mat : 'ip'; CM = MAT[CMK];
+    const strug = untie > 0 || now % 2600 < 520, wig = strug ? Math.sin(now / 42) * 0.022 * (untie > 0 ? 1.5 : 1) : 0, hb = !strug ? Math.sin(now / 900) * 0.01 : 0;
+    const sp = spr(look, strug ? 'round' : 'tired', strug ? 'teeth' : 'sad', true), pc = look.pants || '#2a3a5a', sc = look.shirt || '#a33';
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y - 0.05, 0.5, 0.2, 0, 0, TAU); g.fill();
+    const hip = y - 0.22, top = hip - 35 * u + hb; // oturur: kalça yere yakın
+    // bacaklar: dizler hafif kalkık, öne uzanır, ayak bilekleri bitişik
+    for (const k of [-1, 1]) { seg(g, x + k * 0.12, hip, x + k * 0.17, hip + 0.1, 0.15, pc, '#121216'); seg(g, x + k * 0.17, hip + 0.1, x + k * 0.07 + wig * 0.5, hip + 0.24, 0.13, pc, '#121216'); g.fillStyle = '#121216'; g.fillRect(x + k * 0.07 - 0.075 + wig * 0.5, hip + 0.22, 0.15, 0.1); g.fillStyle = '#e8e4dc'; g.fillRect(x + k * 0.07 - 0.06 + wig * 0.5, hip + 0.23, 0.12, 0.07); }
+    // kollar arkada: dirsekler gövdenin yanından görünür
+    for (const k of [-1, 1]) { g.fillStyle = '#121216'; g.fillRect(x + k * 0.29 - 0.065 + wig, top + 23 * u, 0.13, 0.36); g.fillStyle = shade(sc, -25); g.fillRect(x + k * 0.29 - 0.05 + wig, top + 23.5 * u, 0.1, 0.33); }
+    // gövde + baş
+    g.save(); g.translate(x + wig, hip); g.rotate(wig * 2.2); g.drawImage(sp, 0, 0, 32, 35, -0.5, -35 * u + hb, 1, 35 * u);
+    const L = -0.36, R = 0.36, T = -35 * u + hb;
+    const P1 = ease(tie / 0.3), P2 = (tie - 0.3) / 0.5 * 3, P3 = ease((tie - 0.8) / 0.2) * 2;
+    // bilek düğümü (arkada, yanlardan uçlar sarkar)
+    if (P1 > 0) for (const k of [-1, 1]) { g.fillStyle = CM.o; g.fillRect(k * 0.33 - 0.06, T + 30 * u, 0.12, 0.1); g.fillStyle = CM.c; g.fillRect(k * 0.33 - 0.045, T + 30.5 * u, 0.09, 0.07 * P1); }
+    // göğüs ve kollar: üç tur + çapraz
+    coil(g, L, T + 24 * u, R, T + 24 * u, 0.04, P2, untie, now, 1);
+    coil(g, L, T + 28 * u, R, T + 28 * u, 0.04, P2 - 1, untie, now, 2);
+    coil(g, L + 0.02, T + 32 * u, R - 0.02, T + 32 * u, 0.035, P2 - 2, untie, now, 3);
+    if (P2 > 3) { coil(g, -0.22, T + 23 * u, 0.24, T + 33 * u, 0, Math.min(1, P2 - 3 + 0.0001), untie, now, 4); knot(g, 0.25, T + 31 * u, 0.8); }
+    g.restore();
+    // ayak bilekleri: iki tur
+    coil(g, x - 0.19 + wig * 0.5, hip + 0.22, x + 0.19 + wig * 0.5, hip + 0.22, 0.02, P3, untie, now, 5);
+    coil(g, x - 0.18 + wig * 0.5, hip + 0.27, x + 0.18 + wig * 0.5, hip + 0.27, 0.02, P3 - 1, untie, now, 6);
+    if (CMK === 'balcik' && tie > 0.3) { g.fillStyle = 'rgba(110,135,40,.55)'; g.beginPath(); g.ellipse(x, y - 0.02, 0.42 * Math.min(1, tie), 0.13 * Math.min(1, tie), 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(224,245,138,.5)'; g.fillRect(x - 0.2, y - 0.07, 0.06, 0.025); g.fillRect(x + 0.12, y - 0.03, 0.04, 0.02); }
+    if (CMK === 'ruh' && tie > 0.3) { g.fillStyle = `rgba(150,210,255,${0.07 + 0.04 * Math.sin(now / 200)})`; g.beginPath(); g.ellipse(x, top + 0.75, 0.55, 0.6, 0, 0, TAU); g.fill(); }
+    // çözerken kopan lifler
+    if (untie > 0.25) for (let i = 0; i < 5; i++) { const k = (now / 300 + i / 5) % 1; g.globalAlpha = 0.8 * (1 - k); g.fillStyle = CM.c; g.fillRect(x + (i - 2) * 0.12 + Math.sin(i * 5) * 0.05, top + 26 * u + k * 0.45, 0.025, 0.05); g.globalAlpha = 1; }
+  };
+  // ip parçaları yere düşer (çözüldükten sonra): t 0..1
+  // ---- baygınlıktan yavaşça ayağa kalkma: t 0..1 (~1.5 sn) ----
+  // (x,y): oyuncunun yeri; (bx,by): yattığı sırada başın yönü. Önce doğrulup oturur, sonra dizlerine gelir, sonra sendeleyerek kalkar.
+  window.drawGetUp = function (g, look, x, y, bx, by, t, now) {
+    const side = Math.abs(bx) > 0.45;
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x, y, 0.45 - 0.15 * ease(t), 0.15, 0, 0, TAU); g.fill();
+    if (t < 0.45) { // dirseklerine dayanıp doğrulur: gövde kalçadan döner
+      const k = ease(t / 0.45), sp = spr(look, 'sleepy', 'sad', true), pc = look.pants || '#2a3a5a', hy = y - 0.1;
+      for (const q of [-1, 1]) seg(g, x + (side ? 0 : q * 0.08), hy + (side ? q * 0.04 : 0), x - bx * 0.5 + (side ? 0 : q * 0.08), hy - by * 0.4 + (side ? q * 0.04 : 0) + 0.04, 0.12, pc, '#121216'); // bacaklar yerde
+      const ang0 = side ? (bx > 0 ? Math.PI / 2 : -Math.PI / 2) : (by > 0 ? Math.PI : 0), ang = side ? ang0 * (1 - 0.75 * k) : ang0;
+      g.save(); g.translate(x, hy); g.rotate(ang + Math.sin(now / 90) * 0.02 * k); if (!side) g.scale(1, by > 0 ? 0.8 * (1 - 0.6 * k) : 0.8 + 0.35 * k); // başı aşağıdaysa gövde öne katlanır, yukarıdaysa doğrulur g.drawImage(sp, 0, 0, 32, 35, -0.5, -35 * u, 1, 35 * u); g.restore();
+      // kollar: dirsekler yere dayalı
+      const sc = look.shirt || '#a33'; for (const q of [-1, 1]) { const ex = x + (side ? bx * 0.25 * (1 - k) : q * 0.3), ey = hy - 0.05 + (side ? q * 0.1 : by * 0.25); seg(g, x + (side ? bx * 0.2 : q * 0.25), hy - 0.25 * k, ex, ey, 0.08, sc, '#121216'); }
+      return;
+    }
+    if (t < 0.75) { // dizlerinin üstünde, eli yerde, başı öne düşük
+      const k = ease((t - 0.45) / 0.3), face = side ? (bx > 0 ? 1 : 2) : (by > 0 ? 3 : 0), sw = Math.sin(now / 120) * 0.02;
+      const cs = typeof crouchSpr === 'function' ? crouchSpr(look, face, 0, null) : charSpr(look, face, 0);
+      g.save(); g.translate(x + sw, y + 0.25); g.scale(1, 0.85 + 0.1 * k); g.drawImage(cs, -0.5, -1.5, 1, 1.5); g.restore();
+      return;
+    }
+    // sendeleyerek doğrulur
+    const k = ease((t - 0.75) / 0.25), face = side ? (bx > 0 ? 1 : 2) : (by > 0 ? 3 : 0), sway = Math.sin(now / 110) * 0.06 * (1 - k);
+    g.save(); g.translate(x, y + 0.25); g.rotate(sway); g.scale(1, 0.9 + 0.1 * k); g.drawImage(charSpr({ ...look, es: 'tired', ms: 'sad' }, face, 0), -0.5, -1.5, 1, 1.5); g.restore();
+  };
+
+  window.drawRopeFall = function (g, x, y, t, mat = 'ip') {
+    const M = MAT[mat] || MAT.ip;
+    if (mat === 'balcik') { // balçık yere akar, gölcük olur
+      g.fillStyle = 'rgba(110,135,40,.6)'; g.beginPath(); g.ellipse(x, y - 0.02, 0.2 + 0.3 * ease(t), 0.07 + 0.1 * ease(t), 0, 0, TAU); g.fill();
+      for (let i = 0; i < 5; i++) { const fy = y - 0.6 + Math.min(0.58, t * 1.4 * (0.7 + i * 0.1)); g.fillStyle = M.c; g.fillRect(x - 0.24 + i * 0.12, fy, 0.05, 0.07); g.fillStyle = M.l; g.fillRect(x - 0.23 + i * 0.12, fy + 0.01, 0.02, 0.02); }
+      return;
+    }
+    for (let i = 0; i < 6; i++) { const a = i * 1.1, fx = x + Math.cos(a) * 0.3 * ease(t), fy = y - 0.55 * (1 - ease(Math.min(1, t * 1.6))) + Math.sin(a) * 0.08 - (mat === 'ruh' ? t * 0.4 : 0);
+      g.save(); g.globalAlpha = mat === 'ip' ? 1 : Math.max(0, 1 - t * 1.2); g.translate(fx, fy); g.rotate(a + t * 3 * (i % 2 ? 1 : -1)); g.fillStyle = M.o; g.fillRect(-0.13, -0.035, 0.26, 0.07); g.fillStyle = M.c; g.fillRect(-0.12, -0.02, 0.24, 0.04);
+      if (mat === 'golge') { g.fillStyle = `rgba(10,6,16,${0.5 * t})`; g.fillRect(-0.1, -0.1 - t * 0.2, 0.08 + t * 0.1, 0.08 + t * 0.1); }
+      g.restore(); }
+  };
+})();
 function drawPlayer(g, p, rp, now) {
   const x = rp.x, y = rp.y, look = emoLook(p, p.look || DEFAULT_LOOKS[0]);
   if (p.dead) { g.globalAlpha *= 0.45; }
-  if (p.down) {
-    shadowAt(g, x, y, 0.55);
-    g.save(); g.translate(x, y - 0.12); g.rotate(-Math.PI / 2); g.drawImage(charSpr({ ...look, es: 'sleepy', ms: 'sad' }, 0, 0), -0.75, -0.5, 1, 1.5); g.restore();
-    g.strokeStyle = '#c9a36a'; g.lineWidth = 0.06; g.beginPath(); for (const ox of [-0.25, 0.05, 0.35]) { g.moveTo(x + ox, y - 0.45); g.lineTo(x + ox + 0.08, y + 0.18); } g.stroke();
-    const pulse = 0.55 + 0.08 * Math.sin(now / 150); g.strokeStyle = p.col; g.lineWidth = 0.04; g.beginPath(); g.ellipse(x, y - 0.1, pulse * 1.2, pulse * 0.6, 0, 0, 7); g.stroke();
-    emoIcon(g, '🪢', x, y - 0.85 + Math.sin(now / 300) * 0.05, 0.45);
+  if (p.down) { // yakalandı: yere düşer → ayaklarından sürüklenir → bağlı oturur (katile göre ip / ruhani ip / gölge / balçık)
+    const cap = p.cap || 3, kr = typeof RP !== 'undefined' ? RP.get('K') : null, T = typeof G !== 'undefined' && G.C ? G.C.type : '', kn = p._kn;
+    const q4 = a => { const c = Math.cos(a), s = Math.sin(a); return Math.abs(c) >= Math.abs(s) ? [Math.sign(c) || 1, 0] : [0, Math.sign(s) || 1]; };
+    if (cap === 4) { // baygın: 10 sn yatar, sonra yavaşça kalkar
+      const [bx, by] = p._koD || (kn ? [kn.bx, kn.by] : [1, 0]), el = p._ko ? (now - p._ko) / 1000 : Math.max(0, 11.5 - (p.downT || 0));
+      if (el < 10) drawDraggedAt(g, look, x, y, bx, by, null, now, false, 1); else drawGetUp(g, look, x, y, bx, by, Math.min(1, (el - 10) / 1.5), now);
+      return;
+    }
+    if (cap === 2 && kr) { const [bx, by] = q4(kr.dir + Math.PI); p._dragD = [bx, by]; /* bayılırsa bu yönde yatar */ drawDragged(g, look, kr.x, kr.y, bx, by, SUS_GRIP || [kr.x + bx * 0.25, kr.y - 0.35], now); }
+    else if (cap === 1 || cap === 2) {
+      const bx = kn ? kn.bx : 1, by = kn ? kn.by : 0, t = kn ? (now - kn.t0) / 600 : 9;
+      if (t < 1) drawKnock(g, look, kn.x, kn.y, bx, by, t, now);
+      else {
+        let grip = null; const gt = p._grab ? (now - p._grab) / 800 : 0;
+        if (p._grab && SUS_GRIP) { const foot = [x - bx * 0.5, y - 0.06 - by * 0.4], s = Math.min(1, gt * 1.6); grip = [foot[0] + (SUS_GRIP[0] - foot[0]) * s, foot[1] + (SUS_GRIP[1] - foot[1]) * s]; }
+        drawDraggedAt(g, look, x, y, bx, by, grip, now, false, p._grab ? Math.max(0, 1 - gt) : 1);
+      }
+    } else {
+      const tie = p._tie ? Math.min(1, (now - p._tie) / 2500) : 1, un = p.id === myId && typeof untieP !== 'undefined' ? untieP : 0;
+      if (tie >= 1) { const pulse = 0.5 + 0.06 * Math.sin(now / 150); g.strokeStyle = p.col; g.lineWidth = 0.035; g.beginPath(); g.ellipse(x, y - 0.05, pulse * 1.1, pulse * 0.45, 0, 0, 7); g.stroke(); } // ekip rengi: kim bağlı
+      drawTied(g, look, x, y, now, tie, un, p._tieMat || TIE_MAT(T));
+    }
     return;
   }
   const em = p.emote && EMO[p.emote.k] ? p.emote.k : null;
@@ -1035,6 +1218,7 @@ const drawSuspect = (function () {
     acgozlu: { f: [[13, 29, 4, 2], [14, 31, 2, 2], [18, 27, 2, 2], [11, 25, 1, 2]], s: [[10, 28, 3, 2], [11, 30, 2, 2]] } };
 
   // ---- dünya efektleri: uçan eşya, kırık parçalar, toz, yere gömülen şüpheli ----
+  window.SUS_GRIP = null; // katilin tuttuğu nokta (sürüklenen oyuncunun bilekleri)
   window.KFX = [];
   window.kfxAdd = (f, L = KFX) => { L.push(f); };
   window.kfxDraw = function (g, now, L = KFX) {
@@ -1042,6 +1226,7 @@ const drawSuspect = (function () {
       const f = L[i], p = (now - f.t0) / f.dur;
       if (p < 0) continue;
       if (p >= 1) { L.splice(i, 1); if (f.k === 'proj') { kfxAdd({ k: 'shard', x: f.x1, y: f.y1, t0: now, dur: 550, it: f.it }, L); kfxAdd({ k: 'dust', x: f.x1, y: f.y1, t0: now, dur: 450, n: 6 }, L); } continue; }
+      if (f.k === 'rope') { drawRopeFall(g, f.x, f.y, Math.min(1, p * 1.3), f.mat); continue; } // çözülen bağın parçaları düşer
       if (f.k === 'proj') {
         const x = lerp(f.x0, f.x1, p), y = lerp(f.y0, f.y1, p), hgt = Math.sin(p * Math.PI) * 0.9 + (1 - p) * 0.9;
         g.fillStyle = `rgba(0,0,0,${0.25 + 0.2 * p})`; g.beginPath(); g.ellipse(x, y, 0.16, 0.06, 0, 0, 7); g.fill();
@@ -1140,16 +1325,18 @@ const drawSuspect = (function () {
       g.globalAlpha = ga * Sx; for (let i = 0; i < 30; i++) { const a = i / 30 * TAU + now / 400, rr = r * (1 + 0.15 * Math.sin(i * 3 + now / 90)), s = 0.08 + 0.06 * hsh(i); g.fillStyle = '#040406'; g.fillRect(tx + Math.cos(a) * rr * 0.75 - s / 2, ty - 0.65 + Math.sin(a) * rr - s / 2, s, s); }
       if (Sx > 0.6) for (let f = 0; f < 4; f++) { const yy = ty - 1.05 + f * 0.16, pts = []; for (let k = 0; k <= 8; k++) { const a = -Math.PI / 2 + k / 8 * Math.PI * 1.6; pts.push([tx + Math.cos(a + f) * 0.26, yy + Math.sin(a + f) * 0.07]); } g.globalAlpha = ga; kpath(g, pts, 0.04, '#040406'); }
     }
+    if (ak === 'grab' || ak === 'drag' || ak === 'tie') { const back = ak === 'drag' ? -1 : 1, gx = x + dx + (fwd || 0) * 0.5 * back, gy = ak === 'drag' ? y0 - 0.35 : y0 - 0.2; window.SUS_GRIP = [gx, gy]; const p0 = SH ? SH[0] : { x: x + dx, y: y - 0.8 }; const pts = tendril(p0.x, p0.y, gx, gy, 0.06, now, 7, 12); g.globalAlpha = ga; kpath(g, pts, 0.075, '#2a1e3c'); kpath(g, pts, 0.05, '#040406'); if (ak === 'tie' && act.tx != null) { const p2 = tendril(gx, gy, act.tx, act.ty - 0.45, 0.08, now, 3, 10); kpath(g, p2, 0.06, '#3c2856'); kpath(g, p2, 0.035, '#050507'); } }
     // yükselen duman telleri
     for (let i = 0; i < 12; i++) { const k = (now / 1600 + i / 12) % 1, px = x + dx + Math.sin(i * 2.4) * 0.28 + Math.sin(now / 300 + i) * 0.05 * k, py = cut - 0.2 - k * 1.6 * sy, s = 0.1 * (1 - k) + 0.03; g.globalAlpha = ga * 0.6 * (1 - k) * (seal ? 1.5 : 1); g.fillStyle = '#06060a'; g.fillRect(px - s / 2, py - s / 2, s, s); }
     g.globalAlpha = ga;
   }
   function body(g, type, rp, now, hunt, stArg, act, yo) {
     const st = stArg || (typeof G !== 'undefined' && G && G.C ? G.C.K.state : 'patrol');
-    const S = SUSPECTS[type], sc = SUS_SC[type] || 1.15, face = faceOf(rp.dir), x = rp.x, y0 = rp.y, y = rp.y + yo, mov = rp.mov && !act;
+    const S = SUSPECTS[type], sc = SUS_SC[type] || 1.15, face = faceOf(rp.dir), x = rp.x, y0 = rp.y, y = rp.y + yo, mov = rp.mov && (!act || act.k === 'drag');
     const ph = rp.ph || 0, eyes = { xs: face === 0 ? [11.5, 19.5] : face === 1 ? [10] : face === 2 ? [22] : [], pts: [] };
     const fwd = face === 1 ? -1 : face === 2 ? 1 : 0, f = face === 1 ? -1 : face === 2 ? 1 : face === 0 ? 1 : -1, mir = f < 0;
-    const ak = act ? act.k : '', ap = act ? (now - act.t0) / act.dur : 0;
+    const ak = act ? act.k : '', ap = act ? (now - act.t0) / act.dur : 0, GR = ak === 'grab' || ak === 'drag' || ak === 'tie';
+    window.SUS_GRIP = null;
     let ux = fwd || 0, uy = fwd ? 0 : 1;
     if (act && act.tx != null) { const dx = act.tx - x, dy = act.ty - y0, l = Math.hypot(dx, dy) || 1; ux = dx / l; uy = dy / l; }
     const W = ak === 'atk' ? (ap < 0.35 ? ease(ap / 0.35) : 1 - ease((ap - 0.35) / 0.1)) : 0; // geri çekilme
@@ -1175,6 +1362,7 @@ const drawSuspect = (function () {
       if (type === 'gelin' && !ak && now % 6500 < 420) head += sideLean(face, 0.6) || 0.6; // boyun bir an yana kırılır
       if (type === 'gelin') { dx = (Math.sin(now / 900) > 0.3 || ak === 'atk' ? 1 : 0) * Math.sin(now / 45) * (0.018 + 0.03 * W); bend = sideLean(face, 0.1 + 0.25 * W); }
       if (ak === 'atk') { al = Math.max(al, 0.95); dx += ux * 0.45 * Sx - ux * 0.1 * W; dy += uy * 0.3 * Sx; sx = sy = 1 + 0.12 * Sx; head = sideLean(face, -0.25) * W; }
+      if (GR) { al = Math.max(al, 0.75); bend = sideLean(face, ak === 'tie' ? 0.4 : ak === 'grab' ? 0.35 : 0.15); }
       if (ak === 'spot') { const p = ease(ap / 0.6); al = Math.max(al, 0.9); sy = 1 - 0.08 * Math.sin(p * Math.PI); head = Math.sin(now / 40) * 0.12 * (1 - p); }
       if (ak === 'seal') { al = (0.45 + 0.4 * Math.random()) * (Math.floor(now / 70) % 5 ? 1 : 0.3); head = Math.sin(now / 37) * 0.3; bend = Math.sin(now / 53) * 0.25; }
       if (ak === 'mirror') { const p = ease(Math.min(1, ap * 3)); dx -= (fwd || 0) * 0.35 * p; dy -= (fwd ? 0 : 0.25 * p); al *= Math.floor(now / 90) % 3 ? 1 : 0.5; bend = sideLean(face, -0.2) * p; }
@@ -1311,9 +1499,25 @@ const drawSuspect = (function () {
         if (type === 'karanlik') { for (let i = 0; i < 22; i++) { const k = ((now / 500 + i / 22) % 1), t = Math.min(1, k * 1.4) * Math.max(0.15, s + W * 0.2), px = lerp(x, tx, t) + Math.sin(i * 7 + now / 120) * 0.15, py = lerp(y - 0.8, ty - 0.6, t) + Math.cos(i * 5 + now / 130) * 0.2, sz = 0.1 + 0.12 * t; g.globalAlpha = ga * 0.75 * (1 - k * 0.5); g.fillStyle = '#050508'; g.fillRect(px - sz / 2, py - sz / 2, sz, sz); } if (s > 0.2) { g.globalAlpha = ga * 0.6 * s; g.fillStyle = '#050508'; g.beginPath(); g.ellipse(tx, ty - 0.6, 0.45 * s, 0.7 * s, 0, 0, 7); g.fill(); } }
       }
       if (type === 'gurultucu') gItems(1);
+      if (GR) { // ruhlar: solgun bir el ya da görünmez bir kuvvet bileği tutar
+        const back = ak === 'drag' ? -1 : 1, gx = x + dx + (fdx || 0) * 0.45 * back + (fdx ? 0 : 0), gy = (ak === 'drag' ? y0 - 0.4 : y0 - 0.25) + (fdx ? 0 : fdy * 0.3 * back);
+        window.SUS_GRIP = [gx, gy];
+        if (ak === 'tie' && act.tx != null) { const n = 16; for (let q = 0; q <= n; q++) { const t2 = q / n, px = lerp(gx, act.tx, t2), py = lerp(gy, act.ty - 0.45, t2) + Math.sin(t2 * Math.PI) * 0.12 + Math.sin(now / 90 + q) * 0.015; g.globalAlpha = ga * (0.5 + 0.4 * Math.sin(now / 150 + q)); g.fillStyle = 'rgba(110,190,255,.5)'; g.fillRect(px - 0.04, py - 0.04, 0.08, 0.08); g.fillStyle = '#e8f6ff'; g.fillRect(px - 0.018, py - 0.018, 0.036, 0.036); } }
+        const sh = SHG ? SHG[0] : { x: x + dx, y: y - 0.75 }; g.globalAlpha = ga * Math.max(0.35, al);
+        if (type === 'gurultucu') { for (let k = 0; k < 8; k++) { const a = now / 150 + k * 0.8, r = 0.12 + (k % 3) * 0.04; g.fillStyle = 'rgba(220,226,232,.35)'; g.fillRect(gx + Math.cos(a) * r - 0.02, gy + Math.sin(a) * r * 0.6 - 0.02, 0.04, 0.04); } }
+        else { const n = 14; for (let q = 0; q <= n; q++) { const t2 = q / n, px = lerp(sh.x, gx, t2), py = lerp(sh.y, gy, t2) + Math.sin(t2 * Math.PI) * 0.05; g.fillStyle = '#16161c'; g.fillRect(px - 0.045, py - 0.045, 0.09, 0.09); } for (let q = 0; q <= n; q++) { const t2 = q / n, px = lerp(sh.x, gx, t2), py = lerp(sh.y, gy, t2) + Math.sin(t2 * Math.PI) * 0.05; g.fillStyle = q / n < 0.4 ? '#f0f0f4' : S.look.skin; g.fillRect(px - 0.03, py - 0.03, 0.06, 0.06); } }
+      }
       g.globalAlpha = ga; SUS_EYES = eyes.pts; return;
     }
-    if (type === 'dehliz') { drawDehliz(g, x, y0, y, face, rp, mov, ph, now, st, ak, ap, W, Sx, act, sc); SUS_EYES = []; return; }
+    if (type === 'dehliz') { drawDehliz(g, x, y0, y, face, rp, mov, ph, now, st, ak, ap, W, Sx, act, sc); SUS_EYES = [];
+      if (GR) { const back = ak === 'drag' ? -1 : 1, gx = x + (fwd || 0) * 0.62 * back, gy = y0 - (ak === 'drag' ? 0.3 : 0.15) + (fwd ? 0 : (face === 0 ? -0.3 : 0.3) * back); window.SUS_GRIP = [gx, gy]; if (ak !== 'tie') limb(g, x + (fwd || 0) * 0.3 * back, y0 - 0.35, gx, gy, 0.07, '#a3ad97', '#a3ad97');
+        if (ak === 'tie' && act.tx != null) { // başını kaldırıp ağzından balçık kusar
+          const mx = DEH_MOUTH ? DEH_MOUTH[0] : x, my = DEH_MOUTH ? DEH_MOUTH[1] : y0 - 0.55, hk = Math.sin(now / 95), n = 18, tx2 = act.tx, ty2 = act.ty - 0.4;
+          g.fillStyle = '#8ea43a'; g.fillRect(mx - 0.04, my - 0.02, 0.08, 0.05 + Math.abs(hk) * 0.04);
+          for (let q = 0; q <= n; q++) { const t2 = q / n, px = lerp(mx, tx2, t2) + Math.sin(now / 70 + q) * 0.012, py = lerp(my, ty2, t2) - Math.sin(t2 * Math.PI) * 0.22 + Math.sin(now / 60 + q * 1.3) * 0.015, w = 0.05 + 0.035 * Math.sin(now / 80 + q * 0.9) ** 2; g.fillStyle = '#26310f'; g.fillRect(px - w / 2 - 0.012, py - w / 2 - 0.012, w + 0.024, w + 0.024); g.fillStyle = '#8ea43a'; g.fillRect(px - w / 2, py - w / 2, w, w); if (q % 3 === 0) { g.fillStyle = '#e0f58a'; g.fillRect(px - 0.012, py - w / 2, 0.02, 0.015); } }
+          for (let q = 0; q < 4; q++) { const f = (now / 500 + q / 4) % 1, px = lerp(mx, tx2, 0.2 + q * 0.2), py = lerp(my, ty2, 0.2 + q * 0.2) - Math.sin((0.2 + q * 0.2) * Math.PI) * 0.22 + f * 0.4; g.globalAlpha = 1 - f; g.fillStyle = '#8ea43a'; g.fillRect(px - 0.015, py, 0.03, 0.04); } g.globalAlpha = 1;
+        } }
+      return; }
     // ================= insanlar ve canavarlar =================
     let q = ph, o = { lean: 0, head: 0, dx: 0, dy: 0, sx: 1, sy: 1, bend: 0 };
     if (type === 'kasap' && mov) { const s = Math.sin(ph * TAU); o.dy = s > 0 ? s * 0.07 : 0; o.lean = sideLean(face, s > 0 ? 0.07 : -0.02) + (fwd ? 0 : (s > 0 ? 0.06 : 0)); }
@@ -1349,6 +1553,9 @@ const drawSuspect = (function () {
     if (ak === 'eat') { o.bend = sideLean(face, 0.6); o.lean = 0; if (!fwd) o.sy *= 0.88; o.head += Math.sin(now / 90) * 0.09; }
     if (ak === 'blind') { const p = ap; o.head += sideLean(face, -0.35) || -0.1; o.dx -= (fwd || 0) * 0.18 * ease(p * 2); o.dy -= fwd ? 0 : 0.1 * ease(p * 2); o.lean += Math.sin(now / 60) * 0.04; }
     if (ak === 'door') { const p = Math.sin(Math.min(1, ap) * Math.PI); o.bend += sideLean(face, 0.15 * p); o.dx += ux * 0.08 * p; }
+    if (ak === 'grab') { const p = Math.sin(Math.min(1, ap * 1.4) * Math.PI * 0.5); o.bend += sideLean(face, 0.6 * p); if (!fwd) o.sy *= 1 - 0.12 * p; o.head += sideLean(face, 0.2 * p); }
+    if (ak === 'drag') { o.bend = sideLean(face, 0.22) + (fwd ? 0 : 0); o.lean = sideLean(face, 0.06); if (!fwd) o.sy *= 0.96; } // ağırlığı çekerken öne eğik
+    if (ak === 'tie') { const w = Math.sin(now / 130); o.sy *= 0.8; o.dy += 0.04; o.bend = sideLean(face, 0.45 + 0.05 * w); o.head += sideLean(face, 0.25); if (!fwd) o.sy *= 0.92; } // diz çöküp bağlar
     const sp = charSpr(NOARM[type] || (NOARM[type] = { ...S.look, noArm: true }), face, frameOf(q)), S_DARKP = dark || hunt;
     shadowAt(g, x + o.dx * 0.6, y0, 0.4);
     if (ak === 'eat') pix(g, SPR.meat, x + (fwd || 0) * 0.42, y0 - 0.02 + (fwd ? 0 : 0.12), 0, 1 / 26);
@@ -1376,6 +1583,9 @@ const drawSuspect = (function () {
     }
     const rel = t - a; // tepkilerde alet kola bağlı kalır
     if (ak === 'door') { a = lerp(a, 0.12, Math.sin(Math.min(1, ap) * PI)); if (type !== 'kuklaci') t = a + rel; }
+    if (ak === 'grab') a = lerp(a, H - 0.3, Math.min(1, ap * 2)); // aşağı uzanıp bileği kavrar
+    if (ak === 'drag') a = H + 0.85 + Math.sin(now / 160) * 0.05; // kol geride, bilekten çeker
+    if (ak === 'tie') a = H - 0.55 + Math.sin(now / 120) * 0.4; // ipi sarar
     if (ak === 'blind') { a = -1.1; t = a + rel; }
     if (ak === 'trap') { a = H - 0.35 + Math.max(0, Math.sin(now / 120)) ** 8 * 0.2; t = a + rel; }
     if (ak === 'eat') { a = H - 0.55 + Math.sin(now / 90) * 0.1; t = a + rel; }
@@ -1387,7 +1597,8 @@ const drawSuspect = (function () {
       const sx = side ? 0 : 8.5 * u, sy = top + 25 * u, A = fm(a), T = fm(t);
       const L = 10 * u, hx = sx + Math.cos(A) * L, hy = sy + Math.sin(A) * L;
       if (withArm) armDraw(h, u, sx, sy, A, S.look, side);
-      if (withTool && tool) {
+      if (GR && withArm) { h.fillStyle = S.look.skin; h.fillRect(hx - 1.5 * u, hy - 1.5 * u, 3 * u, 3 * u); }
+      if (withTool && tool && !GR) {
         pix(h, tool, hx, hy, T, u, false);
         if (type === 'kuklaci') { const swg = Math.sin(now / 420) * 3 * u + (ak === 'atk' ? -4 * u * Sx : 0), dx2 = hx + swg, dy2 = hy + 11 * u; h.strokeStyle = 'rgba(230,220,200,.6)'; h.lineWidth = 0.012; h.beginPath(); for (const k of [-4, 0, 4]) { h.moveTo(hx + k * u, hy); h.lineTo(dx2 + k * 0.4 * u, dy2); } h.stroke(); pix(h, SPR.doll, dx2, dy2, swg * 4, u * 0.9); }
         if (withArm) { h.fillStyle = S.look.skin; h.fillRect(hx - 1.5 * u, hy - 1.5 * u, 3 * u, 3 * u); h.fillStyle = shade(S.look.skin, -28); h.fillRect(hx - 1.5 * u, hy + u, 3 * u, 0.5 * u); }
@@ -1400,7 +1611,7 @@ const drawSuspect = (function () {
         if (type === 'kasap' && mov && !(hunt && st === 'chase') && !act && Math.sin(now / 70) > 0.88) { const tx = hx + Math.cos(T) * 13 * u, ty = hy + Math.sin(T) * 13 * u; h.fillStyle = '#ffd27a'; h.fillRect(tx - 0.03, ty - 0.03, 0.05, 0.05); h.fillRect(tx - 0.1, ty - 0.08, 0.035, 0.035); }
       }
       if (AG && ap > 0.46 && ap < 0.75) { const tip = toW(hx + Math.cos(T + H) * 9 * u, hy + Math.sin(T + H) * 9 * u); AGT = [tip.x, tip.y]; }
-      const w = toW(hx, hy); HW = [w.x, w.y];
+      const w = toW(hx, hy); HW = [w.x, w.y]; if (GR) window.SUS_GRIP = [w.x, w.y];
     };
     let FW = null, TOPW = null, SHW = null;
     const freeArm = (h, u, top, toW) => {
@@ -1473,6 +1684,7 @@ const drawSuspect = (function () {
     }
     // Kuklacı saldırısı: iplerini hedefe fırlatıp kendine çeker
     if (type === 'kuklaci' && ak === 'atk' && act.tx != null && HW) { const [hx, hy] = HW, t2 = ease(Math.min(1, ap / 0.35)), pull = Sx; g.strokeStyle = `rgba(235,225,205,${0.85 * (1 - Math.max(0, ap - 0.8) * 5)})`; g.lineWidth = 0.02; g.beginPath(); for (const k of [-0.12, 0, 0.12]) { const ex = lerp(hx, act.tx + k, t2) - ux * 0.15 * pull, ey = lerp(hy, act.ty - 0.8 + k, t2) - uy * 0.15 * pull; g.moveTo(hx, hy); g.quadraticCurveTo((hx + ex) / 2, (hy + ey) / 2 + 0.25 * (1 - pull), ex, ey); } g.stroke(); }
+    if (ak === 'tie' && HW && act.tx != null) { g.strokeStyle = '#c9a36a'; g.lineWidth = 0.03; g.beginPath(); g.moveTo(HW[0], HW[1]); g.quadraticCurveTo((HW[0] + act.tx) / 2, Math.max(HW[1], act.ty - 0.4) + 0.1, act.tx, act.ty - 0.45); g.stroke(); }
     if (ak === 'trap') { const tug = Math.max(0, Math.sin(now / 120)) ** 8; pix(g, SPR.trap, x - (fwd || 0) * 0.08 + tug * 0.02, y0 - 0.04, 0, 1 / 28); }
     SUS_EYES = eyes.pts;
   }
@@ -1506,11 +1718,13 @@ const drawSuspect = (function () {
     const tgtL = dy => atk ? [side ? (act.tx - bx) / u * fs : (act.tx - bx) / u, -(act.ty - 0.12 - by) / u - bob + dy] : null; // hedefin bacakları
     const reach = (base, t, s, raise) => t ? [lerp(base[0] + 3 * W, t[0], s), lerp(base[1] + 7 * W * raise, t[1], s)] : base; // geri çekip kaldırır, sonra hedefe saplar
     const AL = atk ? 1 + 1.5 * Sx : 1; // kollar saldırıda uzar
-    const head = (p, ang, open, front) => { const s = front ? (open ? SPR.dehFo : SPR.dehF) : (open ? SPR.dehSo : SPR.dehS); pix(g, s, p[0], p[1], ang, u, !front && fs > 0); };
-    const open = (atk && Sx > 0.15) || spot || (trap && Math.sin(now / 300) > 0.4);
+    const head = (p, ang, open, front) => { const s = front ? (open ? SPR.dehFo : SPR.dehF) : (open ? SPR.dehSo : SPR.dehS), mir = !front && fs > 0; pix(g, s, p[0], p[1], ang, u, mir);
+      const lx0 = front ? 0 : -7 * u, ly0 = front ? 4 * u : 1.5 * u, rx = lx0 * Math.cos(ang) - ly0 * Math.sin(ang), ry = lx0 * Math.sin(ang) + ly0 * Math.cos(ang); window.DEH_MOUTH = [p[0] + (mir ? -rx : rx), p[1] + ry]; }; // ağız noktası (kusma buradan çıkar)
+    window.DEH_MOUTH = null;
+    const open = (atk && Sx > 0.15) || spot || ak === 'tie' || (trap && Math.sin(now / 300) > 0.4);
     const twitch = (st === 'search' || st === 'listen' || !mov) && !atk ? (Math.floor(now / 340) % 3 - 1) * 0.18 : 0;
     if (side) {
-      const low = fast ? -2 : 0, rear = spot ? 5 * Math.sin(Math.min(1, ap * 1.5) * Math.PI) : 0;
+      const low = fast ? -2 : 0, rear = spot ? 5 * Math.sin(Math.min(1, ap * 1.5) * Math.PI) : ak === 'tie' ? 6 + Math.abs(Math.sin(now / 95)) * 1.5 : 0; // bağlarken şahlanıp kusar
       const hip = [-10, 10 + low], mid = [-1, 14 + low + rear * 0.5], sh = [9, 12 + low + rear], neck = [13, 10 + low + rear];
       const t1 = tgtL(-2), t2 = tgtL(2);
       // uzak uzuvlar (koyu)
@@ -1525,7 +1739,7 @@ const drawSuspect = (function () {
       for (const t of [0.42, 0.52, 0.62]) { const k = Math.floor(t * 18), q = pts[k]; dot(P(q[0], q[1] - 1.5), 1, SH); dot(P(q[0], q[1] - 2.5), 1, SH); } // kaburgalar
       for (let k = 2; k < 18; k += 3) { const q = pts[k]; dot(P(q[0], q[1] + 2.6 + Math.sin(q[2] * Math.PI) * 2), 1.1, '#c4ccb8'); } // omurga çıkıntıları
       // baş
-      const hp = P(neck[0] + 2, neck[1] - 1), hang = (open ? -0.15 : 0) + twitch * fs + (trap ? Math.sin(now / 50) * 0.15 : 0);
+      const hp = P(neck[0] + 2, neck[1] - 1 + (ak === 'tie' ? Math.abs(Math.sin(now / 95)) * 1.2 : 0)), hang = (open ? -0.15 : 0) + twitch * fs + (trap ? Math.sin(now / 50) * 0.15 : 0);
       head(hp, hang, open, false);
       // yakın uzuvlar
       const nf = limb([9, 11 + low + rear], reach(gait(16, 0), t1, Sx, 1), 9 * AL, 10 * AL, SK);

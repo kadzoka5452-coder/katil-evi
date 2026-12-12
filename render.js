@@ -315,7 +315,7 @@ function render(dt) {
     const label = (p.dead ? '👻 ' : p.down ? '🪢 ' : p.hid >= 0 ? '🫥 ' : '') + p.name, tw = ctx.measureText(label).width + 0.16, ty = rp.y - (p.down ? 1.15 : p.cr ? 1.2 : 1.5);
     ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(rp.x - tw / 2, ty - 0.17, tw, 0.34);
     ctx.fillStyle = p.col; ctx.fillText(label, rp.x, ty);
-    if (p.down && !p.dead) { ctx.fillStyle = '#ff6a5a'; ctx.fillText(Math.ceil(p.downT) + 's', rp.x, ty - 0.32); }
+    if (p.down && !p.dead && (p.cap || 3) === 3) { ctx.fillStyle = '#ff6a5a'; ctx.fillText(Math.ceil(p.downT) + 's', rp.x, ty - 0.32); }
     ctx.globalAlpha = 1;
   }
   if (me.hid >= 0) { const o = s.O[me.hid]; if (o) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 0.04; ctx.strokeRect(o.x + 0.06, o.y + 0.06, o.w - 0.12, o.h - 0.12); } }
